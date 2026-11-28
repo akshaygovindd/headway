@@ -40,6 +40,11 @@ def make_folds(service_dates: pd.Series, min_train_weeks: int = 1) -> list[Fold]
     return folds
 
 
+def describe(folds: list[Fold]) -> list[str]:
+    """Fold boundaries as logged to MLflow: 'train_start..train_end|test_start..test_end'."""
+    return [f"{f.train_start}..{f.train_end}|{f.test_start}..{f.test_end}" for f in folds]
+
+
 def check_folds(folds: list[Fold]) -> None:
     """Raise unless every test week starts after its training weeks end and test weeks are
     disjoint and in order."""

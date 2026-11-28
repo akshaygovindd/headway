@@ -99,6 +99,15 @@ def test_gate_passed_writes_the_model_and_the_db_round_trips(s3: Any, tmp_path: 
     ))  # fmt: skip
     mdl = bt[(bt["method"] == "lightgbm") & (bt["view"] == "strict") & (bt["period_type"] == "all")]
     assert len(mdl) and mdl["diff_mae"].notna().all() and mdl["best_baseline"].notna().all()
+    # C3: the run logs the boundaries of every fold, test week after its training weeks
+    import mlflow
+
+    db = tmp_path / "check.db"
+    s3.download_file(BUCKET, "mlflow/mlflow.db", str(db))
+    mlflow.set_tracking_uri(f"sqlite:///{db}")
+    run = mlflow.search_runs(experiment_names=["headway-forecast-backtest"]).iloc[0]
+    boundaries = re.findall(r"(\S+)\.\.(\S+)\|(\S+)\.\.(\S+?)(?:[,\]']|$)", run["params.folds"])
+    assert boundaries and all(train_end < test_start for _, train_end, test_start, _ in boundaries)
     # every invocation starts from an empty directory: the db comes back from S3
     again = train_handler.lambda_handler({}, None)
     assert again["model_version"] == 2 and again["mlflow_runs"] == 2

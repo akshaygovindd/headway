@@ -276,7 +276,7 @@ def main(argv: list[str]) -> int:
         "db": args.db.name,
         "data_window": f"{min(examples['service_date'])}..{max(examples['service_date'])}",
         "n_examples": len(examples),
-        "folds": [f"{f.train_start}..{f.train_end}|{f.test_start}..{f.test_end}" for f in bt.folds],
+        "folds": folds.describe(bt.folds),
         "horizons": sorted(examples["horizon_min"].unique().tolist()),
         "methods": bt.methods,
         "min_train_weeks": args.min_train_weeks,

@@ -51,7 +51,7 @@ def lambda_handler(event: dict[str, Any], context: object) -> dict[str, Any]:
 def _train(s3: Any, bucket: str, db: Path, state_dir: Path, started: float) -> dict[str, Any]:
     import mlflow
 
-    from headway_ml import data, registry, reports, sampling, state_data, tracking, train
+    from headway_ml import data, folds, registry, reports, sampling, state_data, tracking, train
 
     window = int(os.environ.get("TRAIN_WINDOW_DAYS", DEFAULT_WINDOW_DAYS))
     cap = int(os.environ.get("TRAIN_MAX_ROWS_PER_DAY", DEFAULT_MAX_ROWS_PER_DAY))
@@ -74,6 +74,7 @@ def _train(s3: Any, bucket: str, db: Path, state_dir: Path, started: float) -> d
             "mode": result.backtest.mode,
             "data_window": f"{min(examples['service_date'])}..{max(examples['service_date'])}",
             "n_examples": len(examples),
+            "folds": folds.describe(result.backtest.folds),
             "methods": result.backtest.methods,
             "gate_passed_lines": result.passed,
             "model_version": version if version is not None else "none",
