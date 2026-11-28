@@ -57,7 +57,9 @@ def log_run(
     extra_metrics: dict[str, float] | None = None,
 ) -> str:
     """One run: params, tags (git sha, feature list), a feature artifact and the pooled
-    per line x horizon metrics of every method and view. Returns the run id."""
+    per line x horizon metrics of every method and view: MAE and RMSE for all periods, for normal
+    and for alert-active hours, with the min, max and std of the per-fold MAE. Returns the run
+    id."""
     os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
     mlflow.set_tracking_uri(uri)
     if mlflow.get_experiment_by_name(EXPERIMENT) is None:
@@ -74,15 +76,20 @@ def log_run(
                 extra = Path(tmp) / name
                 extra.write_text(text)
                 mlflow.log_artifact(str(extra))
-        pooled = results[(results["fold"] == "all") & (results["period_type"] == "all")]
+        pooled = results[results["fold"] == "all"]
         metrics: dict[str, float] = {}
         for r in pooled.itertuples():
-            for key in ("mae", "rmse", "within_60", "within_120", "fallback_share"):
+            # The all-periods series keeps its names; normal and alert_active add the period, and
+            # every series carries the spread of the per-fold MAE.
+            period = [] if r.period_type == "all" else [r.period_type]
+            keys: tuple[str, ...] = ("mae", "rmse", "fold_mae_min", "fold_mae_max", "fold_mae_std")
+            if r.period_type == "all":
+                keys += ("within_60", "within_120", "fallback_share")
+            for key in keys:
                 value = getattr(r, key)
                 if pd.notna(value):
-                    metrics[metric_name(r.view, r.method, r.line, f"h{r.horizon_min}", key)] = (
-                        float(value)
-                    )
+                    name = metric_name(r.view, r.method, r.line, f"h{r.horizon_min}", *period, key)
+                    metrics[name] = float(value)
         metrics.update(extra_metrics or {})
         mlflow.log_metrics(metrics)
         return str(run.info.run_id)

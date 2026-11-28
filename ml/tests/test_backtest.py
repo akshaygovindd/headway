@@ -205,6 +205,16 @@ def test_results_table_and_mlflow_run(tmp_path: Path, monkeypatch: pytest.Monkey
     assert run.data.tags["git_sha"] == "abc1234"
     assert run.data.params["data_window"] == "2026-11-02..2026-11-22"
     assert any(k.startswith("full.persistence.Red.h15.mae") for k in run.data.metrics)
+    # C4: MAE and RMSE by line x horizon, normal vs alert-active, with the fold spread
+    for name in (
+        "full.persistence.Red.h15.mae",
+        "full.persistence.Red.h15.rmse",
+        "full.persistence.Red.h15.normal.mae",
+        "full.persistence.Red.h15.alert_active.rmse",
+        "full.persistence.Red.h15.fold_mae_std",
+        "full.persistence.Red.h15.alert_active.fold_mae_max",
+    ):
+        assert name in run.data.metrics, name
     results.write_results(tmp_path / "bt.duckdb", run_id, bt.results)
     results.write_results(tmp_path / "bt.duckdb", run_id, bt.results)  # rerun replaces
     con = duckdb.connect(str(tmp_path / "bt.duckdb"))
