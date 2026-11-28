@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
-# Pre-push check: `make check` and `make e2e` the way GitHub CI runs them.
+# Pre-push check: `make check`, `make e2e` and the web job's static checks the way GitHub CI runs them.
 #
 # It clones the committed tree (HEAD) into a temporary directory and runs both there
 # with a fresh environment (UV_PROJECT_ENVIRONMENT=.local/ci-venv, uv sync --frozen), so nothing
 # that exists only on this machine can make it pass: uncommitted or ignored files, a stale venv or
 # dbt_packages, the checkout's absolute path. Commit first; uncommitted changes are not tested.
 #
-#   scripts/prepush.sh              # make check, then make e2e
+#   scripts/prepush.sh              # make check, make e2e, then the web checks
 #   scripts/prepush.sh check        # only one of them
 #   scripts/prepush.sh e2e
+#   scripts/prepush.sh web          # npm ci; lint, typecheck, contracts:check, fixtures:check,
+#                                   # api-types:check, unit tests (not the Next build or Playwright)
 #   ln -s ../../scripts/prepush.sh .git/hooks/pre-push   # run it on every push
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
-targets=("${@:-check e2e}")
+targets=("${@:-check e2e web}")
 # shellcheck disable=SC2206
 targets=(${targets[@]})
 
@@ -34,6 +36,14 @@ for target in "${targets[@]}"; do
     echo "prepush: web fixtures under TZ=UTC / Pacific/Kiritimati at a fake now"
     TZ=UTC FAKE_NOW=1893456000 PYTHONPATH=scripts/faketime uv run python scripts/build_web_fixtures.py --check
     TZ=Pacific/Kiritimati FAKE_NOW=1600000000 PYTHONPATH=scripts/faketime uv run python scripts/build_web_fixtures.py --check
+  fi
+  if [ "$target" = web ]; then
+    echo "prepush: web checks ($(git -C "$root" rev-parse --short HEAD), clean checkout)"
+    (cd web && npm ci --no-audit --no-fund \
+      && npm run lint && npm run typecheck \
+      && npm run contracts:check && npm run fixtures:check && npm run api-types:check \
+      && npm test)
+    continue
   fi
   echo "prepush: make $target ($(git -C "$root" rev-parse --short HEAD), clean checkout)"
   make "$target"

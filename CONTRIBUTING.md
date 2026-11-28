@@ -3,8 +3,8 @@
 ## Before you push
 
 ```sh
-scripts/prepush.sh        # make check, then make e2e (or: make prepush)
-scripts/prepush.sh e2e    # one of them
+scripts/prepush.sh        # make check, make e2e, then the web checks (or: make prepush)
+scripts/prepush.sh web    # one of them (check, e2e, web)
 ln -s ../../scripts/prepush.sh .git/hooks/pre-push   # optional: run it on every push
 ```
 
@@ -15,8 +15,14 @@ is not enough: it passes on files and paths that exist only on your machine. CI 
 pushes (27 Nov 2026) because a fixture held the writer's absolute path and the e2e expected
 tables were not regenerated after a dbt change; both passed or were never run locally.
 
-Also run the parts of CI that `prepush.sh` leaves out when you touch them: `make app-test`, and
-`cd web && npm run ci` (with `set -o pipefail` in your shell if you pipe its output).
+The `web` target runs `npm ci` in the clone, then lint, typecheck, `contracts:check`,
+`fixtures:check`, `api-types:check` and the unit tests. CI failed on a stale `web/src/data/contracts.json`
+(28 Nov 2026) after a dbt column description changed; after changing a dbt model or the API, run
+`cd web && npm run contracts && npm run fixtures && npm run api-types` and commit the result.
+
+Also run the parts of CI that `prepush.sh` leaves out when you touch them: `make app-test`, and the
+web build and Playwright tests, `cd web && npm run build:mock && npm run test:e2e` (with
+`set -o pipefail` in your shell if you pipe their output).
 
 ## Changing a dbt model
 

@@ -10,7 +10,7 @@ DEMO_DATA_URL := file://$(abspath $(DEMO_DIR))/public/boston
 dbt-deps:
 	uv run python scripts/dbt_deps.py
 
-# Before pushing: make check and make e2e in a clean checkout of HEAD, as CI runs them.
+# Before pushing: make check, make e2e and the web checks in a clean checkout of HEAD, as CI runs them.
 prepush:
 	scripts/prepush.sh
 
