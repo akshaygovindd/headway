@@ -27,8 +27,11 @@ KINDS = (
 )
 COLUMNS = [
     "kind", "match_status", "item_id", "line", "event_utc", "window_or_alert_utc", "headline",
-    "counterparts", "alert_lag_s", "reviewer_verdict", "reviewer_note",
+    "counterparts", "alert_lag_s", "evidence", "reviewer_verdict", "reviewer_note",
 ]  # fmt: skip
+# The C13 sign-off sheet: matched incidents, unmatched incidents and unmatched alerts (a matched
+# alert is the other side of a matched incident).
+SHEET_KINDS = "incident/matched,incident/unmatched_incident,alert/unmatched_alert"
 
 INCIDENTS = """
 select
@@ -38,7 +41,8 @@ select
         || strftime(i.incident_end_ts at time zone 'UTC', '%H:%M') as window_or_alert_utc,
     coalesce(a.summary_text, 'rules: ' || i.thresholds_crossed) as headline,
     coalesce(m.counterpart_ids, '') as counterparts,
-    m.alert_lag_s
+    m.alert_lag_s,
+    coalesce(i.evidence_json, '') as evidence
 from int_alert_matching m
 join fct_incidents i on i.incident_id = m.item_id
 left join agg_incidents a on a.incident_id = i.incident_id
@@ -53,7 +57,10 @@ select
         || strftime(a.last_seen at time zone 'UTC', '%H:%M') as window_or_alert_utc,
     a.effect || ': ' || coalesce(a.header_text, '') as headline,
     coalesce(m.counterpart_ids, '') as counterparts,
-    cast(null as double) as alert_lag_s
+    cast(null as double) as alert_lag_s,
+    case when m.match_status = 'matched'
+        then 'incidents within 30 min: ' || coalesce(m.counterpart_ids, '')
+        else 'no incident on this line within 30 min of the alert window' end as evidence
 from int_alert_matching m
 join (
     select line, alert_id, any_value(effect) as effect, any_value(header_text) as header_text,
@@ -65,14 +72,27 @@ order by md5(m.item_id || ?) limit ?
 """
 
 
-def sample(db: Path, per_kind: int, seed: str) -> tuple[list[list[object]], dict[str, int]]:
+def parse_kinds(text: str) -> tuple[tuple[str, str], ...]:
+    """'incident/matched,alert/unmatched_alert' -> (('incident', 'matched'), ...)."""
+    out: list[tuple[str, str]] = []
+    for part in text.split(","):
+        kind, _, status = part.strip().partition("/")
+        if (kind, status) not in KINDS:
+            raise ValueError(f"unknown kind: {part.strip()}")
+        out.append((kind, status))
+    return tuple(out)
+
+
+def sample(
+    db: Path, per_kind: int, seed: str, kinds: tuple[tuple[str, str], ...] = KINDS
+) -> tuple[list[list[object]], dict[str, int]]:
     """Rows to review and how many each kind has."""
     con = duckdb.connect(str(db), read_only=True)
     con.execute("set TimeZone = 'UTC'")
     rows: list[list[object]] = []
     found: dict[str, int] = {}
     try:
-        for kind, status in KINDS:
+        for kind, status in kinds:
             query = INCIDENTS if kind == "incident" else ALERTS
             part = con.execute(query, [status, seed, per_kind]).fetchall()
             found[f"{kind}/{status}"] = len(part)
@@ -88,10 +108,19 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--out", type=Path, default=Path("alert_handcheck.csv"))
     parser.add_argument("--per-kind", type=int, default=12, help="rows per kind (at least 10)")
     parser.add_argument("--seed", default="headway")
+    parser.add_argument(
+        "--kinds",
+        default=",".join(f"{k}/{s}" for k, s in KINDS),
+        help=f"comma list of kind/status; the C13 sheet is --kinds {SHEET_KINDS}",
+    )
     args = parser.parse_args(argv)
     if args.per_kind < 10:
         parser.error("--per-kind must be at least 10")
-    rows, found = sample(args.db, args.per_kind, args.seed)
+    try:
+        kinds = parse_kinds(args.kinds)
+    except ValueError as exc:
+        parser.error(str(exc))
+    rows, found = sample(args.db, args.per_kind, args.seed, kinds)
     with args.out.open("w", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(COLUMNS)

@@ -22,8 +22,10 @@ def _db(path: Path, n: int = 14) -> Path:
         "match_status varchar, alert_lag_s double, first_alert_id varchar, "
         "counterpart_ids varchar)"
     )
-    con.execute("create table fct_incidents (incident_id varchar, incident_start_ts timestamptz, "
-                "incident_end_ts timestamptz, thresholds_crossed varchar)")  # fmt: skip
+    con.execute(
+        "create table fct_incidents (incident_id varchar, incident_start_ts timestamptz, "
+        "incident_end_ts timestamptz, thresholds_crossed varchar, evidence_json varchar)"
+    )
     con.execute("create table agg_incidents (incident_id varchar, summary_text varchar)")
     con.execute("create table int_alert_scopes (line varchar, alert_id varchar, effect varchar, "
                 "header_text varchar, scope varchar, is_service_disruption boolean, "
@@ -35,8 +37,10 @@ def _db(path: Path, n: int = 14) -> Path:
                 f"insert into int_alert_matching values ('incident', '{iid}', 'Red', "
                 f"'2026-11-22 14:00:00+00', '2026-11-22', 1, '{status}', 60, 'a', 'a{i}')"
             )
-            con.execute(f"insert into fct_incidents values ('{iid}', '2026-11-22 14:00:00+00', "
-                        "'2026-11-22 16:00:00+00', 'gap')")  # fmt: skip
+            con.execute(
+                f"insert into fct_incidents values ('{iid}', '2026-11-22 14:00:00+00', "
+                "'2026-11-22 16:00:00+00', 'gap', 'gap 600 s')"
+            )
         for status in ("matched", "unmatched_alert"):
             aid = f"{status}-a{i}"
             con.execute(
@@ -72,3 +76,23 @@ def test_sample_is_deterministic_and_reports_shortfalls(
     assert one == two and set(found.values()) == {4}
     handcheck.main(["--db", str(db), "--out", str(tmp_path / "o.csv")])
     assert "fewer than 10 available" in capsys.readouterr().out
+
+
+def test_sheet_kinds_give_ten_of_three_kinds_with_evidence(tmp_path: Path) -> None:
+    db = _db(tmp_path / "m.duckdb")
+    out = tmp_path / "sheet.csv"
+    args = ["--db", str(db), "--out", str(out), "--per-kind", "10"]
+    args += ["--kinds", handcheck.SHEET_KINDS]
+    assert handcheck.main(args) == 0
+    rows = list(csv.DictReader(out.open()))
+    assert len(rows) == 30
+    got = {(r["kind"], r["match_status"]) for r in rows}
+    assert got == {("incident", "matched"), ("incident", "unmatched_incident"),
+                   ("alert", "unmatched_alert")}  # fmt: skip
+    assert all(r["evidence"] for r in rows)
+    assert all(r["reviewer_verdict"] == "" for r in rows)
+
+
+def test_unknown_kind_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        handcheck.main(["--db", str(tmp_path / "x"), "--kinds", "incident/nonsense"])
