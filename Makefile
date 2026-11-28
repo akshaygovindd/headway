@@ -1,7 +1,7 @@
 # Packages provided by the Lambda Python runtime; excluded from the zip.
 LAMBDA_EXCLUDE := boto3 botocore s3transfer jmespath python-dateutil six urllib3 pyarrow
 
-.PHONY: prepush images-list push-images-list api-dev web-dev api-smoke ml-test backtest dbt-deps slo-report demo-r2 acceptance acceptance-r2 validate check lambda-zip tf-validate dbt e2e app-test demo-data demo images-build images-push transform-smoke transform-smoke-r4 curate-smoke train-smoke ingest-smoke images-smoke deploy seed evals alert-classifier
+.PHONY: prepush images-list push-images-list api-dev web-dev api-smoke ml-test backtest dbt-deps slo-report demo-r2 acceptance acceptance-r2 validate check lambda-zip tf-validate dbt e2e app-test demo-data demo images-build images-push transform-smoke transform-smoke-r4 curate-smoke train-smoke ingest-smoke images-smoke deploy seed evals alert-classifier acceptance-r3 alert-handcheck
 
 DEMO_DIR := .local/demo
 DEMO_DATA_URL := file://$(abspath $(DEMO_DIR))/public/boston
@@ -84,6 +84,20 @@ acceptance:
 # read-only, writes nothing.
 acceptance-r2:
 	uv run python scripts/acceptance_r2.py
+
+# Release 3 acceptance report (PASS/FAIL/MANUAL per C1-C13, then additional production-soak checks);
+# read-only, writes nothing.
+acceptance-r3:
+	uv run python scripts/acceptance_r3.py
+
+# C13 hand-check sheet: 10 matched incidents, 10 unmatched incidents and 10 unmatched alerts with
+# their evidence, for a person to fill (docs/MEASUREMENTS.md, "Alert vs reality"). HANDCHECK_DB is
+# a dbt DuckDB built with HEADWAY_ENABLE_R3=true.
+HANDCHECK_DB ?= .local/demo-r2/headway.duckdb
+HANDCHECK_OUT ?= .local/alert_handcheck.csv
+alert-handcheck:
+	uv run python scripts/alert_handcheck.py --db $(HANDCHECK_DB) --out $(HANDCHECK_OUT) \
+		--per-kind 10 --kinds incident/matched,incident/unmatched_incident,alert/unmatched_alert
 
 # Cross-check reconstructed arrivals against MBTA LAMP (downloads to .local/validation; needs a
 # built .local/prod_test.duckdb, see docs/VALIDATION.md). Not part of `make check`.
