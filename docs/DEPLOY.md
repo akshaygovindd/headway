@@ -199,6 +199,7 @@ Fill this in on a fresh clone (acceptance test A8). Times are wall clock, includ
 | --- | --- | --- |
 | Release 1 | 2026-11-26 | `make acceptance`: 11 PASS, 0 FAIL, and the A8 walkthrough recorded above (commit `cfb8155`). A2 (72 h, missed under 1 %) is measured in [MEASUREMENTS](MEASUREMENTS.md#72-hour-window-release-1-acceptance-a2). |
 | Release 2 | not yet signed off | `make acceptance-r2` table, MANUAL evidence (see Release 2 sign-off) |
+| Release 3 | not yet signed off | `make acceptance-r3` table, MANUAL evidence (see Release 3 sign-off) |
 
 Checked again on 2026-11-27: `make acceptance` at `cfb8155` gives A2 PASS and A9 PASS. A1 read the
 manifest of the current minute and could report FAIL in the first 45 seconds of a minute, because
@@ -260,6 +261,57 @@ sign-off judgment, but none replaces a criterion above.
 
 Sign-off: run `make acceptance-r2`, paste the table into the Evidence cell of the Release 2 row
 below (with the commit), and list each MANUAL item with its evidence.
+
+## Release 3 sign-off
+
+`make acceptance-r3` (`scripts/acceptance_r3.py`) reports PASS, FAIL or MANUAL for each Release 3
+criterion, then for a separate set of additional checks. It is read-only: repository, public gold,
+and AWS Lambda get-configuration, CloudWatch describe/get when credentials are available. It
+deploys and writes nothing. It runs the test suites that evidence each criterion and `make e2e`
+(for the leakage run); `--skip-e2e` leaves `make e2e` out and C1 is then MANUAL.
+
+**Source of C1-C13:** the Release 3 spec, written before the build. They are implemented verbatim;
+the wording below is the spec's. Release 3 is signed off when C1-C13 are all PASS, or MANUAL with
+the evidence recorded in the sign-off row, and no check FAILs.
+
+| # | Criterion | Checked by | MANUAL evidence to record |
+| --- | --- | --- | --- |
+| C1 | Forecast examples use only information available at prediction time (leakage test on shifted features passes) | a dbt unit test per feature with rows from after t that must not count; `scripts/leakage_check.py` (cuts every input at t, rebuilds, compares) as run by `make e2e`, which must print `leakage check passed` | with `--skip-e2e`: the `leakage check passed` line of `make e2e` |
+| C2 | All three baselines and LightGBM are scored on identical examples; MBTA's prediction shown as a labelled reference | three baselines and `mbta_reference` (a reference) in `baselines.py`; backtest tests of the strict view (every method has a value), the fallback share and the paired comparison; the page label "MBTA prediction (reference, not a baseline)" | none |
+| C3 | Time-based expanding backtests only; fold boundaries logged; no random split anywhere | no `train_test_split`, k-fold, shuffle or `random()` in `ml/headway_ml` or the forecast models; `check_folds` tests; `folds.describe` logged to MLflow by the backtest and by the training job. The pilot alert classifier (`alert_classifier.py`) is named as an exception: it sorts alert text, not time series, with seeded stratified k-fold | none |
+| C4 | MAE and RMSE by line x horizon, normal vs alert-active, with fold spread, in MLflow and gold | `agg_forecast_backtest` columns (line, horizon, period type, MAE, RMSE, fold min, max, std); MLflow metrics per period and spread (test); the table in public gold | after the first line passes the gate: the MLflow run id and the row count of `agg_forecast_backtest` in public gold (the table is exported only once a line has passed) |
+| C5 | Training gate enforced (>= 21 service days, coverage >= 70%); page shows baselines only until passed | dbt gate variables 21 days and 70 % (and 3 weekend days); training, backtest and Forecast page tests with the gate not passed; live `agg_forecast_gate_status` is printed | none |
+| C6 | Result reported honestly: if LightGBM loses to the best baseline, the page and README say so with the margin (MANUAL until the gate passes) | page tests of the win, lose and tie banners; once a line has passed, README must state the result with the margin | the margin and where the page and README say it |
+| C7 | Incidents detected in SQL; summaries pass the blocking number check or fall back to the template; rejections counted | `fct_incidents` is a dbt model; number check, summary and evidence-shape tests; `incident_llm_rejections` in the run summary | none |
+| C8 | Analyst uses only the five read-only tools over public gold; input validation, limits, timeouts and audit logging tested | five names in `TOOL_NAMES`, no AWS or write statement in `headway_mcp`; tool and analyst tests | none |
+| C9 | Eval suite (40 questions) meets thresholds: numeric >= 90%, unsupported claims <= 2%, refusals 100% where required, p90 <= 10 s | the latest `docs/EVALS.md` (a real, complete run: not fake, not partial) against each threshold, and 40 questions in `evals/questions.yaml` | MANUAL if never run with a real key: `OPENAI_API_KEY=... make evals`, commit the report |
+| C10 | Every analyst answer shows SQL, definition, comparison period, coverage, freshness and sources | provenance keys in the tools; the page test that shows each label and the SQL | none |
+| C11 | LLM spend capped; daily/session budgets enforced; cached examples work with zero LLM calls | budget, session limit and incident daily cap tests; eval `--max-cost`; page tests without a key, at the session limit and at the daily budget | none |
+| C12 | Alert classifier pilot reported with P/R/macro-F1 and confusion matrix vs the rule baseline | `docs/ALERT_CLASSIFIER.md` (rule baseline row with macro P, R, F1; confusion matrices) and the classifier tests | none |
+| C13 | Alert vs reality: matching rule documented, unmatched counts shown with the hand-check results (>= 10 of each kind recorded in MEASUREMENTS.md) | the rule in METRICS.md; `agg_alert_matching_daily` exported; hand-check and Incidents page tests; the "Alert vs reality: hand check" table | `make alert-handcheck`, fill `reviewer_verdict`, record at least 10 rows each of matched incident, unmatched incident and unmatched alert in [MEASUREMENTS](MEASUREMENTS.md#alert-vs-reality-hand-check) |
+
+`make alert-handcheck` (`HANDCHECK_DB` is a dbt DuckDB built with `HEADWAY_ENABLE_R3=true`) writes
+`.local/alert_handcheck.csv`: 10 matched incidents, 10 unmatched incidents and 10 unmatched alerts,
+each with its evidence (the incident's evidence JSON, or the alert text and window) and empty
+`reviewer_verdict` and `reviewer_note` columns. A matched alert is the other side of a matched
+incident, so it is not sampled for the sign-off; `scripts/alert_handcheck.py` without `--kinds`
+still samples all four kinds.
+
+### Additional checks (production soak after the R3 switch-on)
+
+Printed in a separate table; a FAIL still makes the command exit 1. Before the switch-on (the
+transform Lambda does not have `HEADWAY_ENABLE_R3=true`) they are MANUAL. The soak starts at the
+transform Lambda's `LastModified` (`--since` overrides it).
+
+| Check | Rule |
+| --- | --- |
+| X1 train alarm quiet | `headway-train-errors` exists, is not in ALARM and never went to ALARM since the switch-on |
+| X2 transform budget | `TransformDurationSeconds` at most 600 s and `TransformMemoryUsedPct` at most 85 since the switch-on |
+| X3 R3 tables fresh | all `R3_GOLD_TABLES` in public gold; manifest `exported_at` at most 90 minutes old |
+| X4 no unexplained alarms | every `headway*` alarm that went to ALARM since the switch-on has a cause in `KNOWN_CAUSES` of the script (empty at the start) |
+
+Sign-off: run `make acceptance-r3`, paste the table into the Evidence cell of the Release 3 row
+above (with the commit), and list each MANUAL item with its evidence.
 
 ## Operations
 

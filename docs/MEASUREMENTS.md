@@ -583,8 +583,8 @@ re-checking against the published schedule.
 agrees with a reader's judgement is measured here, not assumed.
 
 Procedure: after a few weeks of incidents, run
-`uv run python scripts/alert_handcheck.py --db <dbt duckdb of an R3 build> --out alert_handcheck.csv`
-(at least 10 rows of each kind), read each row against the alert text and the incident's evidence, and
+`make alert-handcheck HANDCHECK_DB=<dbt duckdb of an R3 build>` (writes `.local/alert_handcheck.csv`:
+10 rows each of matched incident, unmatched incident and unmatched alert, with their evidence), read each row against the alert text and the incident's evidence, and
 fill `reviewer_verdict` (`agree` / `disagree` / `unclear`) and `reviewer_note`.
 
 | Kind | Rows reviewed | Agree | Disagree | Unclear | Notes |
