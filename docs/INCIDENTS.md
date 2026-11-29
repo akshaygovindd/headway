@@ -332,7 +332,9 @@ A near miss: nothing failed.
   proves the per-table plan equals a full build); `rebuild_history` loads closed days from state
   like a scheduled run. Any bump of a facts or history version is rehearsed before the deploy on
   a read-only copy of production under `docker --memory=3008m` and Lambda's CPU (the first run on
-  the new version and the backfill), and DEPLOY.md lists that as a step.
+  the new version and the backfill), and DEPLOY.md lists that as a step. The rehearsal of the fix
+  also caught its own first draft writing empty partitions (MEASUREMENTS, "rebuild_facts per
+  day"): a table that is empty while its input is not is now refused.
 
 ## Drills
 

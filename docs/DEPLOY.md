@@ -589,6 +589,18 @@ See [web/README.md](../web/README.md).
 
 ## Sunday 2026-11-29 deploy runbook (dry run, 2026-11-27)
 
+> **Status after the first attempt (29 Nov), read this first.** Image 81c15c1 was deployed at 18:38Z
+> and every transform run on it timed out (two `rebuild_facts` calls and the 19:20Z scheduled run,
+> [INCIDENTS](INCIDENTS.md#facts-v3-migration-deadlock-after-the-81c15c1-deploy-29-nov)); gold was
+> stale from 18:26Z. The function was rolled back by hand to image `324934d` at 19:38Z (facts v1
+> for 22-28 Nov are in the bucket, so runs take about 330 s again). **`terraform.tfvars` still names
+> 81c15c1, so a `make deploy` of that commit redeploys the broken code. Deploy only the fixed
+> commit** (the one whose `rebuild_facts` loops per day and whose facts plan is per table), and
+> read `transform_image_uri` in `terraform.tfvars` before and after. Rolling back to v1 was the
+> right call while no v3 partition exists: with the old image the hourly runs are fine, and nothing
+> in A2/B/C is lost by waiting. Steps A, B and C below are the **corrected** sequence.
+> Not yet done at the time of writing: A2 (check `hours_rewritten` with a second run), B, C.
+
 Nothing here has been executed: the plans below are `terraform plan` runs on copies of
 `terraform.tfvars` (the real file and `tfplan` are untouched), plus read-only AWS calls.
 Current state (checked 2026-11-27): account 381232271655, Lambda limit 1000, ECR has only
@@ -618,10 +630,19 @@ Expected plan: `0 to add`, a handful `to change` (curate, static and transform i
 Check: `aws lambda get-function --function-name headway-transform --query Code.ImageUri`
 shows the new sha, and the next ingest manifests keep `poll_index` 0-3.
 Risk: `make deploy` edits `terraform.tfvars` with `sed` and verifies only the curate and
-transform tags. From here until step B finishes, **a scheduled transform run rebuilds every
-window day from raw data** (facts at v3 do not exist yet). If it lands first it takes about as long
-as a run with facts off. The duration alarm needs more than 600 s in two consecutive runs, so one
-slow run does not page.
+transform tags. Until step B finishes, a scheduled run builds `fct_reconstructed_arrivals` and
+`fct_headways` for every window day (the per-table plan loads the other two facts from v1): measured
+locally at 104-124 s against 96 s for a normal run, so about 6-7 minutes on Lambda (a normal run is
+327 s there), well inside the 900 s limit, and that run writes v3 itself at its end. Before the fix
+the joint plan rebuilt all four facts and the run timed out; do not deploy an image without the
+per-table plan.
+**Before the first deploy of a facts or history version bump, rehearse it** on a fresh read-only
+copy of production under Lambda's limits (`docker --memory=3008m`, 1.7 CPUs, one DuckDB thread):
+`scripts/measure_transform.py` with the first run on the new version, the backfill and the next
+scheduled run as events (the 29 Nov rehearsal commands are in MEASUREMENTS, "rebuild_facts per
+day"). Do not deploy if a day of the backfill, or the first scheduled run, is not clearly inside
+the limit (scale the local seconds by about 3.4: the same scheduled run took 327 s on Lambda and
+96 s locally), or if the two builds of a day differ (`--dump`, then `EXCEPT ALL` both ways).
 Rollback: `git checkout` the previous sha tag in `terraform.tfvars` (`:324934d`) and `make deploy`.
 
 ### A2. `backfill_manifests` (the curated manifests, before B and C)
@@ -661,19 +682,29 @@ aws lambda invoke --function-name headway-transform --cli-read-timeout 930 \
   --payload '{"task":"rebuild_facts","from":"2026-11-22","to":"2026-11-28","metric_version":3}' \
   /dev/stdout
 ```
-One invocation (7 days). Expected: `fct_reconstructed_arrivals` and `fct_headways` v3 written for
-each closed day, `duration_ms` in the order of 200-600 s (measured floor for a full rebuild on a
-laptop is 183 s; Lambda was slower, production runs took 453 s on 1-minute data before the
-incremental facts). The limit is 900 s. If it times out, no data is lost (days are written once
-and skipped when present): re-run with the same payload, or split newest day first, for example
-`2026-11-26..2026-11-28` then `2026-11-22..2026-11-25`.
+One invocation (7 days). It builds one service day at a time, newest first, only the tables at
+version 3 (`fct_reconstructed_arrivals`, `fct_headways`) and what they read: the vehicle stop
+events come from their v1 partitions, only the capture manifests of the day are staged, no marts
+and no tests. Each day is written to state when it is built, and a day whose two tables are in
+place is skipped. Measured on a copy of production under Lambda's limits: about 5 s a day, 37 s for
+the seven days, 0.6 GB peak (expect 3.4x on Lambda, about 20 s a day). Expected summary:
+`days_done` seven dates, `days_remaining` [], `partial` false, `written` both tables with seven
+dates, `existing` 0. The run stops cleanly before a day that does not fit the time left and says
+so (`partial` true, `days_remaining`): invoke the same payload again. A day that comes out empty
+while its input has rows is refused (the call fails, nothing is written for it).
 Check:
 ```sh
 R=headway-raw-381232271655
 aws s3 ls s3://$R/state/facts/fct_reconstructed_arrivals/metric_version=3/
 aws s3 ls s3://$R/state/facts/fct_headways/metric_version=3/      # 7 service_date= prefixes each
 ```
-Rollback: set both versions back in `facts_state.py` and deploy; v1 partitions are still there.
+Then the next :20 run: `facts_loaded_days` lists the seven closed days, `facts_computed_days`
+only the open ones, `duration_ms` under 330000.
+If a scheduled run lands first it computes the missing v3 days itself and writes them; the
+rebuild then finds them (`existing`) and does nothing.
+Rollback: point the function at the previous image (`aws lambda update-function-code
+--function-name headway-transform --image-uri <ecr>/headway-transform:<previous sha>`) and put
+that tag back in `terraform.tfvars`; v1 partitions are still there. This is what was done on 29 Nov.
 
 ### C. `rebuild_history` v4
 
@@ -683,7 +714,9 @@ aws lambda invoke --function-name headway-transform --cli-read-timeout 930 \
   --payload '{"task":"rebuild_history","from":"2026-11-22","to":"2026-11-28","metric_version":4}' \
   /dev/stdout
 ```
-**One invocation** (7 days is under the 14-day cap) writes every family at version 4 (seven
+Run it only after B is verified: it loads the closed days' facts from state (the per-table plan
+and the curated prefetch, like a scheduled run); before the fix it built everything over the
+window and would time out. **One invocation** (7 days is under the 14-day cap) writes every family at version 4 (seven
 families; `stop_deviation` stays at v1). It also publishes to MotherDuck, so the SSM token must
 work. Expect about the same duration as B or a little less; the summary shows `history_written`
 per table and `history_existing`.
@@ -751,19 +784,23 @@ refit trigger (three full days of the same cadence: 27, 28 and 29 Nov) is met on
 `forecast_state.TABLES` after the refit and run `rebuild_forecast_examples` with the new version
 (it rejects v3 today, and at v1 it skips existing days). Do not run a v1 backfill on Sunday.
 
-### Sunday order, in one list
+### Order, in one list (corrected after 29 Nov)
 
-1. `make deploy` (A), check image and a clean ingest.
-2. `backfill_manifests` on the curate Lambda (A2), straight after A.
-3. `rebuild_facts` 2026-11-22..2026-11-28 v3 (B), check the S3 listings.
-4. `rebuild_history` same range v4 (C), check the history listing. History is v4, facts stay v3:
-   v4 carries the coverage numerator fix (agg_accuracy_window, agg_prediction_accuracy_daily,
-   agg_countdown_accuracy_daily; DATA_QUALITY), and no v3 history was ever written.
-5. Watch the next :20 run: `duration_ms` under 300000, `facts_loaded_days` 7, memory under 85%
-   (`TransformMemoryUsedPct`), no failed dbt tests (the `unique_grain_agg_pipeline_health_run_id` failure seen
-   on synthetic data does not occur on real data).
+0. State now: transform function on `324934d`, `terraform.tfvars` on 81c15c1 (do not deploy that).
+1. Merge the fix, `make prepush` (set -o pipefail), then rehearse on a fresh read-only copy of
+   production under Lambda limits (A, "Risk"): first run after the bump, backfill, next scheduled
+   run, and the equality of a per-day and a full build.
+2. `make deploy` from the fixed commit (A); check the image sha and `transform_image_uri`.
+3. Straight after: `rebuild_facts` 2026-11-22..2026-11-28 v3 (B), check `partial` false and the
+   listings. A scheduled run that lands first is fine (about 6-7 minutes, writes v3 itself).
+4. Watch the next :20 run: `facts_loaded_days` 7, `duration_ms` under 330000, memory under 85%
+   (`TransformMemoryUsedPct`), no failed dbt test.
+5. `backfill_manifests` (A2) if not done, then `rebuild_history` same range v4 (C), check the
+   history listing. History is v4, facts stay v3 (v4 carries the coverage numerator fix).
 6. `make slo-report`, check capture completeness is met for 26-28 Nov, commit `docs/SLO_REPORT.md`.
-7. R3 (D) only if step 5 is clean; otherwise stop. Nothing in D is needed for the site.
+7. R3 (D) only if step 4 and 5 are clean; otherwise stop.
+If any transform run times out after a deploy: roll the function back first (B, "Rollback"),
+diagnose afterwards.
 
 ## Release 4 and Vercel go-live checklist (dry run, 2026-11-27)
 

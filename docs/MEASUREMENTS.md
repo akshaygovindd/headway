@@ -708,3 +708,36 @@ fill `reviewer_verdict` (`agree` / `disagree` / `unclear`) and `reviewer_note`.
 | unmatched alert | pending | | | | |
 
 Reviewed on: pending. Period covered: pending. Reviewer: pending.
+
+
+## `rebuild_facts` per day (29 Nov, after the facts v3 deadlock)
+
+Production, 29 Nov (CloudWatch, S3 state): the scheduled run of 18:20Z on the old image took 327 s
+(2 compute days, 7 loaded; `fct_stop_predictions` 35 s). The two `rebuild_facts` v3 calls and the
+19:20Z scheduled run on image 81c15c1 hit the 900 s limit: with no v3 partition the joint plan made
+all nine days compute days for all four facts, `fct_stop_predictions` alone took 610 s, the build
+had 21 models and the 535 tests left at the limit, and nothing was persisted.
+
+Rehearsal of the fix on a **fresh read-only copy of production** (`aws s3 sync` of `curated/`,
+`manifests/` and `state/facts/`, 29 Nov 19:46Z; nothing written to AWS), the production environment
+(R2 on, R3 and R4 off, `LOOKBACK_DAYS=7`, one DuckDB thread, 1500 MB limit), `docker --memory=3008m
+--memory-swap=3008m --cpus=1.7`, disk-backed `/tmp`, `scripts/measure_transform.py` with
+`--upload state/facts=... --upload manifests=...`, `--event`, `--dump`:
+
+| Invocation | Local wall | Notes |
+| --- | --- | --- |
+| scheduled run, no v3 partitions (first run on the new version) | 104 s | arrivals and headways computed for 9 days, the other two facts loaded; writes v3 for 22-28 Nov; peak 1.9 GB; shuttle test passes |
+| `rebuild_facts` 22-28 Nov v3 (fresh state) | 37 s | 4.5-6.2 s a day, newest first, 0.6 GB peak, nothing spilled |
+| scheduled run after the rebuild | 96 s | 7 days loaded, 2 computed (the same run took 327 s on Lambda: scale by about 3.4) |
+
+Scaled by 3.4 a day of backfill is about 20 s and the first scheduled run about 6 minutes. The 18:20Z
+production run was 327 s against 96 s here, so the local figures are a floor, not a promise.
+**Equality:** the 14 partitions (arrivals and headways, 22-28 Nov) written by the per-day rebuild
+equal those of the full-window scheduled run row for row (`EXCEPT ALL` both ways, 0 rows), 18,134 to
+43,551 arrivals and 16,259 to 39,529 headways a day. The first version of the per-day build staged
+no realtime data at all and wrote **empty** partitions (no schedule rows without the capture
+manifests' service dates); the equality check caught it, the manifests are now staged and a table
+that is empty while its input is not is refused (`facts_state.check_day`).
+Failing test in the local runs: `capture_slo_matches_manifests` only (the copy of the manifests is not
+the curated one); `no_arrivals_in_shuttle_stretch` returns 0 rows, with alert 1047965 (8 interior
+spans) and 2,850 Blue arrivals on 28 Nov in the copy.

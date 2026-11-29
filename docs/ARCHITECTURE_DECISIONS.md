@@ -757,13 +757,16 @@ Template: Status, Context, Decision, Consequences, Revisit when.
   `fct_headways` and `fct_stop_predictions` are computed once per closed service day and persisted
   as immutable Parquet in `s3://<raw>/state/facts/<table>/metric_version=<N>/service_date=D/part.parquet`
   (conditional put, never rewritten; a version per table in `facts_state.FACT_VERSIONS`, written
-  next to the old one). Each run plans the window: a day with all four partitions is read from
-  state, every other day (open, or closed but not persisted, so a missed run heals itself) is
-  built from raw data, and the closed ones are written afterwards. A closed day with no rows gets
+  next to the old one). Each run plans the window **per table**: a table's day that is persisted is read
+  from state, every other day (open, or closed but not persisted, so a missed run heals itself) is
+  built from raw data, and the closed ones are written afterwards. (The first version planned per
+  day over all four tables; the v3 bump on 29 Nov then rebuilt the two unchanged facts as well and
+  every run timed out, see INCIDENTS.) A closed day with no rows gets
   an empty partition. dbt unions the two (`fact_union`), so the window aggregates are built from
   the union of persisted and computed days; the staging tables stay whole-window because the
   quality, pipeline-health and trip tables read them directly. `rebuild_facts` backfills a range or
-  a new version; `HEADWAY_INCREMENTAL_FACTS=false` builds everything as before. dbt unit tests are
+  a new version one service day at a time, building only the tables at that version and
+  persisting each day when it is done; `HEADWAY_INCREMENTAL_FACTS=false` builds everything as before. dbt unit tests are
   excluded from the Lambda run (they run in CI and would see the plan's variables). The curated
   window is fetched in parallel to `/tmp` before the load, because one DuckDB thread reads 786
   objects one request at a time.

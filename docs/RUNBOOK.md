@@ -582,11 +582,14 @@ and `facts_written`.
   observed about once a minute are moved earlier by their share of the expected dwell, from the
   `reconstruction_dwell` seed; 15- and 30-second runs are left uncorrected, ADR-026;
   [VALIDATION](VALIDATION.md); `fct_headways` reads those arrivals). The other two tables stay at
-  version 1. The first run after deploying finds no version-3 partition, so it builds every window
-  day from raw data and writes the closed ones; that run is as heavy as one with the facts switched
-  off (the duration alarm can fire once). To keep it short, backfill straight after the deploy with
-  one `rebuild_facts` call per range of at most 14 days and `metric_version` 3: a call writes the
-  tables at its version, so version 3 writes both. Walk back from the latest closed day, newest
+  version 1. The first run after deploying finds no version-3 partition, so it builds those two
+  tables for every window day (the plan is per table: the other two load from state) and writes
+  the closed days; about 6-7 minutes on Lambda, and it persists v3 itself at its end. To keep it
+  short, backfill straight after the deploy with one `rebuild_facts` call per range of at most 14
+  days and `metric_version` 3: a call writes the tables at its version, so version 3 writes both.
+  The call builds one service day at a time (about 20 s each on Lambda), persists each as it
+  finishes and stops with `partial: true` and `days_remaining` when the next day does not fit the
+  time left: invoke the same payload again. Walk back from the latest closed day, newest
   range first, until every closed day of the window is covered:
   ```sh
   # 1. deploy the image (make lambda-zip / make deploy, see DEPLOY.md), then:
