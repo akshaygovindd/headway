@@ -349,7 +349,7 @@ Past incidents and their root causes are in [INCIDENTS.md](INCIDENTS.md); design
   aws logs tail /aws/lambda/headway-ingest-rt --since 15m --filter-pattern '?VehiclePollsCompleted ?CHAOS'
   ```
 - **Likely causes:** vehicle positions sampled less often (`VEHICLE_POLLS` back at 1, see
-  [ADR-014](ARCHITECTURE_DECISIONS.md#adr-014-vehicle-positions-sampled-every-15-s)), a feed
+  [ADR-014](ARCHITECTURE_DECISIONS.md#adr-014-vehicle-positions-polled-up-to-four-times-a-minute)), a feed
   outage that covered the hours ([Feed down](#simulation-feed-down)), a GTFS static update that
   changed trips ([GTFS static update](#simulation-gtfs-static-update)), or a service disruption.
 - **Fix:** restore the sampling or the feed; for a static update make sure the new feed was
@@ -632,7 +632,7 @@ and `facts_written`.
   writes `dbt/headway/seeds/reconstruction_dwell.csv`. The fit reads only our own STOPPED_AT data.
   Do not refit from the lookback window inside the pipeline: a persisted closed day would then
   depend on when it was computed. The 15 s and 30 s spacing classes are deliberately absent from
-  the seed (uncorrected). Once at least three full days of 15-second sampling exist, refit on them
+  the seed (uncorrected). Once at least three full days of the guarded cadence exist (polls at about 18, 30 and 45 s: intervals of 12, 15 and 33 s, not a uniform 15 s; spacing classes come from the measured intervals), refit on them, with spacing classes taken from the measured intervals
   (add the two columns back to the script's emitted classes, the model's `dwell_cells` and the seed
   schema), run `make validate` on days after the fit window, and only keep the columns if the
   15-second bracketed stops improve there.

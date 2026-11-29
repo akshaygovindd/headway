@@ -548,8 +548,58 @@ Green-E 77.8 → 81.5 %. Green-D and Green-E are the weakest, and within 60 s fa
 67.2 % → 69.2 % (observed stops, 76 % of rows, are unchanged). Bracketed stops of 1-minute runs moved
 by a median of 16 s (largest 46 s). Conclusion: the 13 s lateness is largely removed on days the
 table was not fitted on (bias -4 s, 90 % within 30 s), with a small over-correction for short
-dwells; 15-second data stays uncorrected until a refit on at least three full days of it, then
-`make validate` again.
+dwells; data at the measured cadence (about three polls a minute, intervals of 12, 15 and 33 s, see
+[Vehicle poll timing](#vehicle-poll-timing-measured-and-after-the-spacing-guard-2026-11-28)) stays
+uncorrected until a refit on at least three full days of it, then `make validate` again.
+
+## Vehicle poll timing: measured, and after the spacing guard (2026-11-28)
+
+Measured read-only from the raw manifests of **27 Nov 2026 (UTC), all 1,440 minutes**
+(`aws s3 sync` of `manifests/boston/dt=2026-11-27/`; `uv run python scripts/measure_poll_timing.py
+<dir>`, and `--after` for the guarded cadence). Invocation start is the run id's timestamp (the
+function's own clock at its first line); fetch times are `fetched_at`. Seconds after the scheduled
+minute unless a gap.
+
+| Measure (s) | n | median | p90 | min | max |
+| --- | --- | --- | --- | --- | --- |
+| Invocation start, after the scheduled minute | 1,440 | 15.4 | 15.6 | 15.3 | 18.5 |
+| Poll 0 vehicle fetch (trip updates are fetched first) | 1,440 | 18.1 | 19.2 | 15.6 | 22.5 |
+| Poll 1 fetch (slot 15) | 1,413 | 18.5 | 19.6 | 15.9 | 20.1 |
+| Poll 2 fetch (slot 30) | 1,440 | 30.1 | 30.1 | 30.0 | 30.6 |
+| Poll 3 fetch (slot 45) | 1,440 | 45.1 | 45.1 | 45.0 | 45.3 |
+
+Poll 1 was skipped as more than 5 s late in 27 minutes; the other 1,413 fired right after poll 0.
+
+| Gap between polls (s), before the guard | n | median | p90 | min | max |
+| --- | --- | --- | --- | --- | --- |
+| Poll 0 to poll 1 | 1,413 | 0.4 | 0.5 | 0.3 | 1.2 |
+| Poll 1 to poll 2 | 1,413 | 11.6 | 13.8 | 10.0 | 14.6 |
+| Poll 2 to poll 3 | 1,440 | 15.0 | 15.0 | 14.4 | 15.2 |
+| Poll 3 to the next minute's poll 0 (across the boundary) | 1,439 | 33.0 | 34.1 | 30.5 | 37.4 |
+| Between distinct payloads | 4,603 | 15.0 | 33.5 | 0.3 | 37.4 |
+
+The hypothesis holds: the start is about 15 s late, so poll 1 duplicates poll 0. 1,129 of 4,293
+consecutive in-minute polls (26 %) carried a payload identical to the previous poll; 3.98 vehicle
+polls and 3.20 distinct payloads per minute.
+
+**After the guard** (a poll closer than 7.5 s to the previous successful vehicle fetch is skipped;
+the same 27 Nov polls with the guard applied, so a model of the fixed ingest from measured
+delays, not a live measurement: the fix is not deployed):
+
+| Gap (s), after the guard | n | median | p90 | min | max |
+| --- | --- | --- | --- | --- | --- |
+| Poll 0 to poll 2 | 1,440 | 12.0 | 14.2 | 7.6 | 14.9 |
+| Poll 2 to poll 3 | 1,440 | 15.0 | 15.0 | 14.4 | 15.2 |
+| Poll 3 to the next minute's poll 0 | 1,439 | 33.0 | 34.1 | 30.5 | 37.4 |
+| Between distinct payloads | 4,319 | 15.0 | 33.5 | 7.6 | 37.4 |
+
+3.00 vehicle polls a minute (1,440 of 1,440 minutes), 0 of 2,880 consecutive in-minute pairs
+identical, 3.00 distinct payloads a minute. **The honest description is "vehicle positions sampled
+about three times a minute: intervals of about 12, 15 and 33 s, median 15 s, mean 20 s", not
+"every 15 s".** Each minute has a 33 s gap at the boundary. The skipped polls are recorded in the
+manifest (`skipped_polls`), none silently. The dwell refit (ADR-026) should use spacing classes
+taken from these intervals; the guard drops only repeats and the 0.4 s poll 1 sample, so 27-29 Nov
+data and later data are comparable.
 
 ## Blue and Green-E deviation: late and early departures, not a matching offset
 

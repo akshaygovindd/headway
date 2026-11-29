@@ -142,11 +142,11 @@ Every object lives under a city prefix (`boston` below). Keys are UTC.
 ## Release 2: reconstruction, metrics and windows
 
 All models below are tagged `r2`; the transform Lambda builds them only when
-`HEADWAY_ENABLE_R2=true`. Rows of `vehicle_positions` are sampled every 15 s (ADR-014).
+`HEADWAY_ENABLE_R2=true`. Rows of `vehicle_positions` are sampled about three times a minute, at 12, 15 and 33 s intervals (ADR-014).
 
 ```mermaid
 flowchart LR
-    VP[(vehicle_positions<br/>curated, 15 s)] --> SE[int_vehicle_stop_events<br/>trip match, shape distance,<br/>segments per reused trip id]
+    VP[(vehicle_positions<br/>curated, ~3 per min)] --> SE[int_vehicle_stop_events<br/>trip match, shape distance,<br/>segments per reused trip id]
     SHAPES[(static: shapes,<br/>stop_shape_positions)] --> TSD[int_trip_stop_distances]
     TSD --> RA
     SE --> RA[fct_reconstructed_arrivals<br/>observed / bracketed / missing,<br/>confidence high / medium / low]

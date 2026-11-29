@@ -75,7 +75,7 @@ LAMP is only the yardstick it is scored against.
    rows that have a LAMP counterpart. `within 30 s` is the share of matched rows whose absolute
    difference is at most 30 s.
 8. **Sampling period** is taken from the arrival time: before 2026-11-26 18:00 UTC is "1 min"
-   (one vehicle poll a minute), from then on "15 s" (four polls a minute). The 15 s period is about
+   (one vehicle poll a minute), from then on "15 s" (four poll slots a minute; before the spacing guard of ADR-014 poll 1 repeated poll 0, so the real cadence was three distinct polls: intervals of 12, 15 and 33 s). The 15 s period is about
    four hours of one evening, so it is confounded with time of day and with a single day.
 9. **Fit window and held-out days.** The dwell table was fitted on service dates 2026-11-22 to
    2026-11-24 only, from our own data. 2026-11-25 and 2026-11-26 played no part in the fit and are

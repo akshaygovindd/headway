@@ -681,8 +681,8 @@ Impossible and suspicious values in these tables are checked on every build: see
 
 - Trip updates are sampled once a minute. A prediction can change between samples, so the
   last snapshot before arrival may be up to a minute stale, and revisions are measured
-  between samples, not between feed updates. Vehicle positions are sampled every 15 s
-  (ADR-014) once that is deployed.
+  between samples, not between feed updates. Vehicle positions are sampled about three times a minute (ADR-014:
+  measured intervals of 12, 15 and 33 s, the 33 s across the minute boundary, median 15 s).
 - Predictions are not arrivals. Deviation compares a forecast with the timetable; it is
   not observed lateness.
 - Only the 0 to 30 minute horizon is evaluated.

@@ -18,7 +18,7 @@ stable: other documents and code comments cite them as `ADR-NNN`.
 | 011 | FastAPI and MCP as separate interfaces | Proposed (R3/R4) |
 | 012 | dbt in Lambda DuckDB, MotherDuck gold-only, DuckDB 1.5.6 pin | Accepted |
 | 013 | Duplicate deliveries flagged, never dropped | Accepted |
-| 014 | Vehicle positions sampled every 15 s | Accepted (R2) |
+| 014 | Vehicle positions polled up to four times a minute | Accepted (R2), amended 2026-11-28 |
 | 015 | Immutable history of daily aggregates, versioned per metric family | Accepted (R2) |
 | 016 | Confidence levels: only high and medium arrivals feed metrics | Accepted (R2) |
 | 017 | Chaos switch for failure drills | Accepted (R2) |
@@ -47,7 +47,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
 - **Consequences:** There is no broker to run and idle cost is close to zero. Delivery is
   at-least-once and at the scheduler's mercy, which is why duplicates and gaps are first-class
   data (ADR-005, ADR-013). Capture is one poll per minute for trip updates and alerts and, since ADR-014,
-  four polls per minute for vehicle positions; a capture is in gold roughly 20 to 80 minutes after
+  up to four poll slots a minute for vehicle positions (about three effective ones, ADR-014); a capture is in gold roughly 20 to 80 minutes after
   it is fetched.
 - **Revisit when:** a source offers a push or streaming API, sub-minute capture is needed, or
   several cities make per-minute invocations the dominant cost.
@@ -302,17 +302,17 @@ Template: Status, Context, Decision, Consequences, Revisit when.
 - **Revisit when:** a duplicate-heavy period makes the wasted fetch matter (claim the minute before
   fetching), or the scheduler offers exactly-once delivery.
 
-### ADR-014: Vehicle positions sampled every 15 s
+### ADR-014: Vehicle positions polled up to four times a minute
 
-- **Status:** Accepted (built; not deployed yet)
+- **Status:** Accepted; live since 2026-11-26 17:59 UTC; amended 2026-11-28 (spacing guard, measured cadence; built, not deployed)
 - **Context:** Release 2 reconstructs arrivals from vehicle positions captured once a minute. The
   spike in `docs/spikes/2026-11-sampling.md` (about 27 hours, scheduled subway trips) found: median
   observed interval 51-59 s; 13 % of trip-stops high confidence; hold-out median error 41-57 s on
   seven of eight lines (Mattapan 33 s), p90 70-100 s, only 16-30 % within 30 s. The vehicle feed
   header changes every 5 s and the median vehicle updates every 9 s, so most updates are never
   captured.
-- **Decision:** `trip_updates` and `alerts` stay at one capture per minute. `vehicle_positions` is
-  sampled every 15 s: four polls per minute invocation, because EventBridge Scheduler cannot
+- **Decision:** `trip_updates` and `alerts` stay at one capture per minute. `vehicle_positions` has
+  four poll slots a minute, 15 s apart (about three effective polls, see the amendment): four polls per minute invocation, because EventBridge Scheduler cannot
   schedule below one minute. Poll 0, at the scheduled time, fetches all three feeds as before;
   polls 1-3 fetch vehicle positions only, at the scheduled time plus 15, 30 and 45 s. A poll that
   starts more than 5 s after its slot is skipped, and nothing starts after 55 s, so a run that
@@ -324,6 +324,28 @@ Template: Status, Context, Decision, Consequences, Revisit when.
   and Lambda reported 114 MB used (89 %), so it went to 256 MB (see INCIDENTS.md, "Ingest Lambda
   memory underestimated"): 127 to 128 MB used (50 %), single-poll runs 2.5 s. Budget alerts move from USD 5 / 10 to
   USD 8 / 15 (the warning was later raised to USD 12; the USD 15 alerts are unchanged).
+- **Amendment (2026-11-28): fixed cadence, spacing guard, measured cadence.** Measured on all
+  1,440 minutes of 27 Nov from the raw manifests (`scripts/measure_poll_timing.py`,
+  [MEASUREMENTS](MEASUREMENTS.md#vehicle-poll-timing-measured-and-after-the-spacing-guard-2026-11-28)):
+  EventBridge Scheduler starts the function a median 15.4 s after the scheduled minute (p90 15.6 s,
+  max 18.5 s), and poll 0 fetches trip updates first, so its vehicle fetch is at 18.1 s. Poll 1's
+  slot (15 s) has already passed, it is within the 5 s late window, and it fires a median 0.4 s
+  after poll 0: 26 % of consecutive in-minute polls carried an identical payload. Polls 2 and 3
+  land on their slots (30.1 s, 45.1 s). The cadence is therefore not 15 s: it is three distinct
+  polls a minute at intervals of 12, 15 and 33 s (the last across the minute boundary).
+  Changes: targets stay fixed at :00/:15/:30/:45 of the *scheduled* minute (never chained from the
+  invocation start); a poll less than 7.5 s (`MIN_SPACING_S`) after the previous successful vehicle
+  fetch is skipped; every skipped poll (`late`, `deadline`, `min_spacing`) is written to the
+  manifest under `skipped_polls` with its slot, decision time and previous observation, never
+  silently. Skips are not captures: they add no manifest entry, no object and no row, so the
+  poll-0 invariant and capture completeness are unchanged. `scheduled_at`, the new
+  `invocation_start` and `fetched_at` (the capture time) are separate fields of an entry.
+  **Effective cadence after the fix** (same measured delays, guard applied): 3.00 vehicle polls a
+  minute (down from 3.98), none a repeat, intervals median 15.0 s / mean 20 s (12.0 s from poll 0
+  to 2, 15.0 s from 2 to 3, 33.0 s from poll 3 to the next minute's poll 0; p90 of the last 34.1 s,
+  max 37.4 s). Claims of "15-second sampling" elsewhere now say "about three times a minute". The
+  Lambda still runs about 48 s, so cost is unchanged; fetching vehicle positions first in poll 0
+  would move poll 0 about 2.7 s earlier and is not done here.
 - **Cost:** per 30-day month, us-east-1 list prices, to be checked against the bill after deploy.
   - Lambda, the dominant item: the last poll is due 45 s after the scheduled time, so a run that
     starts on the minute lasts about 48 s (if the 17 s start delay measured in MEASUREMENTS.md is
@@ -349,7 +371,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
   the configured memory. The confidence thresholds (30 s high, 120 s medium) stay as in the spike method.
   The quarter-minute accuracy is expected from the interval width, not yet measured: see
   `docs/MEASUREMENTS.md` after the first days of 15 s data.
-- **Revisit when:** two full days of 15 s data allow the spike to be repeated, real Lambda
+- **Revisit when:** two full days of this data allow the spike to be repeated, real Lambda
   duration or memory differs from the above, or the cost per month exceeds the USD 12 alert.
 
 ### ADR-015: Immutable history of daily aggregates, versioned per metric family

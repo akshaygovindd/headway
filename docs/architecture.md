@@ -12,7 +12,7 @@ flowchart LR
         F4[GTFS static]
     end
 
-    ING["Ingest Lambda<br/>every minute; vehicle polls<br/>every 15 s (4 per run)"]
+    ING["Ingest Lambda<br/>every minute; vehicle polls<br/>slots at +15 s steps, ~3 effective per run"]
     RAW[("S3 raw captures<br/>never modified")]
     MAN[("manifests<br/>one per minute,<br/>conditional write")]
     LIVE[("live snapshot JSON")]
@@ -63,7 +63,7 @@ flowchart LR
 
 | Stage | What runs | Key behaviour | Decision |
 | --- | --- | --- | --- |
-| Ingest | Lambda, scheduled every minute | The first poll of a minute fetches all three realtime feeds; three more polls at +15, +30 and +45 s fetch vehicle positions only. A poll more than 5 s late is skipped and nothing starts after 55 s. One manifest per scheduled minute, claimed with a conditional create. | [ADR-001](ARCHITECTURE_DECISIONS.md#adr-001-lambda--eventbridge-instead-of-kafka), [ADR-014](ARCHITECTURE_DECISIONS.md#adr-014-vehicle-positions-sampled-every-15-s) |
+| Ingest | Lambda, scheduled every minute | The first poll of a minute fetches all three realtime feeds; three more polls are due at +15, +30 and +45 s of the scheduled minute and fetch vehicle positions only. A poll more than 5 s late, closer than 7.5 s to the previous successful vehicle fetch, or starting after 55 s is skipped and recorded in the manifest. The invocation starts about 15 s late, so in practice poll 1 is skipped and a minute holds three polls (about 18, 30 and 45 s). One manifest per scheduled minute, claimed with a conditional create. | [ADR-001](ARCHITECTURE_DECISIONS.md#adr-001-lambda--eventbridge-instead-of-kafka), [ADR-014](ARCHITECTURE_DECISIONS.md#adr-014-vehicle-positions-sampled-every-15-s) |
 | Raw and manifests | S3 | Every capture is kept as received, with UTC timestamps and run ids. Raw is never modified, so everything downstream can be rebuilt by replay. Duplicate deliveries of a minute are recorded and flagged, never dropped. | [ADR-013](ARCHITECTURE_DECISIONS.md#adr-013-duplicate-deliveries-are-flagged-never-dropped) |
 | Curate | Lambda (container image), every 15 min | Pydantic contracts check schema, ids, coordinates and timestamps. Valid rows go to curated Parquet; rejected rows go to quarantine with the capture id, the reason and the original row. Out-of-scope routes are filtered and counted. | [ADR-004](ARCHITECTURE_DECISIONS.md#adr-004-event-time-feed-time-and-ingestion-time-kept-separate), [ADR-005](ARCHITECTURE_DECISIONS.md#adr-005-duplicates-and-out-of-order-events) |
 | Transform | Lambda (container image), hourly | dbt on DuckDB builds staging, intermediate and mart models and runs the dbt tests, including the invariant tests in [DATA_QUALITY](DATA_QUALITY.md). Facts of closed service days are computed once and kept under `state/facts/`; each run builds only the open days. Memory is bounded to the account cap. A run takes an S3 lock, so overlapping runs do not double the load. | [ADR-012](ARCHITECTURE_DECISIONS.md#adr-012-dbt-compute-in-lambda-duckdb-motherduck-gold-only-duckdb-156-pin), [ADR-024](ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap) |

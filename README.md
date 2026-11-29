@@ -18,7 +18,7 @@ Neither the site nor the API is deployed yet ([Status](#status)).
 
 ## What it does
 
-- **Captures every minute and keeps everything.** Trip updates and alerts once a minute, vehicle positions every 15 seconds, raw objects never modified, one manifest per minute ([ADR-014](docs/ARCHITECTURE_DECISIONS.md#adr-014-vehicle-positions-sampled-every-15-s)).
+- **Captures every minute and keeps everything.** Trip updates and alerts once a minute, vehicle positions about three times a minute (median interval 15 s, one 33 s gap each minute; see ADR-014), raw objects never modified, one manifest per minute ([ADR-014](docs/ARCHITECTURE_DECISIONS.md#adr-014-vehicle-positions-polled-up-to-four-times-a-minute)).
 - **Validates before it counts.** Pydantic contracts at curation; rejected rows go to a quarantine with the reason; duplicate deliveries are flagged, never dropped ([lineage](docs/LINEAGE.md)).
 - **Builds metrics with dbt on DuckDB.** Schedule deviation, prediction revision, reconstructed arrivals, headway adherence and more, defined in [METRICS](docs/METRICS.md); facts of closed days are computed once and reused ([ADR-024](docs/ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap)).
 - **Shows its own health.** Coverage and freshness beside every number, and a data outage is kept apart from a disruption on the line ([Trust rules](#trust-rules)).
@@ -28,7 +28,7 @@ Neither the site nor the API is deployed yet ([Status](#status)).
 
 ```mermaid
 flowchart LR
-    MBTA[MBTA feeds] --> ING["Ingest<br/>every minute,<br/>vehicles every 15 s"]
+    MBTA[MBTA feeds] --> ING["Ingest<br/>every minute,<br/>vehicles ~3 times a minute"]
     ING --> RAW[("S3 raw captures<br/>and manifests")]
     RAW --> CUR{{"Curate<br/>contracts, quarantine"}}
     CUR --> PQ[(curated Parquet)]
@@ -66,7 +66,7 @@ Every figure links to the section that records its date and method.
 | Invariant tests | found 2 bugs on production data (headway coverage above 100 %, a median above its own p95) | [DATA_QUALITY](docs/DATA_QUALITY.md#bugs-these-tests-found-on-production-data) |
 
 The LAMP comparison is a cross-check against MBTA's own times from the same feed, not ground truth.
-The dwell correction was fitted on 22 to 24 Nov only and scored on 25 and 26 Nov; 15-second data is
+The dwell correction was fitted on 22 to 24 Nov only and scored on 25 and 26 Nov; data sampled about every 15 s (three polls a minute) is
 left uncorrected until it has enough days ([ADR-026](docs/ARCHITECTURE_DECISIONS.md#adr-026-dwell-correction-of-bracketed-arrivals-from-our-own-data)).
 A hand check of 30 trip stops gave a median difference of 16.0 s ([MEASUREMENTS](docs/MEASUREMENTS.md#arrival-reconstruction)).
 
