@@ -241,8 +241,10 @@ falls in; the 20:00 UTC seen elsewhere in these documents is the window after th
 facts deploy (19:38 UTC), not the switch-on
 ([MEASUREMENTS](MEASUREMENTS.md#release-2-soak-transform-slots-since-switch-on-investigated-2026-11-28)).
 Known causes in the script are limited to a time window, so a recurrence is not hidden:
-`data-tests-failed` (`data_invariants_r2`, countdown coverage above 100 %, fixed in `4825cc5` and
-`ee94ef7`, not yet deployed) and one `headway-transform-errors` on 26 Nov 18:00-20:00 UTC (dbt unit
+`data-tests-failed` (`data_invariants_r2`, countdown coverage above 100 % in the window and daily
+marts, fixed in `4825cc5` and `ee94ef7`, not yet deployed; and, from 28 Nov 23:00Z to 30 Nov,
+`no_arrivals_in_shuttle_stretch`, an over-coarse test narrowed in the repo, not yet deployed:
+[DATA_QUALITY](DATA_QUALITY.md)) and one `headway-transform-errors` on 26 Nov 18:00-20:00 UTC (dbt unit
 tests inside the Lambda, fixed in `728643f`). An alarm not in the table makes B12 FAIL until its
 cause is understood and added with a commit that says what it was.
 

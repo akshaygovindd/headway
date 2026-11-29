@@ -26,7 +26,7 @@ Units are those of METRICS.md: `pct_*`, `share_*` (reconstruction) and every `co
 | Counts are not negative | `data_invariants_*` | error | `n_*`, `*_count`, coverage numerator and denominator, scheduled and observable trip stops |
 | Median is not above p90 or p95, p90 not above p95, where both exist | `data_invariants_*` | error | Pairs found by name (`median_x` with `p90_x`, `p95_x`; `median_s` with `p95_s`) |
 | `coverage_pct` is its own row's numerator over denominator, and the numerator never exceeds the denominator | `data_invariants_*` | error | A line-wide value copied onto a row fails. Tolerance 0.06 points (rounding). |
-| No reconstructed arrival at a station inside an active line-scope shuttle or detour stretch, in an hour the alert named that station | `no_arrivals_in_shuttle_stretch` | error | Effects `DETOUR` and `NO_SERVICE`, or header text matching shuttle or suspension. Delay and reduced-service alerts are left out: trains still run. |
+| No reconstructed arrival at an interior station of an active line-scope shuttle or detour stretch, while the alert named that station, after a settle margin at each end | `no_arrivals_in_shuttle_stretch` | error | Effects `DETOUR` and `NO_SERVICE`, or header text matching shuttle or suspension; delay and reduced-service alerts are left out (trains still run). Judged per capture (`int_alert_interior_spans`), not per hour: only runs of captures that name the station inside the alert's active period, with two or more stations listed. The edge stations of the stretch (a neighbour on the line that is not named: trains turn back there) are left out, and so are the first and last 30 minutes of each run (`shuttle_settle_minutes`): trains already on the stretch arrive until the alert lists its stations, and the alert stays in the feed after service is back. |
 | Every delivered run has poll-0 entries of all three feeds in the curated manifests | `manifest_runs_have_poll_zero_of_every_feed` | error | Poll 0 fetches every feed and ingest records an entry for each, ok or error. A run with fewer lost an entry between the raw manifest and the curated table (below). The rows are the runs that lost one. |
 | Capture health agrees with the manifests: per service date, minutes with all three feeds ok in `agg_pipeline_health` against minutes with an ok poll-0 entry of all three feeds in the manifest entries | `capture_health_matches_manifests` | error | Tolerance one minute or 0.1% of the day. Reads the entries without the staging dedupe, so a status lost in staging or the aggregate fails here. |
 | The capture-completeness objective counts the same minutes as the manifests do | `capture_slo_matches_manifests` | error | `agg_slo_daily` `good_events` against the same manifest minutes, same tolerance. A closed day written to history before a fix fails until it is rebuilt. |
@@ -76,6 +76,35 @@ Units are those of METRICS.md: `pct_*`, `share_*` (reconstruction) and every `co
   its countdown is scored inside) pushed the ratio over 100. The coverage numerator is now placed
   by the scheduled hour like the denominator (`fct_countdown_outcomes.scheduled_hour_local`); n and
   the accuracy shares keep the predicted-hour window.
+- **`no_arrivals_in_shuttle_stretch` failed in every production run from 28 Nov 23:25Z (19 line x hour
+  x station groups, 126 arrivals, all Blue, all alert 1047965: "Shuttle buses replace service between
+  Wonderland and Orient Heights"). Not a reconstruction bug: the test was too coarse.** It joined
+  arrivals to the alert by local hour, and `int_alert_scopes` calls an alert active for a whole hour
+  when any capture of it fell in the hour. Read on a read-only copy of production (`curated/`,
+  rebuilt locally; the failing set is identical on the code deployed before 4825cc5 and on the
+  repo). Of the 126 arrivals: 48 were before the alert listed any station (17:00-17:44; first seen
+  17:33 local as `OTHER_EFFECT` with no station, the `DETOUR` with five stations from 17:45), 53
+  after its last capture (22:13-22:59; last capture 22:10), and 7 at Airport and Wood Island
+  outside the 19:15-20:36 stretch that listed them. The other 18 were while it named the station,
+  and were real trains: 8 at the stretch's edge stations, where trains turned back (Orient Heights
+  7, Airport 1), and 10 at 21:53-22:11 at Revere Beach, Beachmont, Suffolk Downs and Wonderland,
+  after service came back about 21:50 while the alert stayed in the feed until 22:10. Vehicle
+  B-548CE8AD sat at Wonderland (42.4135, -70.9917) with trip 78877659 from 17:40 to 21:30, was at
+  42.3904, -70.9973 at 22:00, and its arrivals are reconstructed at 21:53-22:01, 260 minutes after
+  the trip's schedule (17:33-17:38): the trains
+  held at the terminal ran again with their old trip ids. The test now judges captured spans at
+  interior stations with a 30-minute margin; on the same copy it finds none, and a planted
+  arrival at Beachmont at 19:30 is caught. A unit test (`alert_interior_spans_rules`) pins the
+  rules: announcement without stations, edge stations, gaps, delay-only and single-station alerts.
+  Not yet checked: whether 30 minutes suits a longer or a briefer shuttle; the one alert measured
+  restored service 20 minutes before it was withdrawn.
+- **Countdown coverage above 100% again, in the daily mart** (production `data_invariants_r2`, runs
+  of 28 Nov 14:25Z and 17:24Z and every run from 29 Nov 11:26Z). The 29 Nov rows of
+  `agg_countdown_accuracy_daily`: Beachmont 24 over 23 (1, 3, 5 and 10 minutes), Suffolk Downs 24
+  over 23 (1 and 3), Maverick 23 over 22 and 24 over 22, Assembly 30 over 29: the 10 rows in the
+  published gold of the 13:24Z run. The code before 4825cc5 on a copy of production cut at 13:20Z
+  reproduces all 10 with the same numerators and denominators; the repo code returns none. It is
+  the numerator-by-predicted-date bug above (ee94ef7), in the in-progress day.
 - **The same mismatch in three more models** (found by auditing every ratio, share and coverage
   column; not seen in production data, which had not tripped the test). `agg_accuracy_window`
   counted its coverage numerator by the arrival hour of the error, `agg_prediction_accuracy_daily`
