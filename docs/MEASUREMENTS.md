@@ -571,17 +571,49 @@ reps). Peak is the anonymous (resident) memory sampled every 0.5 s from the cont
 | 56 days x 8000 | 451,584 | none (sizing) | 4,647 MB | 40.7 s | no | trained |
 
 The earlier sizing in `train.tf` (448 k examples, 2.3 GiB peak) was not reproduced: the same
-volume peaked at 4.6 GB resident, whether or not a limit was set. Memory is about **10 KB per loaded
-example**, linear in these runs, and the cap on training rows (8000 a day) does not reduce it
-because scoring uses the full unsampled test week and the examples are loaded whole.
+volume peaked at 4.6 GB resident, whether or not a limit was set. Before the fixes below, memory
+was about **10 KB per loaded example**, linear in these runs.
+
+### After the memory fixes (2026-11-29)
+
+Where the memory went: the backtest kept every method's signed errors in long frames of repeated
+Python strings (line, period type, fold, view, method), then `_expand` copied them two and four
+times, and `_add_paired` copied the pooled slice again; the model built three float64 copies of the
+features per fit. The fixes change representation only, not the model, its hyperparameters or the
+rows it sees: the long frames are categorical and integer codes, results are aggregated by integer
+group indices instead of expanded copies, per-fold frames are released, and the LightGBM feature
+matrix is built once as float32 and sliced by position. The base frame is unchanged (it is small
+next to the rest at this size).
+
+Outputs are unchanged: `ml/tests/test_memory_equivalence.py` compares the fixed-seed (7) backtest
+results table, the model's chosen parameters, holdout MAE and predictions on synthetic data with a
+golden captured before the change, at relative tolerance 1e-9; it passed bit-identical.
+
+Same harness and constraints (`docker --memory=3008m --memory-swap=3008m`, 1.7 CPUs, 8000 training
+rows a day, 300 reps); the peak is the cgroup `memory.peak` (includes page cache) with the sampled
+anonymous memory beside it:
+
+| Window | Examples loaded | Peak (cgroup) | Anonymous | Duration | OOM-killed | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| 56 days x 8000 | 451,584 | 1,500 MB (50 %) | 1,039 MB (35 %) | 39.2 s | no | trained |
+| 56 days x 24000 | 1,354,752 | 2,359 MB (78 %) | 2,142 MB | 47.0 s | no | trained |
+| 56 days x 32000 | 1,806,336 | 2,931 MB (97 %) | 2,616 MB | 49.4 s | no | trained |
+| 56 days x 38400 | 2,167,603 | over the limit | 2,799 MB at the kill | 39.8 s to the kill | **yes** | killed |
+| 56 days x 48000 | 2,709,504 | over the limit | 2,864 MB at the kill | 41.3 s to the kill | **yes** | killed |
+
+At 451 k the peak is 50 % of the cap (target 85 %), against an OOM kill before. Marginal memory is
+about 1.2 KB per example (about 8 times less than 10 KB) on top of about 0.5 GB fixed, and the
+largest count that fits is about 1.8 million examples (about 1.5 million within 85 % of the cap);
+duration stays under 50 s, inside the 300 s timeout. The synthetic seed has two lines and 384
+distinct examples a day repeated, so the memory per example is a proxy for real data, not a
+guarantee of it.
 
 Real volume: a local build of a fresh read-only copy of production has 45,638 to 118,011
 `fct_forecast_examples` rows a day (22-28 Nov, eight lines), so a 56-day window is about 5 million
-examples (about 17 times what fits in 3008 MB), and even one test week is about 0.7 million
-(over twice what fits). **Training
-does not fit in the Lambda at the account cap and cannot be made to by configuration.** Weekly
-training therefore runs outside Lambda: [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md). The
-model is unchanged. R3 is off in production, so no run is failing today.
+examples: still about 2.8 times what fits in 3008 MB, and one test week (about 0.7 million) now
+fits. **A real 56-day window still does not fit in the Lambda at the account cap**, so weekly
+training stays on [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md) unless the window or volume
+is cut. The model is unchanged. R3 is off in production, so no run is failing today.
 
 ## Vehicle poll timing: measured, and after the spacing guard (2026-11-28)
 

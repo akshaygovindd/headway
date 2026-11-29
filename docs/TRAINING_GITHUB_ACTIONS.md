@@ -1,9 +1,11 @@
 # Weekly training on GitHub Actions (write-up, not deployed)
 
-Why: the training Lambda cannot hold the data. The account caps Lambda memory at 3008 MB
-([ADR-024](ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap)), and training needs about
-10 KB of resident memory per loaded example, so it fits about 290 k examples and was OOM-killed at
-451 k. A real 56-day window is about 5 million examples
+Why: the training Lambda still cannot hold a real window. The account caps Lambda memory at 3008 MB
+([ADR-024](ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap)). Training used about 10 KB
+of resident memory per loaded example and was OOM-killed at 451 k examples; after the copy cuts of
+2026-11-29 (item 1 below, done) it needs about 1.2 KB per example plus 0.5 GB and fits about 1.8
+million. A real 56-day window is about 5 million examples, so **this fallback is still needed**
+unless the window or the volume shrinks
 ([MEASUREMENTS](MEASUREMENTS.md#training-memory-under-the-3008-mb-account-cap-2026-11-28)). The model
 is not shrunk and the per-day training cap is not lowered to make it fit: the job moves. R3 is off
 in production, so nothing is failing; do not enable the Lambda schedule (`enable_r3`) with real data.
@@ -34,15 +36,18 @@ in production, so nothing is failing; do not enable the Lambda schedule (`enable
 ## The sizing problem to settle first
 
 A standard hosted runner has more memory than 3008 MB (7 GB or 16 GB depending on repository
-visibility; check the repository's actual runner), but at 10 KB per example 16 GB holds about 1.6
-million examples, still short of 5 million. So the move alone is not enough, and the options that
-do not shrink the model are:
+visibility; check the repository's actual runner), but at the original 10 KB per example 16 GB held
+about 1.6 million examples, short of 5 million. With the copies cut (about 1.2 KB per example plus
+0.5 GB) 7 GB holds about 5 million on paper and 16 GB about 12 million, so a standard runner
+should now fit a real window; size it by running `scripts/train_memory_proof.sh` at the real daily
+volume. The options, none of which shrinks the model:
 
-1. **Profile the 10 KB per example.** The input is 18 columns, about 150 bytes a row, so the
+1. **Profile the 10 KB per example. Done (2026-11-29):** the input is 18 columns, about 150 bytes a row, so the
    resident size is mostly copies (pandas frames per fold, the bootstrap, the sampled frame). Cutting
    the copies (categoricals and float32 columns, loading each fold's frames lazily, freeing the
-   backtest frame before the final fit) lowers memory without changing a single prediction. This is
-   code work, to be verified by an identical `metrics.json` before and after.
+   backtest frame before the final fit) lowers memory without changing a single prediction. Done as
+   described in [MEASUREMENTS](MEASUREMENTS.md#training-memory-under-the-3008-mb-account-cap-2026-11-28);
+   `ml/tests/test_memory_equivalence.py` pins the outputs to a pre-change golden.
 2. **A larger runner** (GitHub larger runners, billed per minute) or a self-hosted runner, if the
    profile leaves it above the standard runner.
 3. **Load fewer rows only where the design already allows it:** training frames are capped per day
@@ -56,8 +61,8 @@ not a claim that the job fits.
 
 ## Rollout
 
-1. Profile and cut copies (item 1), prove equal metrics, re-run `scripts/train_memory_proof.sh` at
-   the real daily volume to size the runner.
+1. ~~Profile and cut copies (item 1), prove equal metrics~~ done. Re-run
+   `scripts/train_memory_proof.sh` at the real daily volume (about 90 k rows a day) to size the runner.
 2. Add `train_job.py`, the OIDC role in Terraform and the workflow; run it once by hand
    (`workflow_dispatch`) and check `models/forecast/latest.json` and the MLflow run count.
 3. Keep `enable_r3` off for the Lambda; point the runbook's [Training job](RUNBOOK.md#training-job)

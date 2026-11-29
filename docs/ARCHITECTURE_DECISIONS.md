@@ -790,6 +790,9 @@ Template: Status, Context, Decision, Consequences, Revisit when.
   examples, and was OOM-killed at 451 k; a real 56-day window is about 5 M examples (75-118 k a
   day). It cannot fit reliably, so weekly training moves off Lambda
   ([TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md)); the model is not shrunk.
+  *Update (2026-11-29):* copy cuts in the backtest and the model matrix lowered this to about
+  1.2 KB per example plus 0.5 GB (about 1.8 M examples fit; 451 k peaks at 1.5 GB) with identical
+  outputs; a real window is still about 5 M, so the decision stands.
 ### ADR-025: Official slow-zone list: a hand-captured snapshot
 
 - **Status:** Accepted (Release 4, Phase 4.5)

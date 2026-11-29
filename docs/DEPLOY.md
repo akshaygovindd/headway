@@ -732,9 +732,9 @@ under `state/forecast_*`, `mlflow/`, `models/` stays).
   `agg_forecast_next_hour` and `agg_forecast_gate_status`; the Forecast page shows the gate
   status and baselines.
 - *Train, Monday 06:00 UTC:* far below the 21 usable days (3 on weekends) the gate needs, so the result is
-  `baselines_only`; no model, no `latest.json`. Not run on real data. Measured 28 Nov under docker --memory=3008m: it fits only up to about
-  290 k loaded examples (about 10 KB each) and a real window is far larger, so with real data it
-  will be killed out of memory: do not enable R3 training in Lambda; see
+  `baselines_only`; no model, no `latest.json`. Not run on real data. Measured under docker --memory=3008m (28 Nov, re-measured 29 Nov after the memory fixes): it fits
+  up to about 1.8 M loaded examples (about 1.2 KB each plus 0.5 GB) and a real 56-day window is about
+  5 M, so with real data it will be killed out of memory: do not enable R3 training in Lambda; see
   [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md).
 - *Static:* the next 09:00 UTC run refetches 21 days of NOAA daily weather.
 - *LLM:* no key exists, so every incident summary is the deterministic template ($0). If you
