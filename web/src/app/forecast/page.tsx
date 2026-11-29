@@ -27,6 +27,13 @@ export default async function ForecastPage() {
       <p className="mb-6 rounded-lg border border-line bg-card p-4 font-medium" data-testid="gate-text">
         {GATE_TEXT}
       </p>
+      {results.every((r) => !r.ok && r.kind === "not_available") ? (
+        <ErrorState failure={results[0]!.ok ? { ok: false, kind: "unavailable", status: null, message: "" } : results[0]!} what="The forecast" />
+      ) : (
+      <>
+      <p className="mb-4 text-sm text-muted" data-testid="forecast-key">
+        Delays are in seconds: positive is later than scheduled, negative is earlier. Direction 0 and 1 are the two directions of travel on the line.
+      </p>
       <div className="grid gap-4">
         {LINES.map((line, i) => {
           const r = results[i];
@@ -67,6 +74,8 @@ export default async function ForecastPage() {
           );
         })}
       </div>
+      </>
+      )}
     </>
   );
 }

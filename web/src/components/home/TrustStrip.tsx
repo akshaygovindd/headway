@@ -45,11 +45,11 @@ export function TrustStrip({
         </div>
         <div>
           <dt className="text-xs uppercase tracking-wide text-[#aab3c2]">Captures</dt>
-          <dd>{capture == null ? "n/a" : <OwnMetric value={capture} unit="pct" info={{ k: "capture", window: "last_24h" }} />}</dd>
+          <dd>{capture == null ? "not published" : <OwnMetric value={capture} unit="pct" info={{ k: "capture", window: "last_24h" }} />}</dd>
         </div>
         <div>
           <dt className="text-xs uppercase tracking-wide text-[#aab3c2]">Arrivals measured</dt>
-          <dd>{measured == null ? "n/a" : <OwnMetric value={measured} unit="pct" info={{ k: "measured", window: "last_24h" }} />}</dd>
+          <dd>{measured == null ? "not published" : <OwnMetric value={measured} unit="pct" info={{ k: "measured", window: "last_24h" }} />}</dd>
         </div>
         <div>
           <dt className="text-xs uppercase tracking-wide text-[#aab3c2]">Checks</dt>
@@ -61,7 +61,7 @@ export function TrustStrip({
                 <span className="w-full text-xs text-[#aab3c2]">{checks.windowText}</span>
               </>
             ) : (
-              "n/a"
+              "not published"
             )}
           </dd>
         </div>

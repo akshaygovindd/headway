@@ -81,10 +81,12 @@ export function NetworkDiagram({ rows }: { rows: { line: string; segs: Seg[]; he
                   <span className="truncate">{stretchLabel(st, segs, header)}</span>
                 </p>
               ))}
-              <p className="sr-only">
-                {lineName(line)}: {counts.even} evenly spaced, {counts.some_bunching} with some bunching, {counts.bunched_gaps} bunched or with gaps,{" "}
-                {counts.withheld} without enough data.
-              </p>
+              {segs.length ? (
+                <p className="sr-only">
+                  {lineName(line)}: {counts.even} evenly spaced, {counts.some_bunching} with some bunching, {counts.bunched_gaps} bunched or with gaps,{" "}
+                  {counts.withheld} without enough data.
+                </p>
+              ) : null}
             </div>
           </li>
         );

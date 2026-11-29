@@ -40,11 +40,12 @@ export function ErrorState({ failure, what }: { failure: ApiFailure; what?: stri
   return (
     <div role={notYet ? "status" : "alert"} className="rounded-lg border border-line bg-card p-4" data-testid="error-state">
       <p className="font-semibold">
-        Data unavailable right now{what ? `: ${what}` : ""}
+        {notYet ? "Not published yet" : "Data unavailable right now"}
+        {what ? `: ${what}` : ""}
       </p>
       <p className="mt-1 text-sm text-muted">
         {notYet
-          ? "It has not been published yet and will appear here once the pipeline has produced it."
+          ? "This part of Headway is not published for the current release. It will appear here once the pipeline produces it; nothing is broken."
           : "We can't reach the data service. Nothing is wrong with your connection. Try again in a few minutes; this page refreshes itself."}
       </p>
     </div>
@@ -75,7 +76,7 @@ export function Table({
 }) {
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${caption}, scrollable`}>
-      <table className="w-full text-left text-sm">
+      <table className="w-full min-w-[34rem] text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-line">

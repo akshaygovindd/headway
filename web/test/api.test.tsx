@@ -37,6 +37,6 @@ describe("ErrorState", () => {
 
   it("says not published yet for a missing table", () => {
     render(<ErrorState failure={{ ok: false, kind: "not_available", status: 404, message: "x" }} what="Incidents" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Data unavailable right now: Incidents");
+    expect(screen.getByRole("status")).toHaveTextContent("Not published yet: Incidents");
   });
 });

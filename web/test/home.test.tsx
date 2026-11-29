@@ -92,7 +92,7 @@ describe("home page without the new endpoints", () => {
       }),
     );
     await home();
-    expect(screen.getByTestId("checks")).toHaveTextContent("n/a");
+    expect(screen.getByTestId("checks")).toHaveTextContent("not published");
     const cards = within(screen.getByRole("list", { name: "Lines" })).getAllByRole("listitem");
     expect(within(cards[0]!).getByTestId("disruption")).toHaveTextContent("Shuttle buses replace Red Line trains");
   });
