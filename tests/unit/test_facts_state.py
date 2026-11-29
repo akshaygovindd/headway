@@ -1,6 +1,7 @@
 """Closed-day facts (ADR-024): the plan, one write per closed day, and self-healing after misses."""
 
 import json
+import time
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -175,9 +176,11 @@ def test_the_dbt_vars_split_the_window_into_compute_and_persisted_days(
     variables = json.loads(handler._variables(7, AFTER_CLOSE, plan))
     assert variables["facts_root"] == "s3://raw/state/facts"
     assert variables["fact_versions"] == facts_state.FACT_VERSIONS
-    assert set(variables["compute_days"]).isdisjoint(variables["persisted_days"])
-    assert len(variables["compute_days"]) + len(variables["persisted_days"]) == 9
-    assert "2026-11-21" in variables["persisted_days"]
+    for table in facts_state.FACT_VERSIONS:
+        compute, persisted = (variables["facts_plan"][table][k] for k in ("compute", "persisted"))
+        assert set(compute).isdisjoint(persisted)
+        assert len(compute) + len(persisted) == 9
+        assert "2026-11-21" in persisted
 
 
 def test_the_kill_switch_and_a_failed_plan_compute_everything(
@@ -192,7 +195,7 @@ def test_the_kill_switch_and_a_failed_plan_compute_everything(
     monkeypatch.setenv("RAW_BUCKET", "no-such-bucket")  # listing fails: cost time, not correctness
     assert handler._facts_plan(s3, 7, AFTER_CLOSE) is None
     variables = json.loads(handler._variables(7, AFTER_CLOSE, None))
-    assert "compute_days" not in variables
+    assert "facts_plan" not in variables
 
 
 def test_a_rebuild_payload_is_validated() -> None:
@@ -230,3 +233,146 @@ def test_a_closed_day_without_rows_is_persisted_empty_and_not_computed_again(
     plan, written = _run(s3, tmp_path, AFTER_CLOSE.replace(hour=13), data)
     assert date(2026, 11, 18) in plan.persisted
     assert written.n_written == 0
+
+
+# ---- per-table plan, per-day backfill
+
+
+def _put_v1(s3: Any, table: str, day: str) -> None:
+    key = facts_state.key_for(table, facts_state.FACT_VERSIONS[table], date.fromisoformat(day))
+    s3.put_object(Bucket="raw", Key=key, Body=b"x")
+
+
+def test_a_version_bump_computes_only_the_bumped_tables(s3: Any) -> None:
+    """The first run on a new version builds arrivals and headways, not the tables it keeps."""
+    for day in ("2026-11-20", "2026-11-21"):
+        _put_v1(s3, "int_vehicle_stop_events", day)
+        _put_v1(s3, "fct_stop_predictions", day)
+    plan = facts_state.plan(s3, "raw", BEFORE_CLOSE, 3)
+    bumped = {d.isoformat() for d in plan.tables["fct_headways"].compute}
+    kept = {d.isoformat() for d in plan.tables["int_vehicle_stop_events"].compute}
+    assert {"2026-11-20", "2026-11-21"} <= bumped
+    assert kept.isdisjoint({"2026-11-20", "2026-11-21"}) and "2026-11-22" in kept
+    assert plan.persisted == []  # a day is loaded only when every table loads it
+    assert plan.skip["fct_stop_predictions"] == _days("2026-11-20", "2026-11-21")
+
+
+class _Rebuild:
+    """Fake dbt for rebuild_facts: builds the tables the plan computes, one row for the day."""
+
+    def __init__(self, db: str, fail_on: str | None = None) -> None:
+        self.db, self.fail_on, self.calls = db, fail_on, []
+
+    def __call__(self, args: list[str]) -> Any:
+        variables = json.loads(args[args.index("--vars") + 1])
+        self.calls.append((args, variables))
+        plan = variables["facts_plan"]
+        days = sorted({d for t in plan.values() for d in t["compute"]})
+        if self.fail_on in days:
+            raise handler.TransformError("dbt build failed")
+        con = duckdb.connect(self.db)
+        for table, tp in plan.items():
+            if tp["compute"]:
+                con.execute(f"create or replace table {table} (service_date date, n bigint)")
+                for d in tp["compute"]:
+                    con.execute(f"insert into {table} values (date '{d}', 1)")
+        con.close()
+        return handler.DbtOutcome(True)
+
+
+@pytest.fixture
+def rebuild(s3: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    for k, v in {
+        "RAW_BUCKET": "raw", "PUBLIC_BUCKET": "pub", "CITY_ID": "boston",
+        "HEADWAY_ENABLE_R2": "true", "HEADWAY_DUCKDB_PATH": str(tmp_path / "r.duckdb"),
+    }.items():  # fmt: skip
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(handler, "_now", lambda: datetime(2026, 11, 23, 12, 0, tzinfo=UTC))
+    monkeypatch.setattr(handler, "release_dbt_connections", lambda: None)
+    for day in ("2026-11-20", "2026-11-21", "2026-11-22"):
+        _put_v1(s3, "int_vehicle_stop_events", day)
+        _put_v1(s3, "fct_stop_predictions", day)
+    fake = _Rebuild(str(tmp_path / "r.duckdb"))
+    monkeypatch.setattr(handler, "run_dbt", fake)
+    return fake
+
+
+def _run_record() -> Any:
+    return handler.RunRecord("r", "rebuild_facts", datetime(2026, 11, 23, 12, tzinfo=UTC))
+
+
+def test_rebuild_builds_only_the_bumped_tables_one_day_at_a_time_newest_first(
+    s3: Any, rebuild: Any
+) -> None:
+    out = handler._rebuild_facts(
+        time.monotonic(), s3, _run_record(), date(2026, 11, 20), date(2026, 11, 22), 3
+    )
+    assert out["days_done"] == ["2026-11-22", "2026-11-21", "2026-11-20"] and not out["partial"]
+    assert out["written"]["fct_headways"] == ["2026-11-22", "2026-11-21", "2026-11-20"]
+    assert sorted(out["written"]) == ["fct_headways", "fct_reconstructed_arrivals"]
+    args, variables = rebuild.calls[0]
+    assert args[:2] == ["build", "--select"] and "+fct_headways" in args
+    assert "tag:s3_load" not in args and "test" not in args[0]  # no marts, no tests
+    plan = variables["facts_plan"]
+    assert plan["int_vehicle_stop_events"] == {"compute": [], "persisted": ["2026-11-22"]}
+    assert plan["fct_headways"]["compute"] == ["2026-11-22"]
+    assert plan["fct_stop_predictions"] == {"compute": [], "persisted": []}  # not read, not built
+    assert variables["staging_days"] == []  # nothing to stage: the events are in state
+    assert _persisted(s3) == ["2026-11-20", "2026-11-21", "2026-11-22"]
+
+
+def test_a_failure_keeps_the_days_finished_before_it(s3: Any, rebuild: Any) -> None:
+    rebuild.fail_on = "2026-11-21"
+    with pytest.raises(handler.TransformError):
+        handler._rebuild_facts(
+            time.monotonic(), s3, _run_record(), date(2026, 11, 20), date(2026, 11, 22), 3
+        )
+    assert _persisted(s3) == ["2026-11-22"]  # the day built before the failure is not lost
+    rebuild.fail_on = None  # the same payload continues where it stopped
+    out = handler._rebuild_facts(
+        time.monotonic(), s3, _run_record(), date(2026, 11, 20), date(2026, 11, 22), 3
+    )
+    assert out["existing"] >= 2 and _persisted(s3) == ["2026-11-20", "2026-11-21", "2026-11-22"]
+    assert len(rebuild.calls) == 4  # 22, 21 (failed), then 21 and 20: 22 is not built again
+
+
+def test_it_stops_before_a_day_that_does_not_fit_and_says_what_remains(
+    s3: Any, rebuild: Any
+) -> None:
+    class Ctx:
+        left = [400.0, 20.0]  # seconds left before the first and the second day
+
+        def get_remaining_time_in_millis(self) -> int:
+            return int(self.left.pop(0) * 1000)
+
+    out = handler._rebuild_facts(
+        time.monotonic(),
+        s3,
+        _run_record(),
+        date(2026, 11, 20),
+        date(2026, 11, 22),
+        3,
+        context=Ctx(),
+    )
+    assert out["days_done"] == ["2026-11-22"] and out["partial"]
+    assert out["days_remaining"] == ["2026-11-21", "2026-11-20"]
+    assert _persisted(s3) == ["2026-11-22"]
+
+
+def test_a_day_that_is_not_closed_is_not_built_and_a_missing_input_is_staged(
+    s3: Any, rebuild: Any
+) -> None:
+    out = handler._rebuild_facts(
+        time.monotonic(), s3, _run_record(), date(2026, 11, 22), date(2026, 11, 23), 3
+    )
+    assert out["days_not_closed"] == ["2026-11-23"] and out["days_done"] == ["2026-11-22"]
+    s3.delete_object(
+        Bucket="raw",
+        Key=facts_state.key_for("int_vehicle_stop_events", 1, date(2026, 11, 21)),
+    )
+    handler._rebuild_facts(
+        time.monotonic(), s3, _run_record(), date(2026, 11, 21), date(2026, 11, 21), 3
+    )
+    variables = rebuild.calls[-1][1]
+    assert variables["facts_plan"]["int_vehicle_stop_events"]["compute"] == ["2026-11-21"]
+    assert variables["staging_days"] == ["2026-11-20", "2026-11-21", "2026-11-22"]

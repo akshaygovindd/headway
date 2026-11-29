@@ -44,6 +44,12 @@ DBT_TARGET_PATH = "/tmp/dbt_target"  # noqa: S108
 DBT_LOG_PATH = "/tmp/dbt_logs"  # noqa: S108
 # A lock older than this belongs to a run that crashed or timed out (the Lambda limit is 900 s).
 LOCK_STALE_AFTER = timedelta(minutes=15)
+# rebuild_facts stops starting service days when the time left is below the dearest day so far
+# (at least REBUILD_MIN_DAY_S) times this factor plus the margin for the run record and the lock.
+REBUILD_MIN_DAY_S = 90
+REBUILD_DAY_FACTOR = 1.5
+REBUILD_MARGIN_S = 30
+LAMBDA_TIMEOUT_S = 900
 _LOCK_CONFLICT = {"PreconditionFailed", "ConditionalRequestConflict"}
 
 
@@ -804,6 +810,16 @@ def _variables(
     return json.dumps(variables)
 
 
+def _window_variables(s3: Any, lookback: int, now: datetime) -> str:
+    """The vars of a backfill that builds the whole window: the closed-day facts are loaded from
+    state and the curated window is prefetched, as in a scheduled run (a full build over a long
+    window does not fit the function's time)."""
+    fetched = _prefetch(s3, lookback, now)
+    return _variables(
+        lookback, now, _facts_plan(s3, lookback, now), fetched["root"] if fetched else None
+    )
+
+
 def _with_forecast_as_of(variables: str, now: datetime) -> str:
     """The serving prediction time follows the clock: forecast_as_of is now (Release 3)."""
     parsed = json.loads(variables)
@@ -911,7 +927,7 @@ def lambda_handler(event: dict[str, Any], context: object) -> dict[str, Any]:
         release_dbt_connections()  # a warm container may still hold the file
         state.load(s3, os.environ["RAW_BUCKET"], db_path, state.TRANSFORM_RUNS, run.started_at)
         if rebuild is not None and task == "rebuild_facts":
-            return _rebuild_facts(started, s3, run, *rebuild)
+            return _rebuild_facts(started, s3, run, *rebuild, context=context)
         if rebuild is not None and task == "rebuild_forecast_examples":
             return _rebuild_forecast_examples(started, s3, run, *rebuild)
         if rebuild is not None:
@@ -1220,7 +1236,7 @@ def _rebuild_history(
     db_path = os.environ.get("HEADWAY_DUCKDB_PATH", "/tmp/headway.duckdb")  # noqa: S108
     now = _now()
     lookback = max((now.date() - first).days, DEFAULT_LOOKBACK_DAYS)
-    _build_and_test(_variables(lookback, now), run.steps)
+    _build_and_test(_window_variables(s3, lookback, now), run.steps)
     release_dbt_connections()
     days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
     result = history.write_closed_days(
@@ -1257,7 +1273,7 @@ def _rebuild_forecast_examples(
     that have no object yet. Existing days are left as they are."""
     now = _now()
     lookback = max((now.date() - first).days, DEFAULT_LOOKBACK_DAYS)
-    _build_and_test(_variables(lookback, now), run.steps)
+    _build_and_test(_window_variables(s3, lookback, now), run.steps)
     release_dbt_connections()
     days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
     db_path = os.environ.get("HEADWAY_DUCKDB_PATH", "/tmp/headway.duckdb")  # noqa: S108
@@ -1277,34 +1293,115 @@ def _rebuild_forecast_examples(
     return summary
 
 
+def _seconds_left(started: float, context: object) -> float:
+    remaining = getattr(context, "get_remaining_time_in_millis", None)
+    if callable(remaining):
+        return float(remaining()) / 1000
+    timeout = float(os.environ.get("TRANSFORM_TIMEOUT_S", LAMBDA_TIMEOUT_S))
+    return timeout - (time.monotonic() - started)
+
+
+def _rebuild_variables(
+    day: date, now: datetime, plan: facts_state.Plan, realtime: bool, lookback: int
+) -> str:
+    """The dbt vars of one backfilled day: its plan, and realtime staging only for the days it
+    reads (a service day is the UTC dates `day` and the next; one more before for margin)."""
+    variables: dict[str, Any] = {
+        "curated_root": f"s3://{os.environ['RAW_BUCKET']}",
+        "city_prefix": os.environ["CITY_ID"],
+        "lookback_days": lookback,
+        "staging_days": (
+            [(day + timedelta(days=i)).isoformat() for i in (-1, 0, 1)] if realtime else []
+        ),
+        "history_root": (
+            f"s3://{os.environ['PUBLIC_BUCKET']}/{history.history_prefix(os.environ['CITY_ID'])}"
+        ),
+        "metric_versions": history.table_versions(),
+        "slo_as_of": (now - SLO_LAG).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    variables.update(plan.variables(f"s3://{os.environ['RAW_BUCKET']}/{facts_state.PREFIX}"))
+    return json.dumps(variables)
+
+
 def _rebuild_facts(
-    started: float, s3: Any, run: RunRecord, first: date, last: date, version: int
+    started: float,
+    s3: Any,
+    run: RunRecord,
+    first: date,
+    last: date,
+    version: int,
+    context: object = None,
 ) -> dict[str, Any]:
     """(Re)build the closed-day facts for explicit days at `version`; never touches gold.
 
-    Plans over a lookback that reaches `first`, so every day without all its partitions is built
-    from raw data, then writes the days of the range that have no object yet for the tables at
-    `version`. Existing days are left as they are: to change a definition, bump the constant in
-    facts_state.py and backfill that version.
+    One service day at a time, newest first: build only the tables at `version` and what they
+    read (what the day already has in state is loaded, not rebuilt; no marts, no tests), then
+    persist that day before starting the next, so a timeout loses at most the day in progress.
+    Before a day that may not fit in the time left the run stops cleanly (`partial`, with the
+    days `remaining`), records itself and releases the lock; the same payload continues. Existing
+    days are left as they are: to change a definition, bump the constant in facts_state.py and
+    backfill that version.
     """
     now = _now()
-    lookback = max((now.date() - first).days, DEFAULT_LOOKBACK_DAYS)
-    plan = facts_state.plan(s3, os.environ["RAW_BUCKET"], now, lookback)
-    _build_and_test(_variables(lookback, now, plan), run.steps)
-    release_dbt_connections()
-    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    bucket = os.environ["RAW_BUCKET"]
+    tz = _timezone()
     db_path = os.environ.get("HEADWAY_DUCKDB_PATH", "/tmp/headway.duckdb")  # noqa: S108
-    result = facts_state.write_closed_days(
-        s3, os.environ["RAW_BUCKET"], db_path, now, timezone=_timezone(),
-        lookback_days=lookback, skip=plan.persisted, days=days,
-        tables=facts_state.versions_for(version),
-    )  # fmt: skip
+    tables = facts_state.versions_for(version)
+    days = [last - timedelta(days=i) for i in range((last - first).days + 1)]
+    written: dict[str, list[str]] = {}
+    existing = 0
+    done: list[str] = []
+    not_closed: list[str] = []
+    day_ms: dict[str, int] = {}
+    remaining = [d.isoformat() for d in days]
+    for day in days:
+        if not history.is_closed(day, now, tz):
+            not_closed.append(day.isoformat())
+            remaining.remove(day.isoformat())
+            continue
+        if facts_state.is_persisted(s3, bucket, day, version):
+            existing += len(tables)
+            done.append(day.isoformat())
+            remaining.remove(day.isoformat())
+            continue
+        slowest = max(day_ms.values(), default=0) / 1000
+        needed = max(slowest, REBUILD_MIN_DAY_S) * REBUILD_DAY_FACTOR + REBUILD_MARGIN_S
+        if _seconds_left(started, context) < needed:
+            break
+        t0 = time.monotonic()
+        plan, selectors, realtime = facts_state.plan_day(s3, bucket, day, version)
+        lookback = (now.date() - day).days
+        build = run_dbt(
+            ["build", "--select", *selectors, "--exclude", *_NO_TESTS, *r2_exclusions(),
+             "--vars", _rebuild_variables(day, now, plan, realtime, lookback)]
+        )  # fmt: skip
+        if build.node_errors:
+            raise TransformError(f"dbt models failed: {', '.join(build.node_errors)}")
+        release_dbt_connections()
+        result = facts_state.write_closed_days(
+            s3, bucket, db_path, now, timezone=tz, lookback_days=lookback,
+            skip=plan.skip, days=[day], tables=tables,
+        )  # fmt: skip
+        for table, dates in result.written.items():
+            written.setdefault(table, []).extend(dates)
+        existing += result.existing
+        done.append(day.isoformat())
+        remaining.remove(day.isoformat())
+        day_ms[day.isoformat()] = round((time.monotonic() - t0) * 1000)
+        run.steps[f"day_{day.isoformat()}"] = day_ms[day.isoformat()]
+        logger.info(
+            "rebuild_facts %s done in %d ms: wrote %s", day, day_ms[day.isoformat()], result.written
+        )
     summary: dict[str, Any] = {
         "task": "rebuild_facts",
         "metric_version": version,
-        "written": result.written,
-        "existing": result.existing,
-        **plan.summary(),
+        "written": written,
+        "existing": existing,
+        "days_done": done,
+        "days_remaining": remaining,
+        "days_not_closed": not_closed,
+        "partial": bool(remaining),
+        "day_ms": day_ms,
         "duration_ms": round((time.monotonic() - started) * 1000),
     }
     logger.info(json.dumps(summary, sort_keys=True, default=str))
