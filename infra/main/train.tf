@@ -7,9 +7,10 @@
 
 locals {
   train_name = "headway-train"
-  # Sized from a local run on the container image: 56 days at the 8000 rows per day cap (448k
-  # examples) took 43 s and peaked near 2.3 GiB (docs/RUNBOOK.md, Training job).
-  train_memory_mb = 4096
+  # The account caps Lambda memory at 3008 MB (AWS rejected 6144 MB on 25 Nov: "must have value
+  # less than or equal to 3008"; var.lambda_memory_cap_mb, ADR-024). Training is proven to fit
+  # under docker --memory=3008m on a realistic dataset (docs/MEASUREMENTS.md, Training memory).
+  train_memory_mb = 3008
   train_timeout_s = 300
 }
 

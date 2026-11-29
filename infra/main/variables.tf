@@ -54,6 +54,12 @@ variable "transform_duckdb_max_temp" {
   default     = "8GB"
 }
 
+variable "lambda_memory_cap_mb" {
+  description = "The account's Lambda memory limit in MB (AWS rejects more with: must have value less than or equal to 3008, ADR-024). No function may be configured above it; tests/unit/test_lambda_memory_cap.py checks."
+  type        = number
+  default     = 3008
+}
+
 variable "vehicle_polls" {
   description = "Vehicle position polls per minute: 1 is one poll per minute, 4 is 15 s sampling (ADR-014)."
   type        = number
