@@ -119,6 +119,15 @@ def test_known_alarm_cause_passes_and_is_listed() -> None:
     assert state == "PASS" and "x3" in detail and "4825cc5" in detail
 
 
+def test_shuttle_test_failure_is_explained_only_inside_its_window() -> None:
+    inside = datetime(2026, 11, 29, 3, 25, tzinfo=UTC)
+    state, detail = r2.judge_alarms([("headway-data-tests-failed", inside)], r2.KNOWN_CAUSES)
+    assert state == "PASS" and "no_arrivals_in_shuttle_stretch" in detail
+    before = datetime(2026, 11, 28, 14, 25, tzinfo=UTC)
+    _, detail = r2.judge_alarms([("headway-data-tests-failed", before)], r2.KNOWN_CAUSES)
+    assert "no_arrivals_in_shuttle_stretch" not in detail and "4825cc5" in detail
+
+
 def test_unexplained_alarm_fails_and_says_so() -> None:
     state, detail = r2.judge_alarms([("headway-gold-stale", T0)], r2.KNOWN_CAUSES)
     assert state == "FAIL" and "headway-gold-stale x1: UNEXPLAINED" in detail

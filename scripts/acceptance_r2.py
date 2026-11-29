@@ -65,12 +65,23 @@ Cause = tuple[datetime | None, datetime | None, str]
 KNOWN_CAUSES: dict[str, list[Cause]] = {
     "headway-data-tests-failed": [
         (
+            datetime(2026, 11, 28, 23, 0, tzinfo=UTC),
+            datetime(2026, 11, 30, 0, 0, tzinfo=UTC),
+            "no_arrivals_in_shuttle_stretch: the test judged whole alert hours, but the Blue Line "
+            "shuttle alert 1047965 (28 Nov, 17:33-22:10 local) was carried for part of them and "
+            "trains really ran before it listed its stations, at the edge stations and after "
+            "service was back; narrowed to captured spans, interior stations and a 30 min margin "
+            "(DATA_QUALITY.md; in the repo, not deployed). With data_invariants_r2: "
+            "agg_countdown_accuracy_daily coverage above 100 % on 29 Nov (fixed in ee94ef7; "
+            "in the repo, not deployed)",
+        ),
+        (
             None,
             None,
             "data_invariants_r2: countdown coverage above 100 % (numerator by predicted hour, "
             "denominator by scheduled hour); fixed in 4825cc5 and ee94ef7 "
             "(in the repo; not deployed until the 2026-11-29 deploy)",
-        )
+        ),
     ],
     "headway-transform-errors": [
         (
