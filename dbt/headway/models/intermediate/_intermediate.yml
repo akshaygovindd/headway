@@ -1117,6 +1117,64 @@ models:
         description: "The first matching alert of an incident."
       - name: counterpart_ids
         description: "Comma-separated ids of the counterparts."
+  - name: int_station_adjacency
+    description: "Stations that follow each other on a line (consecutive stops of a trip in the static GTFS, both ways, every feed version)."
+    config:
+      meta:
+        grain: "line x station_id x neighbor_station_id"
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [line, station_id, neighbor_station_id]
+    columns:
+      - name: line
+        description: "Reporting line (route_id)."
+        data_tests:
+          - not_null
+      - name: station_id
+        description: "Parent station, or the stop itself when it has none."
+        data_tests:
+          - not_null
+      - name: neighbor_station_id
+        description: "The station before or after it on a trip of the line."
+        data_tests:
+          - not_null
+  - name: int_alert_interior_spans
+    description: "Unbroken runs of captures in which a line-scope shuttle or detour alert named an interior station of its stretch (not an edge station, where trains turn back), with the window in which a reconstructed arrival there contradicts the alert: the span shrunk by the settle margin at both ends (DATA_QUALITY.md, no_arrivals_in_shuttle_stretch)."
+    config:
+      meta:
+        grain: "line x alert_id x station_id x span_start"
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [line, alert_id, station_id, span_start]
+    columns:
+      - name: line
+        description: "Reporting line (route_id) of the alert."
+        data_tests:
+          - not_null
+      - name: alert_id
+        description: "Alert identifier."
+        data_tests:
+          - not_null
+      - name: station_id
+        description: "Interior station the alert named."
+        data_tests:
+          - not_null
+      - name: span_start
+        description: "First capture of the run that named the station."
+      - name: span_end
+        description: "Last capture of the run."
+      - name: violation_from
+        description: "span_start plus the settle margin: trains already on the stretch keep arriving until the alert lists its stations."
+      - name: violation_to
+        description: "span_end minus the settle margin: the alert stays in the feed after service is back. Before violation_from when the span is shorter than twice the margin."
+      - name: n_captures
+        description: "Captures in the run."
+      - name: effect
+        description: "Effect of the alert in its last capture of the run."
+      - name: header_text
+        description: "Header text of the alert in its last capture of the run."
   - name: int_stop_stations
     description: "The station of each stop: its parent station when it has one, else the stop itself, with the station's name."
     config:

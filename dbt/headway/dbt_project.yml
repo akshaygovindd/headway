@@ -26,6 +26,10 @@ vars:
   # and replay builds). The transform sets it to 30 minutes before now, so data curation has not
   # yet caught up with does not count as missing.
   slo_as_of: null
+  # no_arrivals_in_shuttle_stretch: minutes of settle margin at each end of a station's span in a shuttle
+  # alert, and the gap between captures that starts a new span (int_alert_interior_spans).
+  shuttle_settle_minutes: 30
+  shuttle_span_gap_minutes: 5
   # Release 2 history (ADR-015); set by the transform when HEADWAY_ENABLE_R2=true, null elsewhere.
   history_root: null
   metric_versions: {}
@@ -91,6 +95,8 @@ models:
       int_usable_arrivals: *r2
       int_window_hours: *r2
       int_stop_stations: *r2
+      int_station_adjacency: *r2
+      int_alert_interior_spans: *r2
       int_countdown_snapshots: *r2
       int_scheduled_headways: *r2
       # Release 3 models: tag r3, skipped by the transform Lambda unless HEADWAY_ENABLE_R3=true (they

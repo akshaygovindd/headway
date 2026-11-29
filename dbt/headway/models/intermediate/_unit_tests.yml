@@ -508,3 +508,75 @@ unit_tests:
         - {service_date: "2026-11-18", baseline_days: 11, baseline_enabled: false, crossed_deviation: false, breach: false}
         - {service_date: "2026-11-19", baseline_days: 12, baseline_enabled: false, crossed_deviation: false, breach: false}
         - {service_date: "2026-11-20", baseline_days: 13, baseline_enabled: false, crossed_deviation: false, breach: false}
+  - name: alert_interior_spans_rules
+    config:
+      tags: [r2]
+    description: >-
+      Blue runs A - B - C - D - E (C is the platform C1 of station C). Alert x1 is in the feed as
+      OTHER_EFFECT with no station at 12:05, then DETOUR naming A, B, C and D every 4 minutes from
+      12:10 to 12:22, then only B, C and D at 13:20 and 13:24. D has the neighbour E, which is never
+      named, so D is the edge of the stretch and gets no span; A, B and C do (A is a terminal with
+      one neighbour, named). The 58-minute gap starts a new run; in it A is no longer named, so B
+      is now an edge and only C has a span. With a 5-minute settle margin the first run's window is
+      12:15 to 12:17 and the second's is empty (violation_to before violation_from). x2 is a
+      REDUCED_SERVICE alert (trains still run), x3 names one station only, x4's active period
+      ended before the capture: none of them has a span. The announcement at 12:05 opens no span.
+    model: int_alert_interior_spans
+    overrides:
+      vars:
+        shuttle_settle_minutes: 5
+        shuttle_span_gap_minutes: 5
+    given:
+      - input: ref('dim_stop')
+        rows:
+          - {stop_id: A, parent_station: null}
+          - {stop_id: B, parent_station: null}
+          - {stop_id: C1, parent_station: C}
+          - {stop_id: D, parent_station: null}
+          - {stop_id: E, parent_station: null}
+      - input: ref('int_station_adjacency')
+        rows:
+          - {line: Blue, station_id: A, neighbor_station_id: B}
+          - {line: Blue, station_id: B, neighbor_station_id: A}
+          - {line: Blue, station_id: B, neighbor_station_id: C}
+          - {line: Blue, station_id: C, neighbor_station_id: B}
+          - {line: Blue, station_id: C, neighbor_station_id: D}
+          - {line: Blue, station_id: D, neighbor_station_id: C}
+          - {line: Blue, station_id: D, neighbor_station_id: E}
+          - {line: Blue, station_id: E, neighbor_station_id: D}
+      - input: ref('stg_service_alerts')
+        rows:
+          - {capture_id: c1, alert_id: x1, route_id: Blue, stop_id: null, effect: OTHER_EFFECT, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:05:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c2, alert_id: x1, route_id: Blue, stop_id: A, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:10:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c2, alert_id: x1, route_id: Blue, stop_id: B, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:10:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c2, alert_id: x1, route_id: Blue, stop_id: C1, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:10:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c2, alert_id: x1, route_id: Blue, stop_id: D, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:10:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c3, alert_id: x1, route_id: Blue, stop_id: A, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:14:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c3, alert_id: x1, route_id: Blue, stop_id: B, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:14:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c3, alert_id: x1, route_id: Blue, stop_id: C1, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:14:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c3, alert_id: x1, route_id: Blue, stop_id: D, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:14:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c4, alert_id: x1, route_id: Blue, stop_id: A, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:18:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c4, alert_id: x1, route_id: Blue, stop_id: B, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:18:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c4, alert_id: x1, route_id: Blue, stop_id: C1, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:18:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c4, alert_id: x1, route_id: Blue, stop_id: D, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:18:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c5, alert_id: x1, route_id: Blue, stop_id: A, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:22:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c5, alert_id: x1, route_id: Blue, stop_id: B, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:22:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c5, alert_id: x1, route_id: Blue, stop_id: C1, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:22:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c5, alert_id: x1, route_id: Blue, stop_id: D, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 12:22:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c6, alert_id: x1, route_id: Blue, stop_id: B, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 13:20:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c6, alert_id: x1, route_id: Blue, stop_id: C1, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 13:20:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c6, alert_id: x1, route_id: Blue, stop_id: D, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 13:20:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c7, alert_id: x1, route_id: Blue, stop_id: B, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 13:24:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c7, alert_id: x1, route_id: Blue, stop_id: C1, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 13:24:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c7, alert_id: x1, route_id: Blue, stop_id: D, effect: DETOUR, header_text: "Shuttle buses replace service", fetched_at: "2026-11-28 13:24:00+00", active_start: "2026-11-28 12:00:00+00", active_end: "2026-11-28 14:00:00+00"}
+          - {capture_id: c2, alert_id: x2, route_id: Blue, stop_id: B, effect: REDUCED_SERVICE, header_text: "Delays", fetched_at: "2026-11-28 12:10:00+00", active_start: null, active_end: null}
+          - {capture_id: c2, alert_id: x2, route_id: Blue, stop_id: C1, effect: REDUCED_SERVICE, header_text: "Delays", fetched_at: "2026-11-28 12:10:00+00", active_start: null, active_end: null}
+          - {capture_id: c2, alert_id: x3, route_id: Blue, stop_id: B, effect: NO_SERVICE, header_text: "Station closed", fetched_at: "2026-11-28 12:10:00+00", active_start: null, active_end: null}
+          - {capture_id: c2, alert_id: x4, route_id: Blue, stop_id: B, effect: DETOUR, header_text: "Shuttle", fetched_at: "2026-11-28 12:10:00+00", active_start: "2026-11-28 08:00:00+00", active_end: "2026-11-28 09:00:00+00"}
+          - {capture_id: c2, alert_id: x4, route_id: Blue, stop_id: C1, effect: DETOUR, header_text: "Shuttle", fetched_at: "2026-11-28 12:10:00+00", active_start: "2026-11-28 08:00:00+00", active_end: "2026-11-28 09:00:00+00"}
+    expect:
+      rows:
+        - {line: Blue, alert_id: x1, station_id: A, span_start: "2026-11-28 12:10:00+00", span_end: "2026-11-28 12:22:00+00", violation_from: "2026-11-28 12:15:00+00", violation_to: "2026-11-28 12:17:00+00", n_captures: 4, effect: DETOUR, header_text: "Shuttle buses replace service"}
+        - {line: Blue, alert_id: x1, station_id: B, span_start: "2026-11-28 12:10:00+00", span_end: "2026-11-28 12:22:00+00", violation_from: "2026-11-28 12:15:00+00", violation_to: "2026-11-28 12:17:00+00", n_captures: 4, effect: DETOUR, header_text: "Shuttle buses replace service"}
+        - {line: Blue, alert_id: x1, station_id: C, span_start: "2026-11-28 12:10:00+00", span_end: "2026-11-28 12:22:00+00", violation_from: "2026-11-28 12:15:00+00", violation_to: "2026-11-28 12:17:00+00", n_captures: 4, effect: DETOUR, header_text: "Shuttle buses replace service"}
+        - {line: Blue, alert_id: x1, station_id: C, span_start: "2026-11-28 13:20:00+00", span_end: "2026-11-28 13:24:00+00", violation_from: "2026-11-28 13:25:00+00", violation_to: "2026-11-28 13:19:00+00", n_captures: 2, effect: DETOUR, header_text: "Shuttle buses replace service"}
