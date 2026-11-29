@@ -89,3 +89,17 @@ def test_the_pipeline_recovers_on_its_own(built: World) -> None:
         "where hour_local = 11"
     )
     assert recovered["clean"] > 0
+
+
+def test_capture_slo_test_stops_at_the_end_of_the_measurement(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """The SLO measures the day in progress only up to slo_as_of (production passes now minus 30
+    minutes) while curation has delivered minutes after it; the test against the manifests must
+    cut its minutes at the same point."""
+    world = World(tmp_path_factory.mktemp("slo_open_day"))
+    world.feed_down(minute_range(at(15, 0), 10))
+    world.curate()
+    early = "2026-11-22T16:00:30Z"  # the world holds an hour of manifests after this
+    world.build(slo_as_of=early)
+    assert world.dbt_test("capture_slo_matches_manifests", slo_as_of=early)

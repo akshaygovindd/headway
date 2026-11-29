@@ -203,6 +203,17 @@ class World:
         )  # fmt: skip
         return Result(db)
 
+    def dbt_test(self, select: str, **variables: Any) -> bool:
+        """Run dbt tests against the database of the last build; True when all pass."""
+        env = {k: v for k, v in os.environ.items() if k not in {"VIRTUAL_ENV", "UV_PROJECT"}}
+        env["HEADWAY_DUCKDB_PATH"] = str(self.tmp / "world.duckdb")
+        vars_ = json.dumps({"curated_root": str(self.curated), **variables})
+        done = subprocess.run(
+            [*DBT, "test", *DBT_ARGS, "--vars", vars_, "--select", select],
+            cwd=ROOT, env=env, check=False, capture_output=True,
+        )  # fmt: skip
+        return done.returncode == 0
+
 
 class Result:
     """Read-only access to the built world."""

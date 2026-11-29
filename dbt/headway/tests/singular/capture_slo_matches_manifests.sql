@@ -4,11 +4,19 @@
 -- feeds was captured ok) against the minutes in which the curated manifests hold an ok poll-0
 -- entry of all three feeds, read from the entries without the staging dedupe. Tolerance: one
 -- minute, or 0.1% of the day's minutes. Closed days come from history, so a day written before a
--- fix fails here until it is rebuilt (DEPLOY.md, rebuild_history).
-with manifest_minutes as (
+-- fix fails here until it is rebuilt (DEPLOY.md, rebuild_history). The SLO measures a day only up
+-- to its end of measurement (the slo_as_of var, else the latest captured minute: the transform
+-- passes now minus 30 minutes), so the manifest minutes are cut at the same minute; without the
+-- cut the day in progress fails by the minutes curated after that point.
+with as_of as (
+    select date_trunc('minute', {% if var('slo_as_of', none) is not none %}cast('{{ var("slo_as_of") }}' as timestamptz){% else %}(select max(scheduled_at) from {{ ref('stg_manifests') }}){% endif %}) as minute
+),
+
+manifest_minutes as (
     select date_trunc('minute', scheduled_at) as minute
     from {{ ref('stg_manifest_entries') }}
     where poll_index = 0 and status = 'ok'
+        and date_trunc('minute', scheduled_at) <= (select minute from as_of)
     group by 1
     having count(distinct feed) = 3
 ),
