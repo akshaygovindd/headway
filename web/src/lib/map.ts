@@ -133,6 +133,20 @@ export function isStale(ageMinutes: number | null | undefined): boolean {
   return ageMinutes == null || ageMinutes > STALE_AFTER_MIN;
 }
 
+/** Past this age a site-wide banner warns that every figure may be out of date. */
+export const STALE_BANNER_AFTER_MIN = 180;
+
+export function isBannerStale(ageMinutes: number | null | undefined): boolean {
+  return ageMinutes != null && ageMinutes > STALE_BANNER_AFTER_MIN;
+}
+
+/** The banner's sentence: how old the data is, and what that means for the numbers. */
+export function staleBannerText(ageMinutes: number, asOfClock: string | null): string {
+  const h = Math.floor(ageMinutes / 60);
+  const age = h >= 48 ? `${Math.floor(h / 24)} days` : `${h} hours`;
+  return `The data on this site is about ${age} old${asOfClock ? ` (last updated ${asOfClock} ET)` : ""}. Headway's pipeline may be delayed, so the figures below can be out of date and are not a live view of the trains.`;
+}
+
 export type Trend =
   | { kind: "withheld" }
   | { kind: "unavailable" }

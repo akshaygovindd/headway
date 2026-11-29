@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AsOf } from "@/components/AsOf";
+import { AsOf, StaleNotice } from "@/components/AsOf";
 import { NavLinks } from "@/components/NavLinks";
 import { MetricPopover } from "@/components/MetricPopover";
 import { docUrl } from "@/lib/definitions";
@@ -62,6 +62,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </nav>
           </div>
         </header>
+        <StaleNotice />
         <main id="main" className="mx-auto max-w-6xl px-4 py-6">
           {children}
         </main>

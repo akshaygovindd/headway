@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { HOME_TITLE, pageMeta } from "@/lib/site";
 import { AccuracyPlot, type AccuracyRowData } from "@/components/home/AccuracyPlot";
 import { LineCards, type CardChips } from "@/components/home/LineCards";
@@ -82,6 +83,11 @@ export default async function Home() {
       <h1 className="hero mt-2 text-2xl leading-snug sm:text-3xl" data-testid="hero">
         {heroRuns(hero).map((r, i) => (r.bold ? <strong key={i} className="font-bold">{r.text}</strong> : <span key={i}>{r.text}</span>))}
       </h1>
+
+      <p className="mt-4 max-w-3xl text-base text-muted" data-testid="how-it-works">
+        <strong className="font-semibold text-fg">How Headway works.</strong> Headway reads the MBTA&apos;s public real-time feeds every minute and compares where trains actually were with the schedule and with the MBTA&apos;s own predictions. Every number shows how much of the service it could observe, and a number backed by under half of it is withheld rather than guessed. Hours when Headway&apos;s own collection was down are marked and never counted against the trains.{" "}
+        <Link href="/how-we-measure">Read the methodology</Link>.
+      </p>
 
       <section className="mt-8" aria-labelledby="network-h">
         <h2 id="network-h" className="text-xl">Spacing along every line</h2>

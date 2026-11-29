@@ -1,4 +1,4 @@
-import { Freshness } from "@/components/trust";
+import { Freshness, StaleBanner } from "@/components/trust";
 import { getApi } from "@/lib/api";
 import { UNAVAILABLE_TEXT } from "@/lib/map";
 import { hhmmET } from "@/lib/time";
@@ -15,4 +15,10 @@ export async function AsOf() {
       Data as of {t ? `${t} ET` : "unknown"} · <Freshness exportedAt={exported_at} />
     </p>
   );
+}
+
+/** The site-wide stale-data notice, from the same /v1/meta export time as the as-of line. */
+export async function StaleNotice() {
+  const meta = await getApi<MetaData>("/meta");
+  return meta.ok ? <StaleBanner exportedAt={meta.body.freshness.exported_at} /> : null;
 }
