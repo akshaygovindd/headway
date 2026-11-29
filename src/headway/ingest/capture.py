@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from ulid import ULID
 
 from headway.config import CityConfig
-from headway.contracts.manifest import ManifestEntry
+from headway.contracts.manifest import ManifestEntry, SkippedPoll, SkipReason
 from headway.contracts.types import FeedName
 from headway.ingest.fetch import FetchResult
 from headway.parse.gtfs_rt import ParseError, parse_header
@@ -24,10 +24,12 @@ VehicleHook = Callable[["FeedCapture"], None]
 
 FEEDS: tuple[FeedName, ...] = ("trip_updates", "vehicle_positions", "alerts")
 
-# Poll k of a minute is due k * 15 s after the scheduled time. Poll 0 fetches every feed; later
-# polls fetch VehiclePositions only (the feed republishes about every 5 s).
+# Fixed cadence: poll k of a minute targets k * 15 s after the *scheduled* minute (:00/:15/:30/
+# :45), never after the invocation start. Poll 0 fetches every feed; later polls fetch
+# VehiclePositions only (the feed republishes about every 5 s).
 POLL_OFFSETS_S: tuple[int, ...] = (0, 15, 30, 45)
 LATE_SKIP_S = 5.0  # a poll more than this past its slot is skipped, not fetched late
+MIN_SPACING_S = 7.5  # a poll closer than this to the previous successful observation is skipped
 RUN_DEADLINE_S = 55.0  # the run, manifest included, should end this long after the scheduled time
 
 
@@ -46,7 +48,11 @@ class CaptureRun:
     captures: list[FeedCapture]
     manifest_key: str
     duplicate_key: str | None = None  # set when this run's manifest lost the claim on its minute
-    skipped_polls: tuple[int, ...] = ()  # poll indexes dropped for being late or past the deadline
+    skips: tuple[SkippedPoll, ...] = ()  # polls due but not fetched; also written to the manifest
+
+    @property
+    def skipped_polls(self) -> tuple[int, ...]:
+        return tuple(s.poll_index for s in self.skips)
 
     @property
     def duplicate(self) -> bool:
@@ -66,6 +72,7 @@ def _capture_entry(
     run_id: str,
     scheduled_at: datetime,
     poll_index: int = 0,
+    invocation_start: datetime | None = None,
 ) -> ManifestEntry:
     fetched_at = result.fetched_at.astimezone(UTC)
     stamp = f"{fetched_at:%Y%m%dT%H%M%SZ}"
@@ -76,6 +83,7 @@ def _capture_entry(
         "http_status": result.http_status,
         "scheduled_at": scheduled_at,
         "poll_index": poll_index,
+        "invocation_start": invocation_start,
         "fetched_at": fetched_at,
     }
     if result.status != "ok" or result.body is None:
@@ -143,8 +151,11 @@ def capture_run(
 
     Poll 0 fetches all feeds immediately. Each later poll sleeps until ``scheduled_at`` plus its
     offset and fetches VehiclePositions only, through ``poll_fetcher`` (default ``fetcher``). A
-    poll more than ``LATE_SKIP_S`` past its slot, or one that would start after the run deadline,
-    is skipped and reported in ``skipped_polls``. Every poll is its own capture with its own
+    poll is skipped, and recorded in the manifest's ``skipped_polls`` with its reason, when it is
+    more than ``LATE_SKIP_S`` past its slot (``late``), would start after the run deadline
+    (``deadline``), or would fall within ``MIN_SPACING_S`` of the previous successful vehicle
+    observation (``min_spacing``: the invocation started late, so the slot arrives right after
+    poll 0 and a fetch would only repeat it). Every poll is its own capture with its own
     capture id and a ``poll_index``; all share the minute's ``scheduled_at``, so downstream
     coverage still counts one capture minute. ``on_vehicle_capture`` runs after each vehicle
     capture (the live snapshot).
@@ -155,7 +166,8 @@ def capture_run(
     ``manifests/<city>/duplicates/``). The record is flagged downstream, never silently dropped,
     and curation does not treat its captures as data.
     """
-    run_id = str(ULID.from_datetime(clock()))
+    invocation_start = clock().astimezone(UTC)
+    run_id = str(ULID.from_datetime(invocation_start))
     key = manifest_key(config, scheduled_at)
     # Claim the minute before fetching anything: the manifest key is created empty with a
     # conditional create, and rewritten with the entries once the polls are done. A delivery that
@@ -171,12 +183,18 @@ def capture_run(
     later = poll_fetcher or fetcher
     deadline = scheduled_at + timedelta(seconds=RUN_DEADLINE_S)
     captures: list[FeedCapture] = []
-    skipped: list[int] = []
+    skips: list[SkippedPoll] = []
+    last_observed: datetime | None = None  # fetch time of the last successful vehicle poll
 
     def take(feed: FeedName, fetch: Fetcher, poll_index: int) -> None:
+        nonlocal last_observed
         result = fetch(urls[feed])
-        entry = _capture_entry(config, storage, feed, result, run_id, scheduled_at, poll_index)
+        entry = _capture_entry(
+            config, storage, feed, result, run_id, scheduled_at, poll_index, invocation_start
+        )
         capture = FeedCapture(entry, result.body if entry.status == "ok" else None)
+        if feed == "vehicle_positions" and entry.status == "ok":
+            last_observed = entry.fetched_at
         captures.append(capture)
         if feed == "vehicle_positions" and on_vehicle_capture is not None:
             on_vehicle_capture(capture)
@@ -187,24 +205,42 @@ def capture_run(
                 take(feed, fetcher, 0)
             continue
         slot = scheduled_at + timedelta(seconds=offset)
+
+        def skip(reason: SkipReason, slot: datetime = slot, poll_index: int = poll_index) -> None:
+            skips.append(
+                SkippedPoll(
+                    poll_index=poll_index,
+                    reason=reason,
+                    slot=slot,
+                    decided_at=clock(),
+                    previous_observation_at=last_observed,
+                )
+            )
+
         now = clock()
         if now > slot + timedelta(seconds=LATE_SKIP_S):
-            skipped.append(poll_index)
+            skip("late")
             continue
         if now < slot:
             sleep((slot - now).total_seconds())
-        if clock() >= deadline:
-            skipped.append(poll_index)
+        now = clock()
+        if now >= deadline:
+            skip("deadline")
+            continue
+        if last_observed is not None and (now - last_observed).total_seconds() < MIN_SPACING_S:
+            skip("min_spacing")
             continue
         take("vehicle_positions", later, poll_index)
 
     entries = [c.entry for c in captures]
     manifest = {
         "run_id": run_id,
+        "invocation_start": invocation_start.isoformat(),
         "entries": [e.model_dump(mode="json") for e in entries],
+        "skipped_polls": [s.model_dump(mode="json") for s in skips],
     }
     storage.put_bytes(key, json.dumps(manifest, indent=2, sort_keys=True).encode())
-    return CaptureRun(captures, key, skipped_polls=tuple(skipped))
+    return CaptureRun(captures, key, skips=tuple(skips))
 
 
 def _lost_claim(

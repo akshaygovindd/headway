@@ -90,7 +90,7 @@ def write_runs(root: Path, prefix: str, runs: list[Run]) -> None:
                 storage.put_bytes(cap.entry.s3_key, gzip.compress(cap.body, mtime=0))
         doc = {
             "run_id": run.run_id,
-            "entries": [c.entry.model_dump(mode="json") for c in run.captures],
+            "entries": [c.entry.model_dump(mode="json", exclude_unset=True) for c in run.captures],
         }
         key = f"manifests/{prefix}/{_partition(run.scheduled_at)}/{run.run_id}.json"
         storage.put_bytes(key, json.dumps(doc, indent=2, sort_keys=True).encode())

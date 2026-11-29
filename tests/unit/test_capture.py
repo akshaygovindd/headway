@@ -6,7 +6,9 @@ from pathlib import Path
 
 from fixtures import gtfs_rt as fx
 from headway.config import load_city_config
-from headway.ingest.capture import capture_run
+from headway.contracts.manifest import ManifestEntry
+from headway.curate.meta import read_raw_manifest_entries
+from headway.ingest.capture import FEEDS, capture_run
 from headway.ingest.fetch import FetchResult
 from headway.storage import LocalStorage
 
@@ -290,13 +292,82 @@ def test_late_polls_are_skipped_not_fetched_late(tmp_path: Path) -> None:
     assert len([p for p in polls if p[0] == "vehicle_positions"]) == 2
 
 
-def test_poll_within_five_seconds_of_its_slot_is_taken_immediately(tmp_path: Path) -> None:
+def test_late_start_skips_the_duplicate_poll_and_records_it(tmp_path: Path) -> None:
     storage = LocalStorage(tmp_path)
-    ft = FakeTime(SCHEDULED + timedelta(seconds=17))  # poll 0 ends ~18 s: poll 1 is 3 s late
+    # EventBridge starts ~15 s late: poll 0 ends ~18 s, so poll 1 (slot 15 s, 3 s late) would be
+    # fetched right after poll 0 and repeat it. The spacing guard skips it; 2 and 3 are on time.
+    ft = FakeTime(SCHEDULED + timedelta(seconds=15.4))
+    run = capture_run(CONFIG, storage, _timed_fetcher(ft), ft.clock, SCHEDULED, sleep=ft.sleep)
+    vehicle = [c.entry for c in run.captures if c.entry.feed == "vehicle_positions"]
+    assert [e.poll_index for e in vehicle] == [0, 2, 3]
+    assert run.skipped_polls == (1,)
+    skip = run.skips[0]
+    assert skip.reason == "min_spacing" and skip.slot == SCHEDULED + timedelta(seconds=15)
+    assert skip.previous_observation_at == vehicle[0].fetched_at
+    gaps = [
+        (b.fetched_at - a.fetched_at).total_seconds()
+        for a, b in zip(vehicle, vehicle[1:], strict=False)
+    ]
+    assert all(g >= 7.5 for g in gaps)
+    assert len(ft.sleeps) == 2  # waited for polls 2 and 3 only
+
+
+def test_skipped_polls_are_in_the_manifest_but_are_not_captures(tmp_path: Path) -> None:
+    storage = LocalStorage(tmp_path)
+    ft = FakeTime(SCHEDULED + timedelta(seconds=15.4))
+    run = capture_run(CONFIG, storage, _timed_fetcher(ft), ft.clock, SCHEDULED, sleep=ft.sleep)
+    doc = json.loads(storage.get_bytes(run.manifest_key))
+    assert [(s["poll_index"], s["reason"]) for s in doc["skipped_polls"]] == [(1, "min_spacing")]
+    # poll-0 invariant: every feed still has its poll-0 entry; skips add no entries and no objects
+    entries = [ManifestEntry.model_validate(e) for e in doc["entries"]]
+    assert sorted(e.feed for e in entries if e.poll_index == 0) == sorted(FEEDS)
+    assert {e.status for e in entries} == {"ok"} and len(storage.list_keys("raw/")) == len(entries)
+    # the three times are kept apart
+    e = next(e for e in entries if e.feed == "vehicle_positions" and e.poll_index == 0)
+    assert e.scheduled_at == SCHEDULED
+    assert e.invocation_start == SCHEDULED + timedelta(seconds=15.4)
+    assert e.fetched_at > e.invocation_start
+    # downstream readers (curation) ignore skips and see only real captures
+    assert [(x.feed, x.poll_index) for x in read_raw_manifest_entries(storage, "boston")] == [
+        (x.feed, x.poll_index) for x in entries
+    ]
+
+
+def test_on_time_start_keeps_all_four_polls_and_records_no_skips(tmp_path: Path) -> None:
+    storage = LocalStorage(tmp_path)
+    ft = FakeTime(SCHEDULED + timedelta(seconds=1))
+    run = capture_run(CONFIG, storage, _timed_fetcher(ft), ft.clock, SCHEDULED, sleep=ft.sleep)
+    assert run.skips == ()
+    assert json.loads(storage.get_bytes(run.manifest_key))["skipped_polls"] == []
+    assert len([c for c in run.captures if c.entry.feed == "vehicle_positions"]) == 4
+
+
+def test_a_poll_just_inside_its_slot_window_is_taken_when_spaced_from_poll_zero(
+    tmp_path: Path,
+) -> None:
+    storage = LocalStorage(tmp_path)
+    ft = FakeTime(SCHEDULED + timedelta(seconds=4))  # poll 0 vehicle ~5 s; slot 15 s is 10 s on
     run = capture_run(CONFIG, storage, _timed_fetcher(ft), ft.clock, SCHEDULED, sleep=ft.sleep)
     assert run.skipped_polls == ()
-    assert ft.sleeps and ft.sleeps[0] > 0  # waited for poll 2 and 3, not poll 1
-    assert len(ft.sleeps) == 2
+
+
+def test_a_failed_poll_zero_vehicle_fetch_does_not_trigger_the_spacing_guard(
+    tmp_path: Path,
+) -> None:
+    storage = LocalStorage(tmp_path)
+    ft = FakeTime(SCHEDULED + timedelta(seconds=15.4))
+    good = _timed_fetcher(ft)
+
+    def fetch(url: str) -> FetchResult:
+        r = good(url)
+        if url == str(CONFIG.feeds.vehicle_positions):
+            return FetchResult("error", 503, None, r.fetched_at, "HTTP 503")
+        return r
+
+    run = capture_run(
+        CONFIG, storage, fetch, ft.clock, SCHEDULED, sleep=ft.sleep, poll_fetcher=good
+    )
+    assert run.skipped_polls == ()  # nothing was observed, so poll 1 is the first real one
 
 
 def test_no_poll_starts_after_the_run_deadline(tmp_path: Path) -> None:
