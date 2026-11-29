@@ -71,6 +71,10 @@ def main() -> None:
         help="more of the production copy, e.g. state/facts=.local/prod_copy/state/facts",
     )  # fmt: skip
     ap.add_argument(
+        "--dump", action="append", default=[], metavar="PREFIX=DIR",
+        help="after the last invocation, download this raw-bucket prefix",
+    )  # fmt: skip
+    ap.add_argument(
         "--event", action="append", default=[], metavar="JSON",
         help="the event of invocation 1, 2, ... (default {}); with --runs N give N or fewer",
     )  # fmt: skip
@@ -224,6 +228,14 @@ def main() -> None:
             (work_run / "report.json").write_text(json.dumps(report, indent=2))
             print(json.dumps(report, indent=2))  # noqa: T201
             subprocess.run(["docker", "rm", "-f", name], capture_output=True, check=False)
+        for item in args.dump:
+            prefix, _, directory = item.partition("=")
+            paginator = s3.get_paginator("list_objects_v2")
+            for page in paginator.paginate(Bucket=RAW, Prefix=prefix):
+                for obj in page.get("Contents", []):
+                    target = Path(directory) / obj["Key"][len(prefix) :].lstrip("/")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    s3.download_file(RAW, obj["Key"], str(target))
     finally:
         subprocess.run(["docker", "rm", "-f", name], capture_output=True, check=False)
         moto.terminate()
