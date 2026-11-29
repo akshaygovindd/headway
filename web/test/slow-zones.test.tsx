@@ -68,6 +68,13 @@ describe("/slow-zones with a captured snapshot (fixture rows, not MBTA data)", (
     expect(rows[4]!.textContent).toMatch(/Somewhere between two stops \(FIXTURE\)/);
   });
 
+  it("never shows 'Data unavailable' in the comparison's observed cell, and shows no coverage-less number there", async () => {
+    await page();
+    const table = screen.getByRole("table", { name: /compared with the MBTA's list/ });
+    expect(table.textContent).not.toMatch(/Data unavailable/);
+    expect(within(table).queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("withholds a flagged segment with too little coverage: hatch, reason, no digits", async () => {
     await page();
     const row = within(screen.getByRole("table", { name: /Slow segments seen in the data/ })).getAllByRole("row").find((r) => r.getAttribute("data-status") === "withheld")!;
@@ -103,18 +110,19 @@ describe("/slow-zones before the official list is captured (the committed state)
     expect(box).toHaveAttribute("data-status", "not_captured");
     expect(box.textContent).toMatch(/Official list not captured yet/);
     expect(box.textContent).toMatch(/nothing can be said about whether it is on the official list/);
-    const table = screen.getByRole("table", { name: /compared with the MBTA's list/ });
-    expect(within(table).queryByText(/On the official list and slow here/)).toBeNull();
-    expect(within(table).queryByText(/On the official list, not slow here/)).toBeNull();
-    expect(screen.getByTestId("count-listed_only").textContent).toMatch(/^0/);
-    expect(screen.getByTestId("count-matched").textContent).toMatch(/^0/);
+    // No official-list counts or comparison table: zeros there would read as "checked, none found".
+    expect(screen.queryByTestId("count-listed_only")).toBeNull();
+    expect(screen.queryByTestId("count-matched")).toBeNull();
+    expect(screen.queryByText(/On the official list and slow here/)).toBeNull();
+    expect(screen.queryByRole("table", { name: /compared with the MBTA's list/ })).toBeNull();
+    expect(screen.getByTestId("no-comparison").textContent).toMatch(/has not been captured/);
+    expect(screen.getByTestId("count-observed_only").textContent).toMatch(/Stretches flagged slow/);
   });
 
-  it("shows every flagged segment as slow in the data, with no listed-only or unmatched rows", async () => {
+  it("lists every flagged segment once, in the observed table", async () => {
     await page();
-    const rows = within(screen.getByRole("table", { name: /compared with the MBTA's list/ })).getAllByRole("row").slice(1);
+    const rows = within(screen.getByRole("table", { name: /Slow segments seen in the data/ })).getAllByRole("row").slice(1);
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every((r) => r.getAttribute("data-status") === "observed_only")).toBe(true);
   });
 });
 
@@ -138,7 +146,7 @@ describe("/slow-zones when nothing is slow", () => {
     });
     await page();
     expect(screen.getByTestId("no-slow")).toBeInTheDocument();
-    expect(screen.getByTestId("no-comparison").textContent).toMatch(/Nothing to compare yet/);
+    expect(screen.getByTestId("no-comparison").textContent).toMatch(/No comparison yet/);
     expect(screen.queryAllByTestId("slow-line")).toHaveLength(0);
   });
 });

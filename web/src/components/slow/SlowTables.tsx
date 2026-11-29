@@ -44,7 +44,6 @@ export function ComparisonTable({ rows }: { rows: SlowComparisonRow[] }) {
   return (
     <Table caption="Observed slow segments compared with the MBTA's list of speed restrictions" head={["In the data and on the list?", "Line", "Segment", "Observed", "Official limit", "Reported"]}>
       {rows.map((r) => {
-        const cell = { value: r.worst_excess_s, coverage_pct: r.coverage_pct };
         return (
           <tr key={r.restriction_ids.join(",") + (r.from_stop_id ?? "") + (r.to_stop_id ?? "") + r.line + (r.direction_id ?? "")} data-status={r.status}>
             <Td><span className="font-semibold">{STATUS_TEXT[r.status]}</span></Td>
@@ -52,10 +51,8 @@ export function ComparisonTable({ rows }: { rows: SlowComparisonRow[] }) {
             <Td>{stops(r) || (r.location_text ?? "")}</Td>
             <Td>
               {r.worst_excess_s != null ? (
-                <span className="inline-flex flex-wrap items-start gap-x-2">
-                  <Metric cell={cell} unit="s" info={{ k: "slow_segment", line: r.line, n: r.n_trips, window: "last_7d", label: `Slower than normal, ${stops(r)}` }} />
-                  <span className="text-sm">{r.severity ? SEVERITY_TEXT[r.severity].toLowerCase() : ""}{r.flagged_bands.length ? `, ${r.flagged_bands.map(bandLabel).join(", ")}` : ""}</span>
-                </span>
+                // The size of the delay is in the observed table above, with its coverage; this row carries none, so no number here.
+                <span className="text-sm">{[r.severity ? SEVERITY_TEXT[r.severity] : "Flagged slow", ...r.flagged_bands.map(bandLabel)].join(", ")}</span>
               ) : (
                 <span className="text-muted">{r.observed_status === "not_enough_data" ? "Not enough data" : "Not slow"}</span>
               )}

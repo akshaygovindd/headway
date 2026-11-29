@@ -21,6 +21,7 @@ const ORDER: SlowZoneStatus[] = ["matched", "observed_only", "listed_only", "lis
 export default async function SlowZonesPage() {
   const r = await getApi<SlowZonesData>("/slow-zones?window=last_7d");
   const d = r.ok ? r.body.data : null;
+  const captured = d?.official.status === "captured";
   const flaggedLines = d ? LINES.filter((l) => d.segments.some((s) => s.line === l)) : [];
   const diagrams = await Promise.all(flaggedLines.map(async (l) => ({ line: l, seg: await segmentsOf(l, "last_24h") })));
   return (
@@ -55,12 +56,12 @@ export default async function SlowZonesPage() {
           </Card>
 
           <section aria-labelledby="summary-h">
-            <h2 id="summary-h" className="mb-2 text-xl">Seen in the data and on the official list</h2>
+            <h2 id="summary-h" className="mb-2 text-xl">{captured ? "Seen in the data and on the official list" : "Slow in our data"}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Counts by status">
-              {ORDER.map((k) => (
+              {(captured ? ORDER : (["observed_only"] as SlowZoneStatus[])).map((k) => (
                 <li key={k} className="rounded-lg border border-line bg-card p-4" data-testid={`count-${k}`}>
                   <p className="text-3xl font-extrabold tabular-nums">{d.counts[k]}</p>
-                  <p className="text-sm text-muted">{STATUS_TEXT[k]}</p>
+                  <p className="text-sm text-muted">{captured ? STATUS_TEXT[k] : "Stretches flagged slow in the last 7 days"}</p>
                 </li>
               ))}
             </ul>
@@ -98,11 +99,15 @@ export default async function SlowZonesPage() {
           <section aria-labelledby="compare-h">
             <h2 id="compare-h" className="mb-2 text-xl">Compared with the official list</h2>
             <div className="rounded-lg border border-line bg-card p-4">
-              {d.comparison.length ? (
+              {!captured ? (
+                <p className="text-sm text-muted" data-testid="no-comparison">
+                  No comparison yet: the MBTA&apos;s official list has not been captured, so none of the stretches above can be called listed or unlisted.
+                </p>
+              ) : d.comparison.length ? (
                 <ComparisonTable rows={d.comparison} />
               ) : (
                 <p className="text-sm text-muted" data-testid="no-comparison">
-                  {d.official.status === "captured" ? "Nothing is slow in the data or on the list." : "Nothing to compare yet."}
+                  Nothing is slow in the data or on the list.
                 </p>
               )}
             </div>
