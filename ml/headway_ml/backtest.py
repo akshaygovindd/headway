@@ -12,9 +12,10 @@ reported over the whole window, labelled descriptive (not a backtest).
 import argparse
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -61,60 +62,171 @@ def gate_status(gate: pd.DataFrame, lines: list[str]) -> tuple[set[str], dict[st
     return passed, reasons
 
 
+Cats = dict[str, pd.CategoricalDtype]
+
+
+def _categories(examples: pd.DataFrame, fold_labels: list[str], methods: list[str]) -> Cats:
+    """Closed category sets for the long frames, so every fold's part concatenates as integer
+    codes instead of repeated strings (the strings were most of the backtest's memory)."""
+    return {
+        "line": pd.CategoricalDtype(sorted(examples["line"].unique())),
+        "period_type": pd.CategoricalDtype(sorted(examples["period_type"].unique())),
+        "fold": pd.CategoricalDtype(fold_labels),
+        "view": pd.CategoricalDtype(["strict", "full"]),
+        "method": pd.CategoricalDtype([*methods, model.NAME]),
+    }
+
+
+def _const(value: str, n: int, dtype: pd.CategoricalDtype) -> pd.Categorical:
+    return pd.Categorical.from_codes(
+        np.full(n, dtype.categories.get_loc(value), dtype="int8"), dtype=dtype
+    )
+
+
+def _lab(test: pd.DataFrame, fold: str, cats: Cats) -> pd.DataFrame:
+    n = len(test)
+    return pd.DataFrame(
+        {
+            "line": pd.Categorical(test["line"], dtype=cats["line"]),
+            "horizon_min": test["horizon_min"].to_numpy(dtype="int32"),
+            "period_type": pd.Categorical(test["period_type"], dtype=cats["period_type"]),
+            "fold": _const(fold, n, cats["fold"]),
+        }
+    )
+
+
 def _long(
     test: pd.DataFrame, raw: pd.DataFrame, methods: list[str], fold: str,
-    model_pred: pd.Series | None,
+    model_pred: pd.Series | None, cats: Cats,
 ) -> pd.DataFrame:  # fmt: skip
-    """Signed errors of every method on the fold's rows, in both views."""
+    """Signed errors of every method on the fold's rows, in both views, as compact columns."""
     filled = bl.filled_predictions(raw[methods], methods)
     full = raw[methods].notna().any(axis=1)
     strict = raw[methods].notna().all(axis=1)
+    line = pd.Categorical(test["line"], dtype=cats["line"])
+    period = pd.Categorical(test["period_type"], dtype=cats["period_type"])
+    horizon = test["horizon_min"].to_numpy(dtype="int32")
+    ts = pd.DatetimeIndex(test["prediction_ts"]).asi8
+    label = test["label_delay_s"].to_numpy(dtype="float64")
+    index = test.index.to_numpy()
     frames = []
     for view, mask in (("strict", strict), ("full", full)):
         cols = {m: (filled[m] if view == "full" else raw[m]) for m in methods}
-        was_missing = {m: raw[m].isna() for m in methods}
+        was_missing = {m: raw[m].isna().to_numpy() for m in methods}
         if model_pred is not None:
             cols[model.NAME] = model_pred
-            was_missing[model.NAME] = pd.Series(False, index=test.index)
+            was_missing[model.NAME] = np.zeros(len(test), dtype=bool)
         for m, pred in cols.items():
-            sel = mask & pred.notna()
-            part = test.loc[sel, ["line", "horizon_min", "period_type", "prediction_ts"]].copy()
-            part["row"] = test.index[sel]
-            part["err"] = (pred[sel] - test.loc[sel, "label_delay_s"]).to_numpy()
-            part["fallback"] = was_missing[m][sel].to_numpy()
-            part["fold"], part["view"], part["method"] = fold, view, m
-            frames.append(part)
+            sel = (mask & pred.notna()).to_numpy()
+            n = int(sel.sum())
+            frames.append(
+                pd.DataFrame(
+                    {
+                        "line": line[sel],
+                        "horizon_min": horizon[sel],
+                        "period_type": period[sel],
+                        "prediction_ts": ts[sel],
+                        "row": index[sel],
+                        "err": pred.to_numpy(dtype="float64")[sel] - label[sel],
+                        "fallback": was_missing[m][sel],
+                        "fold": _const(fold, n, cats["fold"]),
+                        "view": _const(view, n, cats["view"]),
+                        "method": _const(m, n, cats["method"]),
+                    }
+                )
+            )
     return pd.concat(frames, ignore_index=True)
 
 
-def _expand(df: pd.DataFrame, pool_folds: bool) -> pd.DataFrame:
-    """Add the pooled period (all) and, for the pooled fold row, a copy labelled fold = all."""
-    df = pd.concat([df, df.assign(period_type="all")], ignore_index=True)
-    return pd.concat([df, df.assign(fold="all")], ignore_index=True) if pool_folds else df
+Part = tuple[np.ndarray, list[Any]]  # integer codes, and the value of each code
+
+
+def _codes(col: pd.Series) -> Part:
+    """Integer codes and the value each code stands for, in sorted value order."""
+    if isinstance(col.dtype, pd.CategoricalDtype):
+        order = np.argsort(np.asarray(col.cat.categories, dtype=object).astype(str), kind="stable")
+        rank = np.empty(len(order), dtype="int64")
+        rank[order] = np.arange(len(order))
+        codes = rank[col.cat.codes.to_numpy()]
+        return codes, [col.cat.categories[i] for i in order]
+    values, codes = np.unique(col.to_numpy(), return_inverse=True)
+    return codes.astype("int64"), list(values)
+
+
+def _all(n: int) -> Part:
+    return np.zeros(n, dtype="int64"), ["all"]
+
+
+def _groups(parts: list[Part], n: int) -> Iterator[tuple[tuple[Any, ...], np.ndarray]]:
+    """(key values, row positions in original order) of every non-empty combination of the
+    parts. Nothing is copied but one int64 key and its stable sort order."""
+    if n == 0:
+        return
+    key = np.zeros(n, dtype="int64")
+    for codes, values in parts:
+        key = key * len(values) + codes
+    order = np.argsort(key, kind="stable")
+    sorted_key = key[order]
+    cuts = np.flatnonzero(np.diff(sorted_key)) + 1
+    for lo, hi in zip(np.r_[0, cuts], np.r_[cuts, n], strict=True):
+        k = int(sorted_key[lo])
+        vals: list[Any] = []
+        for _, values in reversed(parts):
+            k, c = divmod(k, len(values))
+            vals.append(values[c])
+        yield tuple(reversed(vals)), order[lo:hi]
+
+
+def _passes(pool: bool) -> list[tuple[bool, bool]]:
+    """(period pooled to all, fold pooled to all) combinations that make up the result rows."""
+    return [(False, False), (True, False), *([(False, True), (True, True)] if pool else [])]
+
+
+def _cell_parts(df: pd.DataFrame, period_all: bool, fold_all: bool) -> list[Part]:
+    n = len(df)
+    return [
+        _codes(df["line"]), _codes(df["horizon_min"]),
+        _all(n) if period_all else _codes(df["period_type"]),
+        _all(n) if fold_all else _codes(df["fold"]),
+    ]  # fmt: skip
 
 
 def _aggregate(
     long: pd.DataFrame, labelled: pd.DataFrame, n_folds: int, reps: int, seed: int
 ) -> pd.DataFrame:  # fmt: skip
     pool = n_folds > 0
-    long = _expand(long, pool)
     cell = ["line", "horizon_min", "period_type", "fold"]
-    n_lab = _expand(labelled, pool).groupby(cell).size().rename("n_labelled")
+    lab_keys, lab_counts = [], []
+    for period_all, fold_all in _passes(pool):
+        for key, idx in _groups(_cell_parts(labelled, period_all, fold_all), len(labelled)):
+            lab_keys.append(key)
+            lab_counts.append(len(idx))
+    n_lab = pd.Series(
+        np.array(lab_counts, dtype="int64"),
+        index=pd.MultiIndex.from_tuples(lab_keys, names=cell),
+        name="n_labelled",
+    )
+    err = long["err"].to_numpy(dtype="float64")
+    fallback = long["fallback"].to_numpy()
+    ts = long["prediction_ts"].to_numpy()
+    n = len(long)
+    view_parts, method_parts = _codes(long["view"]), _codes(long["method"])
     rows = []
-    for key, g in long.groupby(GROUP, sort=True):
-        s = metrics.summarize(g["err"].to_numpy(dtype="float64"))
-        row: dict[str, object] = {**dict(zip(GROUP, key, strict=True)), **s}
-        row["n"] = int(s["n"])
-        row["n_fallback"] = int(g["fallback"].sum())
-        row["fallback_share"] = row["n_fallback"] / row["n"]  # type: ignore[operator]
-        row["ci_lo"] = row["ci_hi"] = np.nan
-        if key[3] == "all" or not pool:
-            clusters = pd.factorize(g["prediction_ts"])[0].astype("int64")
-            row["ci_lo"], row["ci_hi"] = metrics.bootstrap_mae_ci(
-                g["err"].to_numpy(dtype="float64"), clusters, reps, seed
-            )
-        rows.append(row)
-    out = pd.DataFrame(rows)
+    for period_all, fold_all in _passes(pool):
+        parts = [*_cell_parts(long, period_all, fold_all), view_parts, method_parts]
+        for key, idx in _groups(parts, n):
+            g_err = err[idx]
+            s = metrics.summarize(g_err)
+            row: dict[str, object] = {**dict(zip(GROUP, key, strict=True)), **s}
+            row["n"] = int(s["n"])
+            row["n_fallback"] = int(fallback[idx].sum())
+            row["fallback_share"] = row["n_fallback"] / row["n"]  # type: ignore[operator]
+            row["ci_lo"] = row["ci_hi"] = np.nan
+            if key[3] == "all" or not pool:
+                clusters = pd.factorize(ts[idx])[0].astype("int64")
+                row["ci_lo"], row["ci_hi"] = metrics.bootstrap_mae_ci(g_err, clusters, reps, seed)
+            rows.append(row)
+    out = pd.DataFrame(rows).sort_values(GROUP, kind="stable").reset_index(drop=True)
     out = out.join(n_lab, on=cell)
     out["fold"] = out["fold"].astype(str)
     spread = (
@@ -141,32 +253,57 @@ def _add_paired(out: pd.DataFrame, long: pd.DataFrame, reps: int, seed: int) -> 
     """Model rows of the pooled strict view get the best baseline (lowest pooled MAE of the three
     baselines; never the MBTA reference), the MAE difference model minus best baseline and its
     paired 95% cluster-bootstrap interval: both methods on the same rows, the same prediction-time
-    clusters resampled for both."""
+    clusters resampled for both. Every row is in the pooled fold, so only the strict view is
+    selected; period_type is taken as recorded and as all."""
     for col in ("best_baseline", "diff_mae", "diff_ci_lo", "diff_ci_hi"):
         out[col] = np.nan if col != "best_baseline" else None
-    pooled = long[(long["fold"] == "all") & (long["view"] == "strict")]
-    for key, g in pooled.groupby(PAIR_KEY):
-        mdl = g[g["method"] == model.NAME]
-        base = g[g["method"].isin(BASELINES)]
-        if mdl.empty or base.empty:
-            continue
-        mae = base.assign(a=base["err"].abs()).groupby("method")["a"].mean()
-        best = str(mae.idxmin())
-        both = mdl[["row", "prediction_ts", "err"]].merge(
-            base.loc[base["method"] == best, ["row", "err"]], on="row", suffixes=("_m", "_b")
-        )
-        a, b = both["err_m"].abs().to_numpy("float64"), both["err_b"].abs().to_numpy("float64")
-        clusters = pd.factorize(both["prediction_ts"])[0].astype("int64")
-        lo, hi = metrics.paired_bootstrap_mae_diff(a, b, clusters, reps, seed)
-        sel = (
-            (out["fold"] == "all") & (out["view"] == "strict") & (out["method"] == model.NAME)
-            & (out["line"] == key[0]) & (out["horizon_min"] == key[1])
-            & (out["period_type"] == key[2])
-        )  # fmt: skip
-        out.loc[sel, "best_baseline"] = best
-        out.loc[sel, "diff_mae"] = float(a.mean() - b.mean())
-        out.loc[sel, "diff_ci_lo"] = lo
-        out.loc[sel, "diff_ci_hi"] = hi
+    methods = [str(m) for m in long["method"].cat.categories]
+    if model.NAME not in methods:
+        return out
+    strict = np.flatnonzero((long["view"] == "strict").to_numpy())
+    pooled = long.iloc[strict]
+    err = pooled["err"].to_numpy(dtype="float64")
+    row = pooled["row"].to_numpy()
+    ts = pooled["prediction_ts"].to_numpy()
+    mcodes = pooled["method"].cat.codes.to_numpy()
+    mcode = {m: i for i, m in enumerate(methods)}
+    base_names = sorted(m for m in BASELINES if m in mcode)
+    n = len(pooled)
+    for period_all in (False, True):
+        parts = [
+            _codes(pooled["line"]), _codes(pooled["horizon_min"]),
+            _all(n) if period_all else _codes(pooled["period_type"]),
+        ]  # fmt: skip
+        for key, idx in _groups(parts, n):
+            m = mcodes[idx]
+            mdl = idx[m == mcode[model.NAME]]
+            base = idx[np.isin(m, [mcode[b] for b in base_names])]
+            if len(mdl) == 0 or len(base) == 0:
+                continue
+            best, best_mae = "", np.inf
+            for name in base_names:
+                sub = base[mcodes[base] == mcode[name]]
+                if len(sub) == 0:
+                    continue
+                mae = float(np.abs(err[sub]).mean())
+                if mae < best_mae:
+                    best, best_mae = name, mae
+            rb = base[mcodes[base] == mcode[best]]
+            both = pd.DataFrame({"row": row[mdl], "ts": ts[mdl], "err_m": err[mdl]}).merge(
+                pd.DataFrame({"row": row[rb], "err_b": err[rb]}), on="row"
+            )
+            a, b = both["err_m"].abs().to_numpy("float64"), both["err_b"].abs().to_numpy("float64")
+            clusters = pd.factorize(both["ts"])[0].astype("int64")
+            lo, hi = metrics.paired_bootstrap_mae_diff(a, b, clusters, reps, seed)
+            sel = (
+                (out["fold"] == "all") & (out["view"] == "strict") & (out["method"] == model.NAME)
+                & (out["line"] == key[0]) & (out["horizon_min"] == key[1])
+                & (out["period_type"] == key[2])
+            )  # fmt: skip
+            out.loc[sel, "best_baseline"] = best
+            out.loc[sel, "diff_mae"] = float(a.mean() - b.mean())
+            out.loc[sel, "diff_ci_lo"] = lo
+            out.loc[sel, "diff_ci_hi"] = hi
     return out
 
 
@@ -190,7 +327,7 @@ def run_backtest(
     notes: list[str] = []
     long_parts: list[pd.DataFrame] = []
     lab_parts: list[pd.DataFrame] = []
-    keys = ["line", "horizon_min", "period_type"]
+    cats = _categories(examples, [str(f.index) for f in fl] or ["all"], list(bl.METHODS))
     if not fl:
         methods = [m for m in bl.METHODS if m != bl.DAYTYPE_HOUR]
         notes.append(
@@ -200,8 +337,8 @@ def run_backtest(
             "and is not scored; no model is trained."
         )
         raw = bl.raw_predictions(examples, None)
-        long_parts.append(_long(examples, raw, methods, "all", None))
-        lab_parts.append(examples[keys].assign(fold="all"))
+        long_parts.append(_long(examples, raw, methods, "all", None, cats))
+        lab_parts.append(_lab(examples, "all", cats))
     else:
         methods = list(bl.METHODS)
         for f in fl:
@@ -217,8 +354,9 @@ def run_backtest(
                 fit_rows, _ = sampling.stratified_cap(train[in_gate], train_cap_per_day, seed)
                 fc.fit(fit_rows)
                 model_pred.loc[test.index[test_gate]] = fc.predict(test[test_gate])
-            long_parts.append(_long(test, raw, methods, str(f.index), model_pred))
-            lab_parts.append(test[keys].assign(fold=str(f.index)))
+            long_parts.append(_long(test, raw, methods, str(f.index), model_pred, cats))
+            lab_parts.append(_lab(test, str(f.index), cats))
+            del train, test, raw, model_pred
     withheld = {line: why for line, why in reasons.items()}
     if withheld:
         for line, why in withheld.items():
@@ -227,6 +365,8 @@ def run_backtest(
         notes.append("no line passed the training gate: no model was trained")
     long = pd.concat(long_parts, ignore_index=True)
     labelled = pd.concat(lab_parts, ignore_index=True)
+    long_parts.clear()
+    lab_parts.clear()
     res = _aggregate(long, labelled, len(fl), reps, seed)
     return Backtest(res, fl, "backtest" if fl else "descriptive", methods, notes, withheld)
 

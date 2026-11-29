@@ -9,9 +9,8 @@ import sys
 
 import numpy as np
 import pandas as pd
-
-from headway_ml import backtest, model
 import synth
+from headway_ml import backtest, model
 
 
 def compute() -> dict[str, object]:
