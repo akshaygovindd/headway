@@ -297,6 +297,43 @@ A near miss: nothing failed.
   share an id. Measurements before and after:
   [MEASUREMENTS](MEASUREMENTS.md#capture-completeness-in-the-public-slo-cause-and-corrected-figures-2026-11-28).
 
+## Facts v3 migration deadlock after the 81c15c1 deploy (29 Nov)
+
+- **Symptom:** after image 81c15c1 went live (function updated 18:38:23Z; previous image 324934d
+  since 26 Nov 21:25 local) every transform run died at the 900 s limit: `rebuild_facts`
+  2026-11-22..28 v3 (18:42:50Z, request 117e97a7), `rebuild_facts` 2026-11-26..28 v3 (19:00:28Z,
+  00a8babd) and the scheduled 19:20:48Z run (7a6b0c7a). No v3 partition was written. The last
+  export was the 18:20Z run (old image, 327 s, failed test `no_arrivals_in_shuttle_stretch` of
+  the old coarse form, `facts_written {}` because 22-28 Nov were already persisted at v1): public
+  gold was stale from 18:26Z until the rollback (19:38:22Z, back to 324934d); the first scheduled
+  run on it is 20:20Z. Each timeout left no run record and held the lock until the next run took
+  it over as stale (19:00:29Z, 19:20:49Z).
+- **Root cause:** three things together.
+  1. The closed-day facts plan was joint per day: with no version-3 partition, every window day
+     was a compute day for all four facts, including `int_vehicle_stop_events` and
+     `fct_stop_predictions`, which are unchanged and persisted at v1. `fct_stop_predictions` took
+     610 s over 9 days against 35 s over the 2 days of a normal run (memory at the 3008 MB cap,
+     spill), and the scheduled run on the new image had the same plan.
+  2. `rebuild_facts` ran the whole project (staging of the window without the curated prefetch,
+     96 models, 535 tests) and reached model 78 of 99 (`fct_headways`) at the limit in both
+     calls; its lookback never shrinks below 7 days, so the narrower second call was as heavy.
+  3. Facts are persisted only at the end of a run, so a timeout persists nothing and the next run
+     starts from the same empty plan: every run after the deploy was doomed until v3 existed.
+- **Detection:** `headway-transform-errors` went OK to ALARM at 18:58:49Z (a minute after the
+  first timeout); the stale `gold_exported_at` of the public data. The step list of the 18:20Z
+  summary line had shown the 327 s runs sitting at a third of the limit.
+- **Mitigation:** rollback of the function to the previous image (v1 partitions for 22-28 Nov
+  are in the bucket, so a run is about 330 s again). `terraform.tfvars` still names 81c15c1: a
+  `make deploy` would redeploy it, so deploy only the fixed image.
+- **Guard:** the facts plan is per table (a version bump builds only the bumped tables);
+  `rebuild_facts` builds only the tables at the version and what they read, one service day at a
+  time, persists each day when it is done and stops cleanly, with the days left, when the next day
+  does not fit the time left (`tests/unit/test_facts_state.py`; `check_incremental.py --mixed`
+  proves the per-table plan equals a full build); `rebuild_history` loads closed days from state
+  like a scheduled run. Any bump of a facts or history version is rehearsed before the deploy on
+  a read-only copy of production under `docker --memory=3008m` and Lambda's CPU (the first run on
+  the new version and the backfill), and DEPLOY.md lists that as a step.
+
 ## Drills
 
 Failures caused on purpose with the chaos switch ([ADR-017](ARCHITECTURE_DECISIONS.md), how to
