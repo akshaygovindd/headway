@@ -8,8 +8,10 @@
 locals {
   train_name = "headway-train"
   # The account caps Lambda memory at 3008 MB (AWS rejected 6144 MB on 25 Nov: "must have value
-  # less than or equal to 3008"; var.lambda_memory_cap_mb, ADR-024). Training is proven to fit
-  # under docker --memory=3008m on a realistic dataset (docs/MEASUREMENTS.md, Training memory).
+  # less than or equal to 3008"; var.lambda_memory_cap_mb, ADR-024). Training does NOT fit this on
+  # real data (about 10 KB per example, about 290 k examples fit; a real window is about 5 M, see
+  # docs/MEASUREMENTS.md, Training memory), so it runs on GitHub Actions
+  # (docs/TRAINING_GITHUB_ACTIONS.md) and this function stays off (enable_r3) until then.
   train_memory_mb = 3008
   train_timeout_s = 300
 }

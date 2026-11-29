@@ -49,6 +49,18 @@ Units are those of METRICS.md: `pct_*`, `share_*` (reconstruction) and every `co
   with `n_polls` (the polls it stands for) so poll counts stay exact, and `backfill_manifests`
   restores the curated hours from raw. The three tests above guard it: the first would have
   failed on 26 Nov 18:00 UTC.
+  **No unique vehicle data was lost** (checked 28 Nov against the raw manifests and bucket, read-only,
+  26 Nov 17:59 UTC to 28 Nov 20:30 UTC, 12,932 successful vehicle captures): 1,922 capture ids are
+  shared, every one by exactly polls 0 and 1 of one run; in all 1,922 the two entries have the same
+  full SHA-256 `content_hash`, the same `s3_key`, bytes, entity count, feed header time and run id,
+  and different `fetched_at` (both timestamps are in the raw manifest). No capture id holds two
+  different payloads. The one raw object a pair shares exists for all 1,922 and its decompressed
+  body hashes to the manifest `content_hash` (the second write replaced the first with identical
+  bytes). Curated `vehicle_positions` holds every in-scope vehicle of those objects: 133,770
+  (vehicle, timestamp) pairs, none missing from their capture's rows; the 23 colliding captures with
+  no curated rows have no in-scope vehicle at all. Of 9,802 distinct payload hashes in the window,
+  146 have no curated vehicle row, and none of them holds an in-scope vehicle. What was lost, and
+  restored by the fix, was the curated *manifest* row of poll 0.
 
 - **Headway coverage above 100%** (`agg_headway_adherence_hourly`, Mattapan, 22 Nov, hour 20:
   39 valid headways over 38 scheduled). `fct_headways` made one headway for every run of a reused
@@ -79,3 +91,40 @@ Units are those of METRICS.md: `pct_*`, `share_*` (reconstruction) and every `co
 - **Median above its own p95** (`agg_trip_time_budget`, 333 rows): `p95_s` was rounded to 0.1 s and
   `median_s` was not, so a median of 101.84 sat above a p95 of 101.8 when the trips were almost
   identical. `median_s` is rounded the same way.
+
+## Thanksgiving (Thursday 26 Nov 2026) used the correct service
+
+Checked 28 Nov on a fresh read-only copy of production (`curated/`, then `manifests/`; nothing
+written to AWS), built locally (`HEADWAY_ENABLE_R2=true`, 142 nodes, no errors).
+
+- **Calendar.** Every loaded feed version has `calendar_dates` rows for 2026-11-26 ("Thanksgiving
+  Day"): added `ThanksgivingDay`, the `...Weekend-1B` services and a Boat service
+  (exception type 1), removed the weekday bus, light rail, rapid transit, commuter rail and boat
+  weekday services (type 2). `int_active_services` gives 16 services for 26 Nov against 32 on the
+  other weekdays (23-25, 27 Nov) and 21 on Saturday 28 Nov. Recomputed outside dbt from
+  `calendar` and `calendar_dates` of each version (weekday pattern, plus type 1, minus type 2):
+  16 services (17 in the two older versions), 1,970 trips in all four versions.
+- **Scheduled trips and stop times** (`int_scheduled_stop_times`): 26 Nov **1,970 trips, 36,362
+  stop times**; weekdays 23-25 Nov 2,764 trips, 50,638; Friday 27 Nov 2,465, 45,877; Sunday 22 Nov
+  2,142, 33,178; Saturday 28 Nov 2,160, 40,064. A holiday schedule below a Sunday is as expected
+  and it is not the weekday schedule.
+- **Real-time agrees with the holiday trips.** 2,385 distinct trip ids appeared in trip updates on
+  26 Nov and 1,950 (81.8 %) are in the 26 Nov scheduled trips, the highest match rate of the week
+  (68.6 to 80.6 % on the others). Checked against the other days' schedules the 26 Nov trip ids
+  match **none** of the 22, 23-25, 27 or 28 Nov schedules (the holiday service has its own trips),
+  so the weekday service was not in use.
+- **Schedule version.** `int_feed_version_by_service_date` takes the version with the latest
+  `feed_start_date` on or before the service date, which for every date 22-28 Nov is the version
+  published 27 Nov 21:14 UTC (`feed_start_date` 20 Nov), i.e. one published after the service day.
+  The version published before it (25 Nov 15:33, in effect on the day) has the identical 1,970 trips
+  and 36,362 stop times for 26 Nov, so the result is the same; the 19 Nov version differs only by 216
+  stop times. No change needed; note that for a day whose services differ between versions the
+  model uses the newest version whose start date has passed, not the one published at the time.
+- **Coverage denominators and service-day metrics.** Scheduled trip stops in
+  `agg_quality_checks_hourly` for 26 Nov: 36,362 (equal to the schedule), 21 hours with data
+  (`prediction_coverage` 89.1 % average, `schedule_join_coverage` 98.9 %), against 50,638 on a normal
+  weekday. `agg_slo_daily` `arrival_coverage` 26 Nov: 29,591 of 35,726 (82.8 %). Observable trip
+  stops 36,362, covered 32,520. Headway adherence and deviation daily rows: 16 on every day 22-28
+  Nov, 26 Nov included. The 58.8 % capture completeness shown for 26 Nov in this copy is the
+  manifest bug above (the copy is as in production), not the holiday.
+- **Verdict:** correct service, correct scheduled trips, denominators and metrics. No fix.
