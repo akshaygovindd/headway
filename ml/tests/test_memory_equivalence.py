@@ -1,5 +1,5 @@
 """Memory refactors must not change a single output: the fixed-seed backtest table and the model's
-predictions equal a golden captured before the refactor (scripts/golden_metrics.py)."""
+predictions equal a golden captured before the refactor (tests/golden_metrics.py)."""
 
 import json
 import math
@@ -9,7 +9,7 @@ import pytest
 
 pytest.importorskip("lightgbm")
 
-from scripts import golden_metrics  # noqa: E402
+import golden_metrics  # noqa: E402
 
 GOLDEN = Path(__file__).parent / "golden" / "backtest_seed7.json"
 RTOL = 1e-9  # float64 values; the refactor is expected to be bit-identical

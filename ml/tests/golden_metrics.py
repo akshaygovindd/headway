@@ -1,7 +1,7 @@
 """Fixed-seed backtest + model predictions on synthetic data, as JSON.
 
 Used to prove a memory refactor leaves the outputs unchanged:
-  uv run python scripts/golden_metrics.py > tests/golden/backtest_seed7.json
+  uv run python tests/golden_metrics.py > tests/golden/backtest_seed7.json
 """
 
 import json
@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from headway_ml import backtest, model
-from tests import synth
+import synth
 
 
 def compute() -> dict[str, object]:
