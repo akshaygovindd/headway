@@ -1304,15 +1304,16 @@ def _seconds_left(started: float, context: object) -> float:
 def _rebuild_variables(
     day: date, now: datetime, plan: facts_state.Plan, realtime: bool, lookback: int
 ) -> str:
-    """The dbt vars of one backfilled day: its plan, and realtime staging only for the days it
-    reads (a service day is the UTC dates `day` and the next; one more before for margin)."""
+    """The dbt vars of one backfilled day: its plan, and staging only for the days it reads (a
+    service day is the UTC dates `day` and the next; one more before for margin). The capture
+    manifests are always staged, as the schedule of a day exists only for the service dates they
+    show; the vehicle positions and trip updates only when an input fact is built from them."""
+    staged = [(day + timedelta(days=i)).isoformat() for i in (-1, 0, 1)]
     variables: dict[str, Any] = {
         "curated_root": f"s3://{os.environ['RAW_BUCKET']}",
         "city_prefix": os.environ["CITY_ID"],
         "lookback_days": lookback,
-        "staging_days": (
-            [(day + timedelta(days=i)).isoformat() for i in (-1, 0, 1)] if realtime else []
-        ),
+        "staging_days": {"*": staged if realtime else [], "stg_manifest_entries": staged},
         "history_root": (
             f"s3://{os.environ['PUBLIC_BUCKET']}/{history.history_prefix(os.environ['CITY_ID'])}"
         ),
@@ -1378,6 +1379,7 @@ def _rebuild_facts(
         if build.node_errors:
             raise TransformError(f"dbt models failed: {', '.join(build.node_errors)}")
         release_dbt_connections()
+        facts_state.check_day(db_path, day, tables)
         result = facts_state.write_closed_days(
             s3, bucket, db_path, now, timezone=tz, lookback_days=lookback,
             skip=plan.skip, days=[day], tables=tables,

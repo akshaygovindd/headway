@@ -317,7 +317,11 @@ def test_rebuild_builds_only_the_bumped_tables_one_day_at_a_time_newest_first(
     assert plan["int_vehicle_stop_events"] == {"compute": [], "persisted": ["2026-11-22"]}
     assert plan["fct_headways"]["compute"] == ["2026-11-22"]
     assert plan["fct_stop_predictions"] == {"compute": [], "persisted": []}  # not read, not built
-    assert variables["staging_days"] == []  # nothing to stage: the events are in state
+    # the events are in state: only the manifests (the service dates) are staged
+    assert variables["staging_days"]["*"] == []
+    assert variables["staging_days"]["stg_manifest_entries"] == [
+        "2026-11-21", "2026-11-22", "2026-11-23"
+    ]  # fmt: skip
     assert _persisted(s3) == ["2026-11-20", "2026-11-21", "2026-11-22"]
 
 
@@ -375,4 +379,27 @@ def test_a_day_that_is_not_closed_is_not_built_and_a_missing_input_is_staged(
     )
     variables = rebuild.calls[-1][1]
     assert variables["facts_plan"]["int_vehicle_stop_events"]["compute"] == ["2026-11-21"]
-    assert variables["staging_days"] == ["2026-11-20", "2026-11-21", "2026-11-22"]
+    assert variables["staging_days"]["*"] == ["2026-11-20", "2026-11-21", "2026-11-22"]
+
+
+def test_a_derived_table_that_is_empty_while_its_input_is_not_is_not_persisted(
+    tmp_path: Path,
+) -> None:
+    """The first per-day build wrote empty arrivals (no schedule: the inputs were not staged):
+    a partition is never rewritten, so an empty derivation of a non-empty input is refused."""
+    db = str(tmp_path / "c.duckdb")
+    con = duckdb.connect(db)
+    con.execute(
+        "create table int_vehicle_stop_events (service_date date, exclusion_reason varchar)"
+    )
+    con.execute("insert into int_vehicle_stop_events values ('2026-11-22', null)")
+    con.execute("create table fct_reconstructed_arrivals (service_date date)")
+    con.close()
+    tables = {"fct_reconstructed_arrivals": 3}
+    with pytest.raises(ValueError, match="inputs were not built"):
+        facts_state.check_day(db, date(2026, 11, 22), tables)
+    facts_state.check_day(db, date(2026, 11, 23), tables)  # a day with no events may be empty
+    con = duckdb.connect(db)
+    con.execute("insert into fct_reconstructed_arrivals values ('2026-11-22')")
+    con.close()
+    facts_state.check_day(db, date(2026, 11, 22), tables)

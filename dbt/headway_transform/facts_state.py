@@ -299,6 +299,41 @@ def write_closed_days(
     return result
 
 
+def check_day(db_path: str, day: date, tables: Mapping[str, int]) -> None:
+    """Refuse to persist a table that is empty for the day while the table it is built from is
+    not: that is a build whose inputs were missing, and a partition is never rewritten."""
+    con = duckdb_limits.connect(db_path, read_only=True)
+    try:
+        built = {
+            r[0]
+            for r in con.execute(
+                "select table_name from information_schema.tables where table_schema = 'main'"
+            ).fetchall()
+        }
+
+        def rows(table: str) -> int:
+            if table not in built:
+                return 0
+            where = "service_date = ?" + (
+                " and exclusion_reason is null" if table == "int_vehicle_stop_events" else ""
+            )
+            found = con.execute(
+                f"select count(*) from main.{table} where {where}",  # noqa: S608
+                [day],
+            ).fetchone()
+            return int(found[0]) if found else 0
+
+        for table in tables:
+            for source in DEPENDS_ON.get(table, ()):
+                if rows(table) == 0 and rows(source) > 0:
+                    raise ValueError(
+                        f"{table} has no rows for {day} but {source} has {rows(source)}: "
+                        "its inputs were not built, nothing is persisted"
+                    )
+    finally:
+        con.close()
+
+
 def validate_rebuild(event: Mapping[str, Any]) -> tuple[date, date, int]:
     """Check a ``rebuild_facts`` payload and return (from, to, metric_version)."""
     try:
