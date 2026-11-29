@@ -25,10 +25,18 @@ cast(({{ ts }} at time zone '{{ var("timezone") }}') - interval {{ var("service_
 {#
   Rolling window over the hive `dt` partition column of a realtime source. Emits nothing
   unless the lookback_days var is set, so local and replay builds read everything.
+  A staging_days var (ISO dates) replaces the window with those `dt` partitions, none at all when
+  empty: a backfill of one service day (rebuild_facts) reads only what that day needs.
   Used only in staging models of realtime sources (never static tables).
 #}
 {% macro lookback_filter() -%}
-{%- if var('lookback_days', none) is not none -%}
+{%- if var('staging_days', none) is not none -%}
+{%- if var('staging_days') | length == 0 -%}
+where false
+{%- else -%}
+where cast(dt as date) in ({% for d in var('staging_days') %}date '{{ d }}'{{ ', ' if not loop.last }}{% endfor %})
+{%- endif -%}
+{%- elif var('lookback_days', none) is not none -%}
 where cast(dt as date) >= cast(now() at time zone 'UTC' as date) - {{ var('lookback_days') | int }}
 {%- endif -%}
 {%- endmacro %}

@@ -45,6 +45,14 @@ def test_incremental_equals_full_on_the_sample(sample_root: Path) -> None:
     assert "incremental == full" in proc.stdout
 
 
+def test_a_per_table_plan_equals_full_after_a_version_bump(sample_root: Path) -> None:
+    # the bumped tables (arrivals, headways) are computed for the day whose vehicle stop events
+    # and stop predictions are read from state: what the first run on a bumped version does
+    proc = _check(sample_root, "--persist", "1", "--mixed")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "incremental == full" in proc.stdout
+
+
 def test_two_full_builds_are_identical_on_the_sample(sample_root: Path) -> None:
     # determinism: lists are compared in stored order and no column is ignored
     proc = _check(sample_root, "--twice")

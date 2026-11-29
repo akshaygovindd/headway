@@ -20,7 +20,7 @@ with all_arrivals as (
         trip_instance_key, segment, stop_sequence,
         arrival_ts, confidence, scheduled_arrival_ts, known_at
     from {{ ref('fct_reconstructed_arrivals') }}
-    where arrival_ts is not null and {{ compute_days_filter('service_date') }}
+    where arrival_ts is not null and {{ compute_days_filter('service_date', 'fct_headways') }}
 ),
 
 -- predecessor among all arrivals (any confidence) at the stop
@@ -71,7 +71,7 @@ pairs as (
             lag(stop_id) over w as prev_stop_id,
             lead(stop_id) over w as next_stop_id
         from {{ ref('fct_reconstructed_arrivals') }}
-        where {{ compute_days_filter('service_date') }}
+        where {{ compute_days_filter('service_date', 'fct_headways') }}
         window w as (partition by trip_instance_key, segment order by stop_sequence)
     ) n
         on n.trip_instance_key = p.trip_instance_key

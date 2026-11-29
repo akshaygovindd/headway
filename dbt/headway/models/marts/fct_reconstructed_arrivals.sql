@@ -35,7 +35,7 @@
 with usable as (
     select *
     from {{ ref('int_vehicle_stop_events') }}
-    where exclusion_reason is null and {{ compute_days_filter('service_date') }}
+    where exclusion_reason is null and {{ compute_days_filter('service_date', 'fct_reconstructed_arrivals') }}
 ),
 
 chosen as (

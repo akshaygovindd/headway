@@ -53,10 +53,12 @@ def build(db: Path, variables: dict[str, object]) -> None:
         raise SystemExit("dbt build failed")
 
 
-def persist(db: Path, facts_root: Path, days: list[str]) -> None:
+def persist(db: Path, facts_root: Path, days: list[str], tables: list[str]) -> None:
     con = duckdb.connect(str(db), read_only=True)
     try:
         for table, version in facts_state.FACT_VERSIONS.items():
+            if table not in tables:
+                continue
             for day in days:
                 path = facts_root / facts_state.key_for(table, version, _date(day)).removeprefix(
                     facts_state.PREFIX + "/"
@@ -149,6 +151,11 @@ def main() -> int:
         help="determinism proof: build the project twice in full and compare the two builds",
     )  # fmt: skip
     ap.add_argument(
+        "--mixed", action="store_true",
+        help="persist only the two tables a version bump leaves in place (the vehicle stop events "
+        "and the stop predictions): the bumped tables are computed for every day",
+    )  # fmt: skip
+    ap.add_argument(
         "--tamper", action="store_true",
         help="negative control: empty a persisted partition, the comparison must then fail",
     )  # fmt: skip
@@ -171,7 +178,9 @@ def main() -> int:
         days = service_days(full)
         persisted, compute = days[: args.persist], days[args.persist :]
         facts_root = work / "facts"
-        persist(full, facts_root, persisted)
+        every = list(facts_state.FACT_VERSIONS)
+        kept = ["int_vehicle_stop_events", "fct_stop_predictions"] if args.mixed else every
+        persist(full, facts_root, persisted, kept)
         if args.tamper:
             tampered = facts_root / facts_state.key_for(
                 "fct_headways", facts_state.FACT_VERSIONS["fct_headways"], _date(persisted[0])
@@ -181,16 +190,19 @@ def main() -> int:
                 f"to '{tampered}.new' (format parquet)"
             )
             os.replace(f"{tampered}.new", tampered)
-        build(
-            inc,
-            {
-                **base,
-                "compute_days": compute,
-                "persisted_days": persisted,
-                "facts_root": str(facts_root),
-                "fact_versions": dict(facts_state.FACT_VERSIONS),
-            },
+        plan = facts_state.Plan(
+            tables={
+                t: (
+                    facts_state.TablePlan(
+                        compute=[_date(d) for d in compute], persisted=[_date(d) for d in persisted]
+                    )
+                    if t in kept
+                    else facts_state.TablePlan(compute=[_date(d) for d in days])
+                )
+                for t in every
+            }
         )
+        build(inc, {**base, **plan.variables(str(facts_root))})
         problems = compare(full, inc)
     print(f"service days {days}: persisted {persisted}, computed {compute}")  # noqa: T201
     for line in problems:

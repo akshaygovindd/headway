@@ -19,7 +19,7 @@ with predictions as (
         (t.schedule_relationship = 'ADDED' or t.trip_id like 'ADDED-%') as is_added_trip
     from {{ ref('stg_trip_updates') }} t
     left join {{ ref('int_captures') }} c on c.capture_id = t.capture_id
-    where {{ compute_days_filter('t.service_date') }}
+    where {{ compute_days_filter('t.service_date', 'fct_stop_predictions') }}
 ),
 
 -- previous snapshot of the same trip stop, among non-duplicate captures only

@@ -33,7 +33,7 @@ with observations as (
         {{ service_date_from_ts('event_ts') }} as service_date
     from {{ ref('stg_vehicle_positions') }}
     where event_ts is not null and not is_stale_position and trip_id is not null
-        and {{ compute_days_filter(service_date_from_ts('event_ts')) }}
+        and {{ compute_days_filter(service_date_from_ts('event_ts'), 'int_vehicle_stop_events') }}
     -- the same position is repeated by every capture until the vehicle reports again
     qualify row_number() over (
         partition by vehicle_id, trip_id, event_ts order by fetched_at, capture_id

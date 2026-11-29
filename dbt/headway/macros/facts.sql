@@ -3,20 +3,21 @@
   persisted as immutable Parquet, and read back on later runs.
 
   The transform sets three vars when it has persisted days to load:
-    compute_days   service dates (ISO) with no persisted partition: open days AND closed days not
-                   yet persisted. Null computes every day (local builds, replay, kill switch).
-    persisted_days service dates whose partition is read from state instead of being computed.
+    facts_plan     per table, `compute`: service dates (ISO) with no persisted partition (open
+                   days AND closed days not yet persisted), and `persisted`: dates whose partition
+                   is read from state instead of being computed. Unset (or a table missing from
+                   it) computes every day (local builds, replay, kill switch).
     facts_root / fact_versions   where the partitions are and the version of each table.
-  compute_days and persisted_days partition the window, so the union is exactly a full build.
+  Per table, compute and persisted partition the window, so the union is exactly a full build.
 #}
-{% macro compute_days_filter(col) -%}
-{%- set days = var('compute_days', none) -%}
-{%- if days is none -%}
+{% macro compute_days_filter(col, table) -%}
+{%- set plan = var('facts_plan', none) -%}
+{%- if plan is none or table not in plan -%}
 true
-{%- elif days | length == 0 -%}
+{%- elif plan[table]['compute'] | length == 0 -%}
 false
 {%- else -%}
-{{ col }} in ({% for d in days %}date '{{ d }}'{{ ', ' if not loop.last }}{% endfor %})
+{{ col }} in ({% for d in plan[table]['compute'] %}date '{{ d }}'{{ ', ' if not loop.last }}{% endfor %})
 {%- endif -%}
 {%- endmacro %}
 
@@ -24,7 +25,8 @@ false
   Ends a fact whose body is the CTE `computed`: the computed days plus the persisted days.
 #}
 {% macro fact_union(name) -%}
-{%- set persisted = var('persisted_days', []) -%}
+{%- set plan = var('facts_plan', {}) -%}
+{%- set persisted = plan[name]['persisted'] if name in plan else [] -%}
 {%- if var('facts_root', none) is not none and persisted | length > 0 and name in var('fact_versions', {}) -%}
 select * from computed
 union all by name
