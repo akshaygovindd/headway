@@ -72,14 +72,16 @@ describe("line page", () => {
   it("colours spacing by hour with the ramp and keeps outage hours distinct", async () => {
     await open("/lines/Blue");
     const hours = screen.getByTestId("hour-strip");
-    const rows = fixture("/v1/lines/Blue/spacing-by-hour").data.hours as { hour_local: number; data_outage: boolean; status: string }[];
+    const rows = fixture("/v1/lines/Blue/spacing-by-hour").data.hours as { hour_local: number; hour_start: string; data_outage: boolean; status: string }[];
+    const asOfMs = Date.parse(fixture("/v1/meta").freshness.metrics_as_of);
     expect(hours.querySelectorAll("li")).toHaveLength(20); // the fixed 05:00 to 00:00 grid
-    const outageRows = rows.filter((r) => r.data_outage);
+    // The hour that starts at the as-of is still being captured: "in progress", not a data gap.
+    const outageRows = rows.filter((r) => r.data_outage && Date.parse(r.hour_start) < asOfMs);
     const outage = hours.querySelectorAll('[data-state="outage"]');
     expect(outage).toHaveLength(outageRows.length);
-    expect(outageRows.length).toBeGreaterThan(0); // the real snapshot ends in the hour still being captured
-    expect(outage[0]).toHaveTextContent("our data gap");
-    expect(outage[0]!.querySelector(".hatch-outage")).not.toBeNull();
+    expect(rows.filter((r) => Date.parse(r.hour_start) >= asOfMs).length).toBe(hours.querySelectorAll('[data-state="in_progress"]').length);
+    // A closed outage hour is covered in prelaunch.test.tsx; the real snapshot has only the open hour.
+    expect(hours.querySelector('[data-state="in_progress"]')).toHaveTextContent("in progress");
     expect(hours.querySelectorAll("li")[0]).toHaveTextContent("05:00");
     expect(screen.getByTestId("hour-legend")).toHaveTextContent("Our data gap");
     expect(screen.getByTestId("hour-legend")).toHaveTextContent("No headways");

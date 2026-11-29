@@ -24,13 +24,27 @@ function Swatch({ state }: { state: HourState }) {
  * coverage) and hours with no valid headway are separate states. Colour never carries the meaning
  * alone: every hour has a word under it, a title and a screen-reader label.
  */
-export function HourStrip({ hours, date }: { hours: SpacingHour[]; date?: string }) {
+export function HourStrip({ hours, date, asOf }: { hours: SpacingHour[]; date?: string; asOf?: string | null }) {
+  // An hour that starts at or after the metrics' as-of has not closed: nothing was measured yet, which is not a capture gap.
+  const asOfMs = asOf ? Date.parse(asOf) : NaN;
+  const notClosed = (h: SpacingHour | undefined) => !!h && Number.isFinite(asOfMs) && Date.parse(h.hour_start) >= asOfMs;
   const byHour = new Map(orderHours(hours).map((h) => [h.hour_local, h]));
   return (
     <div>
       <ol className="grid grid-cols-5 gap-1 sm:grid-cols-10 lg:grid-cols-[repeat(20,minmax(0,1fr))]" data-testid="hour-strip" aria-label={`Spacing by hour${date ? `, ${date}` : ""}, 05:00 to 01:00 Eastern`}>
         {SERVICE_HOURS.map((hr) => {
           const h = byHour.get(hr);
+          if (notClosed(h)) {
+            const text = `${hourLabel(hr)}: this hour is not finished yet, so nothing is measured for it`;
+            return (
+              <li key={hr} data-state="in_progress" title={text} className="rounded px-0.5 text-center text-xs">
+                <span aria-hidden="true" className="block h-6 w-full rounded-[2px] border border-dashed border-line" />
+                <span className="mt-1 block font-semibold">{hourLabel(hr)}</span>
+                <span className="block text-[11px] leading-tight text-muted">in progress</span>
+                <span className="sr-only">{text}</span>
+              </li>
+            );
+          }
           const state: HourState | "none" = h ? hourState(h) : "none";
           return (
             <li key={hr} data-state={state} title={h ? hourText(h) : `${hourLabel(hr)}: no scheduled headways`} className="rounded px-0.5 text-center text-xs">

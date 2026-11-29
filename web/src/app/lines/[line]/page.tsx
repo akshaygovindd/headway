@@ -288,8 +288,10 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
   const spacingCsv: CsvRow[] = spacing.ok
     ? orderHours(spacing.body.data.hours).map((h) => {
         const st = hourState(h);
+        const open = meta.ok && Date.parse(h.hour_start) >= Date.parse(meta.body.freshness.metrics_as_of ?? "");
         const reason =
-          st === "outage" ? "our data gap: capture was down, hour left out of every number"
+          open ? "this hour is not finished yet, nothing is measured for it"
+          : st === "outage" ? "our data gap: capture was down, hour left out of every number"
           : st === "no_headways" ? "no valid headways measured in this hour"
           : h.withheld_reason;
         return {
@@ -404,7 +406,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
               spacing.body.data.hours.length ? (
                 <>
                   <p className="mb-3 text-sm text-muted">Service day {spacing.body.data.service_date}, 05:00 to 01:00 Eastern, both directions combined.</p>
-                  <HourStrip hours={spacing.body.data.hours} date={spacing.body.data.service_date} />
+                  <HourStrip hours={spacing.body.data.hours} date={spacing.body.data.service_date} asOf={meta.ok ? meta.body.freshness.metrics_as_of : null} />
                 </>
               ) : (
                 <p className="text-sm text-muted">No hourly spacing rows for this service day.</p>
