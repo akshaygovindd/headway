@@ -28,14 +28,17 @@ def feature_names() -> list[str]:
 
 
 def matrix(df: pd.DataFrame, lines: list[str]) -> pd.DataFrame:
-    x = df[feature_names()].copy()
-    x["line"] = pd.Categorical(x["line"], categories=lines)
-    x["day_type"] = (x["day_type"] == "weekend").astype(int)
-    x["active_disruption_alert"] = x["active_disruption_alert"].astype(int)
-    for c in x.columns:
-        if c != "line":
-            x[c] = x[c].astype("float64")
-    return x
+    """Feature matrix as float32 (half the bytes of float64); `line` is a categorical. Outputs
+    are pinned by tests/test_memory_equivalence.py."""
+    cols: dict[str, Any] = {}
+    for c in feature_names():
+        if c == "line":
+            cols[c] = pd.Categorical(df[c], categories=lines)
+        elif c == "day_type":
+            cols[c] = (df[c] == "weekend").to_numpy(dtype="float32")
+        else:
+            cols[c] = df[c].to_numpy(dtype="float32")
+    return pd.DataFrame(cols, index=df.index)
 
 
 def _regressor(params: dict[str, Any]) -> Any:
@@ -48,11 +51,16 @@ def _regressor(params: dict[str, Any]) -> Any:
     )  # fmt: skip
 
 
+def holdout_cut(days: np.ndarray) -> Any:
+    """First service day of the holdout: the last HOLDOUT_SHARE of the training service days."""
+    unique = sorted(set(days.tolist()))
+    n_hold = max(1, round(len(unique) * HOLDOUT_SHARE))
+    return unique[-n_hold]
+
+
 def split_holdout(train: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Chronological split of the training frame: the last HOLDOUT_SHARE of its service days."""
-    days = sorted(train["service_date"].unique())
-    n_hold = max(1, round(len(days) * HOLDOUT_SHARE))
-    cut = days[-n_hold]
+    cut = holdout_cut(train["service_date"].to_numpy())
     return train[train["service_date"] < cut], train[train["service_date"] >= cut]
 
 
@@ -69,19 +77,23 @@ class LightGBMForecaster:
 
     def fit(self, train: pd.DataFrame) -> None:
         self.lines = sorted(train["line"].unique())
-        x_all, y_all = matrix(train, self.lines), train["label_delay_s"]
-        inner, hold = split_holdout(train)
+        x_all = matrix(train, self.lines)
+        y_all = train["label_delay_s"].to_numpy(dtype="float64")
+        days = train["service_date"].to_numpy()
+        is_hold = days >= holdout_cut(days)
         best: tuple[float, dict[str, Any]] | None = None
-        if len(inner) and len(hold):
-            xi, yi = matrix(inner, self.lines), inner["label_delay_s"]
-            xh, yh = matrix(hold, self.lines), hold["label_delay_s"].to_numpy()
+        if (~is_hold).any() and is_hold.any():
+            xi, yi = x_all[~is_hold], y_all[~is_hold]
+            xh, yh = x_all[is_hold], y_all[is_hold]
             for values in itertools.product(*GRID.values()):
                 params = dict(zip(GRID, values, strict=True))
                 m = _regressor(params)
                 m.fit(xi, yi)
                 mae = float(np.mean(np.abs(m.predict(xh) - yh)))
+                del m
                 if best is None or mae < best[0]:
                     best = (mae, params)
+            del xi, yi, xh, yh
         mae, params = best if best else (float("nan"), {k: v[0] for k, v in GRID.items()})
         self.best_params_, self.holdout_mae_ = params, (None if best is None else mae)
         self.model = _regressor(params)
