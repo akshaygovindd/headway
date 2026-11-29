@@ -430,8 +430,8 @@ Switch-on, Phase 3.3 (forecast serving and the Forecast page; built and smoke-te
    ADR-019); the next transform run serves it. Turning serving off is `enable_r3 = false`.
 5. The training job now keeps the whole test weeks in memory (only the rows a model is fitted on
    are capped, 8000 per day by `TRAIN_MAX_ROWS_PER_DAY`, stratified by line and horizon): after the
-   first runs on real data check `Max Memory Used` and the duration of `headway-train` against
-   `train_memory_mb` and `train_timeout_s` in `infra/main/train.tf` and raise them if needed.
+   first runs on real data check `Max Memory Used` and the duration of `headway-train`; `train_memory_mb` is already at the
+   3008 MB account cap and cannot be raised (see [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md)).
 
 Switch-on, Phase 3.4 (incidents, summaries, alert vs reality; built and smoke-tested, not deployed):
 
@@ -700,7 +700,7 @@ replaced by placeholders, tfvars copy): **9 to add, 5 to change, 0 to destroy.**
 | Change | Resource |
 | --- | --- |
 | add | ECR repo `headway-train` and its lifecycle policy |
-| add | Lambda `headway-train` (arm64 image, 4096 MB, 300 s timeout, 1024 MB ephemeral, no reserved concurrency), its log group (14 days), IAM role and role policy (own `state/forecast_*`, `mlflow/*`, `models/forecast/*` prefixes), event invoke config (0 retries) |
+| add | Lambda `headway-train` (arm64 image, 3008 MB, the account cap, 300 s timeout, 1024 MB ephemeral, no reserved concurrency), its log group (14 days), IAM role and role policy (own `state/forecast_*`, `mlflow/*`, `models/forecast/*` prefixes), event invoke config (0 retries) |
 | add | EventBridge schedule `headway-train-weekly`, `cron(0 6 ? * MON *)` UTC (Monday 01:00 ET) |
 | change | Transform Lambda and static Lambda: `HEADWAY_ENABLE_R3 = true` (static then fetches NOAA weather in its 09:00 UTC run) |
 | change | IAM: transform role gains `state/forecast_*`, `state/incident_summaries/*` and `models/forecast/*`; static role writes `table=weather_daily/`; scheduler policy may invoke the train Lambda |
@@ -730,8 +730,10 @@ under `state/forecast_*`, `mlflow/`, `models/` stays).
   `agg_forecast_next_hour` and `agg_forecast_gate_status`; the Forecast page shows the gate
   status and baselines.
 - *Train, Monday 06:00 UTC:* far below the 21 usable days (3 on weekends) the gate needs, so the result is
-  `baselines_only`; no model, no `latest.json`. Sized on 448k examples, 43 s and 2.3 GiB peak,
-  never run on real data: check `Max Memory Used` and the duration afterwards.
+  `baselines_only`; no model, no `latest.json`. Not run on real data. Measured 28 Nov under docker --memory=3008m: it fits only up to about
+  290 k loaded examples (about 10 KB each) and a real window is far larger, so with real data it
+  will be killed out of memory: do not enable R3 training in Lambda; see
+  [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md).
 - *Static:* the next 09:00 UTC run refetches 21 days of NOAA daily weather.
 - *LLM:* no key exists, so every incident summary is the deterministic template ($0). If you
   create the key later: model `gpt-4o-mini`, at most 50 calls per UTC day

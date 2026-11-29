@@ -552,6 +552,37 @@ dwells; data at the measured cadence (about three polls a minute, intervals of 1
 [Vehicle poll timing](#vehicle-poll-timing-measured-and-after-the-spacing-guard-2026-11-28)) stays
 uncorrected until a refit on at least three full days of it, then `make validate` again.
 
+## Training memory under the 3008 MB account cap (2026-11-28)
+
+`headway-train` is set to 3008 MB (AWS rejected 6144 MB on 25 Nov). To see whether training fits, the
+training image (`headway-train:local`, arm64) ran its handler under Lambda-like constraints with
+`scripts/train_memory_proof.sh`: `docker --memory=3008m --memory-swap=3008m --cpus=2`, read-only
+root, unprivileged user, a disk-backed `/tmp` volume, against a local moto S3 seeded with synthetic
+closed days (`scripts/smoke_train_seed.py`, 384 distinct examples a day repeated to the stated
+rows a day, two lines, 21 gate days, the default `TRAIN_MAX_ROWS_PER_DAY` 8000 and 300 bootstrap
+reps). Peak is the anonymous (resident) memory sampled every 0.5 s from the container's cgroup;
+`/tmp` use was under 1 MB in every run (the run keeps its MLflow database and state there).
+
+| Window | Examples loaded | Limit | Peak resident | Duration | OOM-killed | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| 21 days x 8000 | 169,344 | 3008 MB | 1,567 MB | 9.6 s | no | trained |
+| 35 days x 8000 | 282,240 | 3008 MB | 2,885 MB (96 %) | 20.5 s | no | trained |
+| 56 days x 8000 | 451,584 | 3008 MB | over the limit | 39.6 s to the kill | **yes** | killed |
+| 56 days x 8000 | 451,584 | none (sizing) | 4,647 MB | 40.7 s | no | trained |
+
+The earlier sizing in `train.tf` (448 k examples, 2.3 GiB peak) was not reproduced: the same
+volume peaked at 4.6 GB resident, whether or not a limit was set. Memory is about **10 KB per loaded
+example**, linear in these runs, and the cap on training rows (8000 a day) does not reduce it
+because scoring uses the full unsampled test week and the examples are loaded whole.
+
+Real volume: a local build of a fresh read-only copy of production has 45,638 to 118,011
+`fct_forecast_examples` rows a day (22-28 Nov, eight lines), so a 56-day window is about 5 million
+examples (about 17 times what fits in 3008 MB), and even one test week is about 0.7 million
+(over twice what fits). **Training
+does not fit in the Lambda at the account cap and cannot be made to by configuration.** Weekly
+training therefore runs outside Lambda: [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md). The
+model is unchanged. R3 is off in production, so no run is failing today.
+
 ## Vehicle poll timing: measured, and after the spacing guard (2026-11-28)
 
 Measured read-only from the raw manifests of **27 Nov 2026 (UTC), all 1,440 minutes**

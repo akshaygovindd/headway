@@ -1,0 +1,64 @@
+# Weekly training on GitHub Actions (write-up, not deployed)
+
+Why: the training Lambda cannot hold the data. The account caps Lambda memory at 3008 MB
+([ADR-024](ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap)), and training needs about
+10 KB of resident memory per loaded example, so it fits about 290 k examples and was OOM-killed at
+451 k. A real 56-day window is about 5 million examples
+([MEASUREMENTS](MEASUREMENTS.md#training-memory-under-the-3008-mb-account-cap-2026-11-28)). The model
+is not shrunk and the per-day training cap is not lowered to make it fit: the job moves. R3 is off
+in production, so nothing is failing; do not enable the Lambda schedule (`enable_r3`) with real data.
+
+## Design
+
+- **What runs:** the same code as the Lambda, `headway_ml.train_handler._train`, from the same
+  repository commit, with the same inputs and outputs: it reads `state/forecast_examples` and
+  `state/forecast_gate_days` from the raw bucket, writes `models/forecast/v<N>/` and
+  `latest.json`, and keeps the MLflow database at `mlflow/` under the same lock object
+  (`mlflow/train.lock`). Only the host changes. A small entry point (`python -m headway_ml.train_job`)
+  would call `_train` with a boto3 client and a temp directory, as `lambda_handler` does.
+- **Trigger:** `schedule: cron: "0 6 * * 1"` (Monday 06:00 UTC, as today) plus `workflow_dispatch`.
+  GitHub may delay scheduled runs by several minutes; the job does not depend on the minute.
+- **Credentials:** GitHub OIDC to an AWS role (`sts:AssumeRoleWithWebIdentity`, trust limited to
+  this repository and the `main` branch), with the permissions of the existing train role in
+  `infra/main/train.tf` (read `state/forecast_*`, read and write `mlflow/*` and `models/forecast/*`,
+  nothing else). No long-lived keys in the repository.
+- **Failure signal:** a failed workflow run notifies the repository owner; the existing
+  `headway-train-errors` alarm no longer applies (it watches the Lambda), so the job also writes
+  `models/forecast/last_run.json` (status, examples, duration, git sha) and the SLO page can read
+  its age. Missing a week is harmless: the next run takes the same data plus one more week.
+- **Cost:** about 2 to 10 minutes of runner time a week. Data in: S3 to the runner, the closed-day
+  parquet of 56 days (estimated tens to a few hundred MB: AWS data-transfer-out of a few cents a
+  week). Terraform keeps the Lambda, its schedule and the alarm behind `enable_r3` so the
+  pre-existing design stays reviewable; the Terraform change to drop them is separate.
+
+## The sizing problem to settle first
+
+A standard hosted runner has more memory than 3008 MB (7 GB or 16 GB depending on repository
+visibility; check the repository's actual runner), but at 10 KB per example 16 GB holds about 1.6
+million examples, still short of 5 million. So the move alone is not enough, and the options that
+do not shrink the model are:
+
+1. **Profile the 10 KB per example.** The input is 18 columns, about 150 bytes a row, so the
+   resident size is mostly copies (pandas frames per fold, the bootstrap, the sampled frame). Cutting
+   the copies (categoricals and float32 columns, loading each fold's frames lazily, freeing the
+   backtest frame before the final fit) lowers memory without changing a single prediction. This is
+   code work, to be verified by an identical `metrics.json` before and after.
+2. **A larger runner** (GitHub larger runners, billed per minute) or a self-hosted runner, if the
+   profile leaves it above the standard runner.
+3. **Load fewer rows only where the design already allows it:** training frames are capped per day
+   by line and horizon (`TRAIN_MAX_ROWS_PER_DAY`); the cap can apply while loading instead of after
+   it, which keeps the same training rows. Scoring still needs the full test week (about 0.7
+   million examples).
+
+Until one of these is done and measured on a realistic dataset (the proof script takes a window and
+a rows-per-day figure; `PROOF_MEMORY_MB` and `PROOF_CPUS` set the limits), this write-up is a plan,
+not a claim that the job fits.
+
+## Rollout
+
+1. Profile and cut copies (item 1), prove equal metrics, re-run `scripts/train_memory_proof.sh` at
+   the real daily volume to size the runner.
+2. Add `train_job.py`, the OIDC role in Terraform and the workflow; run it once by hand
+   (`workflow_dispatch`) and check `models/forecast/latest.json` and the MLflow run count.
+3. Keep `enable_r3` off for the Lambda; point the runbook's [Training job](RUNBOOK.md#training-job)
+   at the workflow.

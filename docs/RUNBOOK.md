@@ -391,8 +391,9 @@ Past incidents and their root causes are in [INCIDENTS.md](INCIDENTS.md); design
   aws logs tail /aws/lambda/headway-train --since 3h | grep REPORT     # Duration and Max Memory Used
   aws s3 ls s3://<raw>/state/forecast_examples/metric_version=1/ | tail -3
   ```
-- **Likely causes:** more rows than the function was sized for (4096 MB, 300 s: sized on 448 k
-  examples, 43 s, 2.3 GiB peak); an unreadable or half-written `state/forecast_*` object; a bad image
+- **Likely causes:** more rows than the function can hold (3008 MB, the account cap, 300 s: about 10 KB
+  of resident memory per example, so about 290 k examples fit; a real 56-day window is about 5 M,
+  see [Training memory](MEASUREMENTS.md#training-memory-under-the-3008-mb-account-cap-2026-11-28)); an unreadable or half-written `state/forecast_*` object; a bad image
   after a deploy. See the failure table under [Training job](#training-job).
 - **Fix:** read the log, then run it by hand: `aws lambda invoke --function-name headway-train --cli-read-timeout 330 --payload '{}' out.json`.
   For a timeout or memory kill lower `TRAIN_MAX_ROWS_PER_DAY` or raise the memory or timeout in
@@ -688,7 +689,7 @@ earlier version, write `latest.json` again with that `version` and `path`
 | --- | --- | --- |
 | `status: no_data` | no `state/forecast_examples/metric_version=1/` objects | check the transform logs for `forecast state write failed`; backfill with `rebuild_forecast_examples` |
 | `skipped: locked` for more than 20 minutes | a run died holding `mlflow/train.lock` | the lock is replaced after 20 minutes; or delete the object |
-| timeout or out-of-memory | more rows than sized for (memory 4096 MB, 300 s: sized on 448 k examples, 43 s, 2.3 GiB peak) | lower `TRAIN_MAX_ROWS_PER_DAY` or raise `train_memory_mb` / `train_timeout_s` in `infra/main/train.tf` |
+| timeout or out-of-memory | more rows than 3008 MB holds (about 10 KB per loaded example: 282 k examples peaked at 2.9 GB, 451 k at 4.6 GB and was OOM-killed under the cap) | the memory cannot be raised (account cap, ADR-024); train outside Lambda: [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md) |
 | the run failed after the lock was taken | the database is uploaded anyway (with the half-finished run) | read the log, fix, run again |
 
 ## Incident summaries (LLM)

@@ -728,7 +728,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
 
 ### ADR-024: Account Lambda memory cap
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-11-28 (training does not fit, see below)
 - **Context:** This account cannot configure a Lambda above 3008 MB (the default quota for new
   accounts; it is not ours to raise from the code). The transform runs at the cap. In production it
   ran at 3005-3006 MB and then failed with `Runtime.OutOfMemory` (see
@@ -781,6 +781,15 @@ Template: Status, Context, Decision, Consequences, Revisit when.
   the per-day staging aggregates (`stg_trip_updates` and the quality inputs), then a larger window
   becomes possible.
 
+- **Amendment (2026-11-28): the training Lambda.** AWS rejected 6144 MB for `headway-train` on
+  25 Nov (`must have value less than or equal to 3008`), so it is set to 3008 MB and Terraform has
+  `var.lambda_memory_cap_mb` (3008), checked against every `memory_size` by
+  `tests/unit/test_lambda_memory_cap.py`. Measured under `docker --memory=3008m` (swap off, 2 CPUs,
+  a disk-backed `/tmp`; [MEASUREMENTS](MEASUREMENTS.md#training-memory-under-the-3008-mb-account-cap-2026-11-28)):
+  training needs about 10 KB of resident memory per loaded example, fits up to about 290 k
+  examples, and was OOM-killed at 451 k; a real 56-day window is about 5 M examples (75-118 k a
+  day). It cannot fit reliably, so weekly training moves off Lambda
+  ([TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md)); the model is not shrunk.
 ### ADR-025: Official slow-zone list: a hand-captured snapshot
 
 - **Status:** Accepted (Release 4, Phase 4.5)
