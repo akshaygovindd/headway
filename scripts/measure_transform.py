@@ -66,6 +66,14 @@ class Sampler(threading.Thread):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--curated", type=Path, required=True)
+    ap.add_argument(
+        "--upload", action="append", default=[], metavar="PREFIX=DIR",
+        help="more of the production copy, e.g. state/facts=.local/prod_copy/state/facts",
+    )  # fmt: skip
+    ap.add_argument(
+        "--event", action="append", default=[], metavar="JSON",
+        help="the event of invocation 1, 2, ... (default {}); with --runs N give N or fewer",
+    )  # fmt: skip
     ap.add_argument("--label", required=True)
     ap.add_argument("--memory-mb", type=int, default=3008)
     ap.add_argument(
@@ -112,6 +120,17 @@ def main() -> None:
                 ),
                 files,
             ))  # fmt: skip
+        for item in args.upload:
+            prefix, _, directory = item.partition("=")
+            extra = [p for p in Path(directory).rglob("*") if p.is_file()]
+            with ThreadPoolExecutor(16) as pool:
+                list(pool.map(
+                    lambda p, prefix=prefix, directory=directory: s3.upload_file(
+                        str(p), RAW, f"{prefix}/{p.relative_to(directory)}"
+                    ),
+                    extra,
+                ))  # fmt: skip
+            print(f"[{args.label}] uploaded {len(extra)} objects to {prefix}", flush=True)  # noqa: T201
         subprocess.run(
             ["uv", "run", "--project", "ml", "python", "scripts/smoke_serve_seed.py",
              "--endpoint", endpoint, "--bucket", RAW],
@@ -167,7 +186,8 @@ def main() -> None:
             t0 = time.monotonic()
             result = subprocess.run(
                 ["curl", "-s", "--max-time", "1800", "-XPOST",
-                 f"localhost:{port}/2015-03-31/functions/function/invocations", "-d", "{}"],
+                 f"localhost:{port}/2015-03-31/functions/function/invocations", "-d",
+                 args.event[run_idx] if run_idx < len(args.event) else "{}"],
                 capture_output=True, text=True, check=False,
             )  # fmt: skip
             wall = time.monotonic() - t0
@@ -185,7 +205,7 @@ def main() -> None:
             (work_run / "container.log").write_text(logs)
             summary = None
             for line in logs.splitlines():
-                m = re.search(r"(\{.*\"step_ms\".*\})\s*$", line)
+                m = re.search(r"(\{.*\"(?:step_ms|days_done)\".*\})\s*$", line)
                 if m:
                     summary = json.loads(m.group(1))
             report = {
