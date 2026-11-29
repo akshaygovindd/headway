@@ -67,18 +67,26 @@ export default async function IncidentsPage() {
               <li key={i.incident_id} className="rounded-lg border border-line bg-card p-4">
                 <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
                   <LineLink line={i.line} />
+                  {i.direction_id != null ? <span className="text-sm font-normal text-muted">Direction {i.direction_id}</span> : null}
                   <span className="text-sm font-normal text-muted">
                     {when(i.start_ts)} to {when(i.end_ts)}
                   </span>
                   {i.is_open ? <DisruptionChip open label="Open" /> : null}
                   <OutageLabel hours={i.n_outage_hours_inside} />
                 </h2>
-                <p className="mt-2 text-sm">
-                  Lasted <Metric cell={incidentCell(i)} unit="h" />
-                </p>
-                <div className="mt-2">
-                  {summaryOk && i.summary_text ? <p>{i.summary_text}</p> : <Withheld coverage={i.coverage_pct} />}
-                </div>
+                {summaryOk ? (
+                  <>
+                    <p className="mt-2 text-sm">
+                      Lasted <Metric cell={incidentCell(i)} unit="h" />
+                    </p>
+                    {i.summary_text ? <p className="mt-2">{i.summary_text}</p> : null}
+                  </>
+                ) : (
+                  // One withheld notice, not two: duration and summary share the same coverage.
+                  <div className="mt-2" data-testid="incident-withheld">
+                    <Withheld coverage={i.coverage_pct} />
+                  </div>
+                )}
               </li>
             );
           })}
