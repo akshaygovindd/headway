@@ -318,5 +318,51 @@ Format, one entry per drill, newest last:
 - **Follow-ups:** changes to alarms, thresholds or this runbook, or `none`.
 ```
 
-No drill has been run yet.
+### DRILL 2026-11-29: feed_down for 15 min
+
+- **Window:** 2026-11-29 16:47:29Z to 17:02:29Z (the `until` that was set), run by the maintainer.
+  The switch went on 29 s after the 16:47 run, so the first failed run was 16:48 and the last was
+  17:02: 15 failed runs, 12 in the 16:00Z hour and 3 in the 17:00Z hour.
+- **Mode and why:** `feed_down`: all three feeds answer with an error, so the ingest Lambda
+  keeps succeeding while every capture is an `error`. It was meant to prove the whole chain once on
+  the real system: the failure is seen in the logs, the feed-error alarm fires and mails, the hour
+  is labelled `data_outage` and kept out of the metrics, and everything clears by itself.
+- **Expected:** `CHAOS ACTIVE` in the ingest logs; feed statuses `error`; `headway-feed-errors`
+  to ALARM (5 of 10 minutes with errors) with an email; `headway-ingest-rt-errors` stays OK (a
+  failed fetch is not a Lambda error); the 16:00Z hour (capture minutes below 55) labelled
+  `data_outage` and excluded from the metrics; recovery without action.
+- **Observed:**
+  - **detect:** by 16:50:15Z the ingest logs showed `CHAOS ACTIVE mode=feed_down` every minute;
+    all three feed statuses were `error` and the Lambda itself kept succeeding.
+  - **warn:** feed errors logged every minute from the first failed run, 16:48Z, to 17:02Z.
+  - **label:** seen in the public gold after the 17:20Z transform run (gold exported
+    17:26:01Z). Local hour 11 (the 16:00Z hour): `capture_minutes` 48, `window_complete` false,
+    `data_outage` true in `agg_actual_deviation_hourly` and `agg_headway_adherence_hourly`
+    (every line and direction), and 1,276 arrivals and 1,300 headways counted in
+    `n_excluded_outage` instead of in the metrics; `feed_gap_min` 19, status `fail`, in
+    `agg_quality_checks_hourly`. The 15:00Z hour before it is `data_outage` false with 60
+    capture minutes. The 17:00Z hour (local hour 12) was still open: 7 capture minutes (public
+    captures ran only to 17:09Z), `data_outage` true, 141 arrivals and 144 headways excluded,
+    `feed_gap_min` 3, status `ok`. That status is provisional. Only the 17:03Z onward minutes count
+    as captures, so if the rest of the hour is clean it ends near 57 capture minutes, above 55,
+    and should not stay an outage. This was not yet confirmed: the 18:20Z run settles it.
+    `agg_pipeline_health` has no label column; it shows the 15 `error` runs 16:48 to 17:02.
+  - **alarm:** `headway-feed-errors` OK to ALARM at 16:53:48Z (5 min 48 s after the first failed
+    run); the email was received; `headway-ingest-rt-errors` stayed OK.
+  - **recover:** the first run with statuses `ok` was 17:03Z (first run after 17:02:29Z);
+    `headway-feed-errors` ALARM to OK at 17:09:48Z.
+- **Recovery:** first clean run 17:03Z, confirmed in the ingest log summary lines (statuses `ok`)
+  and in the public `agg_pipeline_health`; the alarm cleared by itself at 17:09:48Z. No manual
+  step was needed. No transform slot failed. The outage hour and its excluded counts stay in the
+  history (see the intro of this section).
+- **Follow-ups:**
+  - The drill hour's `feed_gap_min` is 19 min but the drill covered 12 minutes of that hour. The
+    check counts minutes without a fresh poll, and in the 15:00Z hour it was already 22 min
+    (`fail`) with no drill, so it does not separate a feed outage from the normal poll gaps.
+    Open: look at what makes a minute "fresh" before using it as the outage signal.
+  - `agg_prediction_accuracy_daily` has `n_excluded_outage` per day only (5,059 for 2026-11-29,
+    all outage hours of that day), so the drill's share of it cannot be read from gold.
+  - Confirm the 17:00Z hour at the 18:20Z run and amend this entry if it stays `data_outage`.
+  - The alarm took 5 min 48 s after the first failed run; that matches its 5-of-10 rule, so no
+    threshold change.
 
