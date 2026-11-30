@@ -5,6 +5,7 @@ import { HEALTH_RAMP, STATE_LABEL, type SegmentState } from "@/lib/health";
 import { lineName } from "@/lib/lines";
 import { cleanHeader, disruptedStretches, stateCounts, type Seg, type Stretch } from "@/lib/network";
 import { covText } from "@/lib/coverage";
+import { pendingStatus } from "@/lib/map";
 
 export function segmentFill(state: SegmentState): string | undefined {
   return state === "withheld" ? undefined : HEALTH_RAMP[state];
@@ -73,7 +74,7 @@ export function NetworkDiagram({ rows }: { rows: { line: string; segs: Seg[]; he
               {segs.length ? (
                 <div className="flex min-w-[28rem] gap-0.5 py-0.5" data-testid="network-row">{items}</div>
               ) : (
-                <p className="text-sm text-muted">Segment health is not published yet.</p>
+                <p className="text-sm text-muted">{pendingStatus("Segment health")}.</p>
               )}
               {stretches.map((st) => (
                 <p key={st.start} className="mt-1 flex min-w-0 items-center gap-1 text-xs font-medium text-[#7A2E00]" data-testid="stretch-label" title={stretchLabel(st, segs, header)}>

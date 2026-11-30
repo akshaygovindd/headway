@@ -2,6 +2,7 @@
 // with its coverage beside it, and a value from a row under MIN_COVERAGE_PCT never renders.
 
 import rule from "@/data/freshness-rule.json";
+import { dayMonthET } from "./time";
 
 export const MIN_COVERAGE_PCT = 50;
 
@@ -173,7 +174,39 @@ export function trend(day: Cell, week: Cell, flatBelow: number): Trend {
   return { kind: delta > 0 ? "up" : "down", delta };
 }
 
-export const GATE_TEXT = "comparison unlocks after 21 service days incl. 3 weekends";
+type Gate = { n_days: number; n_weekend_days: number; min_days: number; min_weekend_days: number; gate_passed: boolean };
+
+/**
+ * What the forecast page says about the model: one explicit status, with the earliest date the
+ * gate can open (the data's own date plus the service days still missing from the soonest line;
+ * the weekend requirement can make it later).
+ */
+export function forecastStatusText(gates: Gate[], asOfIso: string | null | undefined): string {
+  if (gates.length === 0) return "Built: the forecast gate status is not in this export yet.";
+  if (gates.every((g) => g.gate_passed)) return "Model comparison is on: every line has passed the training gate.";
+  const open = gates.filter((g) => !g.gate_passed);
+  const soonest = open.reduce((a, g) => (g.min_days - g.n_days < a.min_days - a.n_days ? g : a));
+  const date = dayMonthET(asOfIso, Math.max(soonest.min_days - soonest.n_days, 0));
+  return `Baselines only \u2014 model comparison unlocks after a ${soonest.min_days}-day data gate (${soonest.min_weekend_days} weekend days included${date ? `; earliest ${date}` : ""}).`;
+}
+
+/** The explicit status of a part of the site whose table the export does not carry yet. */
+const PENDING: Record<string, string> = {
+  "The forecast": "Built \u2014 switches on with Release 3 (the forecast tables)",
+  Incidents: "Built \u2014 switches on with Release 3 (the incident tables)",
+  "Slow zones": "Built \u2014 switches on with Release 4 (the slow-zone tables)",
+  Accessibility: "Built \u2014 switches on with Release 4 (the accessibility tables)",
+  "The last-hour chart": "Built \u2014 switches on with Release 4 (the last-hour arrivals table)",
+  "Spacing by hour": "Built \u2014 switches on with Release 4 (the hourly spacing table)",
+  "Trip time": "Built \u2014 switches on with Release 4 (the trip-time tables)",
+  "Trip-time budget": "Built \u2014 switches on with Release 4 (the trip-time budget table)",
+  "Segment health": "Built \u2014 switches on with Release 4 (the segment tables)",
+  SLOs: "Built \u2014 switches on with Release 2 (the SLO tables)",
+};
+
+export function pendingStatus(what: string | undefined): string {
+  return (what ? PENDING[what] : undefined) ?? "Built \u2014 its table is not in this export yet";
+}
 
 export function gateProgress(g: {
   n_days: number;

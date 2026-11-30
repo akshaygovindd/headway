@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ApiFailure } from "@/lib/api";
-import { methodologyUrl } from "@/lib/map";
+import { methodologyUrl, pendingStatus } from "@/lib/map";
 
 export function PageHeader({
   title,
@@ -40,12 +40,11 @@ export function ErrorState({ failure, what }: { failure: ApiFailure; what?: stri
   return (
     <div role={notYet ? "status" : "alert"} className="rounded-lg border border-line bg-card p-4" data-testid="error-state">
       <p className="font-semibold">
-        {notYet ? "Not published yet" : "Data unavailable right now"}
-        {what ? `: ${what}` : ""}
+        {notYet ? pendingStatus(what) : `Data unavailable right now${what ? `: ${what}` : ""}`}
       </p>
       <p className="mt-1 text-sm text-muted">
         {notYet
-          ? "This part of Headway is not published for the current release. It will appear here once the pipeline produces it; nothing is broken."
+          ? "It is not in the current export, so nothing is shown here yet. Nothing is broken."
           : "We can't reach the data service. Nothing is wrong with your connection. Try again in a few minutes; this page refreshes itself."}
       </p>
     </div>

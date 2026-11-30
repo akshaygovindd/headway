@@ -73,7 +73,7 @@ describe("an unpublished table is said plainly", () => {
     const el = await (await import("@/app/forecast/page")).default();
     render(await shell(el));
     expect(screen.getAllByTestId("error-state")).toHaveLength(1);
-    expect(screen.getByTestId("error-state")).toHaveTextContent(/Not published yet: The forecast/);
+    expect(screen.getByTestId("error-state")).toHaveTextContent(/Built — switches on with Release 3 \(the forecast tables\)/);
     expect(screen.getByTestId("error-state")).not.toHaveTextContent(/Data unavailable/);
   });
 
@@ -98,7 +98,7 @@ describe("home with no segment health published", () => {
     );
     const el = await (await import("@/app/page")).default();
     render(await shell(el));
-    expect(screen.getAllByText("Segment health is not published yet.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Built — switches on with Release 4 (the segment tables).").length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/0 evenly spaced, 0 with some bunching/);
   });
 });

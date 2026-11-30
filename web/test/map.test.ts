@@ -4,7 +4,8 @@ import {
   formatNumber,
   formatValue,
   freshnessText,
-  GATE_TEXT,
+  forecastStatusText,
+  pendingStatus,
   gateProgress,
   isHeavyRail,
   methodologyUrl,
@@ -82,13 +83,33 @@ describe("trend", () => {
   });
 });
 
+describe("explicit page status instead of a bare tag", () => {
+  const gate = (n: number, pass = false) => ({ n_days: n, n_weekend_days: 0, min_days: 21, min_weekend_days: 3, gate_passed: pass });
+  it("baselines only, with the gate and the earliest date", () => {
+    // The soonest line (5 of 21 days) needs 16 more service days after 26 Nov (ET): 12 Dec.
+    expect(forecastStatusText([gate(2), gate(5)], "2026-11-27T04:00:00Z")).toBe(
+      "Baselines only \u2014 model comparison unlocks after a 21-day data gate (3 weekend days included; earliest 12 Dec).",
+    );
+    expect(forecastStatusText([gate(2)], "2026-11-27T04:00:00Z")).toContain("earliest 15 Dec");
+  });
+  it("says when the gate has passed or the export has no gate yet", () => {
+    expect(forecastStatusText([gate(25, true)], "2026-12-20T00:00:00Z")).toMatch(/^Model comparison is on/);
+    expect(forecastStatusText([], null)).toMatch(/^Built:/);
+  });
+  it("names the release a missing part switches on with", () => {
+    expect(pendingStatus("The forecast")).toBe("Built \u2014 switches on with Release 3 (the forecast tables)");
+    expect(pendingStatus("Slow zones")).toMatch(/Release 4/);
+    expect(pendingStatus("Something else")).toMatch(/^Built \u2014 its table is not in this export yet/);
+    expect(pendingStatus(undefined)).not.toMatch(/soon/i);
+  });
+});
+
 describe("misc", () => {
   it("knows heavy rail", () => {
     expect(isHeavyRail("Red")).toBe(true);
     expect(isHeavyRail("Green-B")).toBe(false);
   });
   it("gate text and progress", () => {
-    expect(GATE_TEXT).toBe("comparison unlocks after 21 service days incl. 3 weekends");
     expect(
       gateProgress({ n_days: 4, n_weekend_days: 1, min_days: 21, min_weekend_days: 3, gate_passed: false }),
     ).toBe("4 of 21 service days, 1 of 3 weekend days");

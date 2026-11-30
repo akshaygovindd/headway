@@ -1,3 +1,4 @@
+import { pendingStatus } from "@/lib/map";
 import { segmentFill, segmentTitle } from "@/components/home/NetworkDiagram";
 import { labelPlan, stopNames } from "@/lib/strip";
 import type { Seg } from "@/lib/network";
@@ -10,7 +11,7 @@ const bar = (s: Seg) => `strip-bar block rounded-[2px] ${s.state === "withheld" 
  * exactly one label. On a phone it is a vertical list of stops with the stretch between them.
  */
 export function StationStrip({ segs, label }: { segs: Seg[]; label: string }) {
-  if (!segs.length) return <p className="text-sm text-muted">Segment health is not published yet.</p>;
+  if (!segs.length) return <p className="text-sm text-muted">{pendingStatus("Segment health")}.</p>;
   const names = stopNames(segs.map((s) => s.row));
   const plan = labelPlan(names);
   const flat = plan.mode === "flat";

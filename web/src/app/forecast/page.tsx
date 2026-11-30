@@ -3,7 +3,7 @@ import { pageMeta } from "@/lib/site";
 import { Metric } from "@/components/trust";
 import { Card, ErrorState, PageHeader, Table, Td } from "@/components/ui";
 import { getApi } from "@/lib/api";
-import { GATE_TEXT, gateProgress, LINES } from "@/lib/map";
+import { forecastStatusText, gateProgress, LINES } from "@/lib/map";
 import type { ForecastData } from "@/lib/types";
 
 export const revalidate = 300;
@@ -18,15 +18,20 @@ const METHODS = [
 
 export default async function ForecastPage() {
   const results = await Promise.all(LINES.map((l) => getApi<ForecastData>(`/forecast/${l}`)));
+  const live = results.flatMap((r) => (r.ok ? [r] : []));
+  const gates = live.flatMap((r) => r.body.data.training_gate);
+  const asOf = live[0]?.body.freshness.metrics_as_of ?? null;
   return (
     <>
       <PageHeader
         title="Forecast"
         intro="Next-hour delay by direction, from simple baselines. The learned model is shown only after it passes a training gate."
       />
-      <p className="mb-6 rounded-lg border border-line bg-card p-4 font-medium" data-testid="gate-text">
-        {GATE_TEXT}
-      </p>
+      {live.length ? (
+        <p className="mb-6 rounded-lg border border-line bg-card p-4 font-medium" data-testid="gate-text">
+          {forecastStatusText(gates, asOf)}
+        </p>
+      ) : null}
       {results.every((r) => !r.ok && r.kind === "not_available") ? (
         <ErrorState failure={results[0]!.ok ? { ok: false, kind: "unavailable", status: null, message: "" } : results[0]!} what="The forecast" />
       ) : (

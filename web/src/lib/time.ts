@@ -29,3 +29,12 @@ export function dateTimeET(iso: string | null | undefined): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : `${day.format(d)}, ${hm.format(d)}`;
 }
+
+const dayMonth = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short" });
+
+/** "16 Dec": the Eastern calendar date of `iso`, `plusDays` days on. Null if unparsable. */
+export function dayMonthET(iso: string | null | undefined, plusDays = 0): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : dayMonth.format(new Date(d.getTime() + plusDays * 86400000));
+}
