@@ -1,3 +1,4 @@
+import { MetricPopover } from "@/components/MetricPopover";
 import { Freshness, StaleBanner } from "@/components/trust";
 import { getApi } from "@/lib/api";
 import { UNAVAILABLE_TEXT } from "@/lib/map";
@@ -22,4 +23,10 @@ export async function StaleNotice() {
   const meta = await getApi<MetaData>("/meta");
   // No answer from /v1/meta: the age cannot be known, which the rule calls unavailable.
   return <StaleBanner exportedAt={meta.ok ? meta.body.freshness.exported_at : null} />;
+}
+
+/** The "How this was measured" dialog, given the export's provenance from the same /v1/meta. */
+export async function PopoverHost() {
+  const meta = await getApi<MetaData>("/meta");
+  return <MetricPopover provenance={meta.ok ? meta.body.data.provenance : undefined} />;
 }

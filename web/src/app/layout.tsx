@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AsOf, StaleNotice } from "@/components/AsOf";
+import { AsOf, PopoverHost, StaleNotice } from "@/components/AsOf";
 import { NavLinks } from "@/components/NavLinks";
-import { MetricPopover } from "@/components/MetricPopover";
 import { docUrl } from "@/lib/definitions";
 import { REPO_URL } from "@/lib/map";
 import { HOME_TITLE, siteUrl } from "@/lib/site";
@@ -76,7 +75,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <li><Link href="/about" className="tap">About</Link></li>
           </ul>
         </footer>
-        <MetricPopover />
+        <PopoverHost />
       </body>
     </html>
   );

@@ -93,3 +93,44 @@ describe("How this was measured popover", () => {
     expect(trigger).toHaveFocus();
   });
 });
+
+describe("provenance in the popover", () => {
+  const prov = {
+    run_id: "0123456789abcdef0123456789abcdef",
+    git_sha: "a6401e9b2c3d4e5f60718293a4b5c6d7e8f90a1b",
+    exported_at: "2026-11-29T17:00:00Z",
+    data_as_of: "2026-11-29T16:30:00Z",
+    metric_versions: { agg_headway_window: 4 },
+  };
+
+  it("shows commit (linked to GitHub), run, the metric's version, export and newest data", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Metric cell={{ value: 87, coverage_pct: 77 }} unit="pct0" info={{ k: "within_band", line: "Blue" }} />
+        <MetricPopover provenance={prov} />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "87%" }));
+    const p = within(screen.getByRole("dialog")).getByTestId("provenance");
+    expect(p).toHaveTextContent("run 01234567");
+    expect(p).toHaveTextContent("metric v4");
+    expect(p).toHaveTextContent("exported 12:00 ET");
+    expect(p).toHaveTextContent("newest data 11:30 ET");
+    expect(within(p).getByRole("link", { name: "a6401e9" })).toHaveAttribute("href", expect.stringMatching(/\/commit\/a6401e9b2c3d4e5f60718293a4b5c6d7e8f90a1b$/));
+  });
+
+  it("leaves out what the export does not carry", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Metric cell={{ value: 87, coverage_pct: 77 }} unit="pct0" info={{ k: "within_band" }} />
+        <MetricPopover provenance={{ ...prov, run_id: null, git_sha: null, metric_versions: {} }} />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "87%" }));
+    const p = within(screen.getByRole("dialog")).getByTestId("provenance");
+    expect(p).not.toHaveTextContent(/commit|run |metric v/);
+    expect(p).toHaveTextContent("exported 12:00 ET");
+  });
+});

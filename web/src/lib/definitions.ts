@@ -147,6 +147,11 @@ export function sloTitle(name: string): string {
     .join(" ");
 }
 
+/** The commit an export was built from, on GitHub. */
+export function commitUrl(sha: string): string {
+  return `${REPO_URL}/commit/${sha}`;
+}
+
 export function docUrl(path: string): string {
   return `${REPO_URL}/blob/main/${path}`;
 }

@@ -271,7 +271,30 @@ export type HeartbeatRow = {
 
 export type HeartbeatData = { hours: number; rows: HeartbeatRow[] };
 
-export type MetaData = { api_version: string; lines: string[]; tables_in_export: string[] };
+/** Where the numbers come from: the run and commit that exported them (null before those fields). */
+export type MetaProvenance = {
+  run_id: string | null;
+  git_sha: string | null;
+  exported_at: string | null;
+  data_as_of: string | null;
+  metric_versions: Record<string, number>;
+};
+
+export type FreshnessRule = {
+  basis: string;
+  fresh_max_minutes: number;
+  stale_after_minutes: number;
+  precedence: Status[];
+  banner_statuses: Status[];
+};
+
+export type MetaData = {
+  api_version: string;
+  lines: string[];
+  tables_in_export: string[];
+  freshness_rule: FreshnessRule;
+  provenance: MetaProvenance;
+};
 
 // --- Trip time, spacing by hour, disruptions, checks ---------------------------------------
 

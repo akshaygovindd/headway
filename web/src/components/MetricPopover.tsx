@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import notes from "@/data/metric-notes.json";
-import { definitionFor, docUrl, leftOutText, sqlUrl } from "@/lib/definitions";
+import { commitUrl, definitionFor, docUrl, leftOutText, sqlUrl } from "@/lib/definitions";
+import { hhmmET } from "@/lib/time";
+import type { MetaProvenance } from "@/lib/types";
 
 type Info = {
   k: string;
@@ -30,7 +32,7 @@ const WINDOWS: Record<string, string> = { last_24h: "last 24 hours", last_7d: "l
  * Keyboard: Enter or Space opens it, Tab stays inside, Escape closes it and focus goes back to the
  * number. At 480px and below it is a bottom sheet (globals.css).
  */
-export function MetricPopover() {
+export function MetricPopover({ provenance }: { provenance?: MetaProvenance }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [info, setInfo] = useState<Info | null>(null);
@@ -121,6 +123,7 @@ export function MetricPopover() {
             <dt className="text-muted">Left out</dt>
             <dd>{info.ex ?? leftOutText(null)}</dd>
           </dl>
+          <Provenance p={provenance} table={def.table} />
           {note ? (
             <p className="mt-3 rounded border border-[#D5D9E0] bg-[#F4F5F7] p-3 text-sm">
               {note.text} <a href={docUrl(note.href)}>See the measurement</a>
@@ -136,5 +139,31 @@ export function MetricPopover() {
         </div>
       ) : null}
     </dialog>
+  );
+}
+
+/** One compact line: run, commit (linked), the metric's version, export time and newest data. */
+function Provenance({ p, table }: { p: MetaProvenance | undefined; table: string }) {
+  if (!p) return null;
+  const version = p.metric_versions?.[table];
+  const exported = hhmmET(p.exported_at);
+  const newest = hhmmET(p.data_as_of);
+  const parts: React.ReactNode[] = [];
+  if (p.git_sha) {
+    parts.push(
+      <span key="sha">
+        commit <a href={commitUrl(p.git_sha)}>{p.git_sha.slice(0, 7)}</a>
+      </span>,
+    );
+  }
+  if (p.run_id) parts.push(<span key="run">run {p.run_id.slice(0, 8)}</span>);
+  if (version != null) parts.push(<span key="v">metric v{version}</span>);
+  if (exported) parts.push(<span key="ex">exported {exported} ET</span>);
+  if (newest) parts.push(<span key="d">newest data {newest} ET</span>);
+  if (parts.length === 0) return null;
+  return (
+    <p className="mt-3 text-xs text-muted" data-testid="provenance">
+      {parts.flatMap((x, i) => (i === 0 ? [x] : [" · ", x]))}
+    </p>
   );
 }
