@@ -833,6 +833,68 @@ refit trigger (three full days of the same cadence: 27, 28 and 29 Nov) is met on
 If any transform run times out after a deploy: roll the function back first (B, "Rollback"),
 diagnose afterwards.
 
+## Switching to gold releases (ADR-027)
+
+Gold moves from overwritten `gold/*.parquet` to immutable `gold/releases/<run_id>/` behind the
+pointer `gold/current.json`. Every reader falls back to the old layout while there is no pointer,
+so the order below needs no downtime and no reader flag.
+
+### Rehearsal (30 Nov, read-only copy of production, nothing written to AWS)
+
+`curated/`, `manifests/` and `state/facts/` copied with `aws s3 sync` (download only), production
+environment (R2 on, R3 and R4 off, `LOOKBACK_DAYS=7`), `docker --memory=3008m --cpus=1.7`,
+`scripts/measure_transform.py --runs N` on the image built from the commit before the change
+(`baseline`) and from this branch (`release-model`), the gate in `report` mode:
+
+| Image | Runs (local wall) | Gate step | Peak memory (function's own) |
+| --- | --- | --- | --- |
+| baseline | 109.7 s, 105.3 s | none | 1,893-1,933 MB |
+| release-model | 111.6 s, 147.7 s (one slow `dbt_build`, 83 s, not repeated) | 1.95 s, 1.70 s | 1,943-1,988 MB |
+| release-model, again | 123.0 s, 109.3 s, 113.4 s | 1.61 s, 1.99 s, 1.45 s | 1,984-2,032 MB |
+
+**Added time: the gate, 1.5-2.0 s locally (about 5-7 s on Lambda at the usual factor of 3.4); the
+export itself is unchanged (1.2-1.3 s) and the self-copy for `Cache-Control` is gone, so about 4 s
+saved on Lambda are not claimed.** Memory is 66-68% of 3,008 MB against 63-64% before; the gate
+releases dbt's DuckDB first and runs under its own 700 MB limit. The gate passed every check on all
+five runs against real data (no `release_gate_failed`), including the second and later runs that
+compare with a previous release. The first rehearsal run failed at cold start (`No module named
+'headway'`): the transform image carries no `headway` package, so `headway.release` and
+`headway.storage` are now copied into it (`docker/transform.Dockerfile`, with a test). The rehearsal
+used moto, so it does not exercise IAM: `s3:PutObjectTagging` is the one new permission and is
+covered by the Terraform plan below.
+
+### Switch-over sequence
+
+1. **Merge, `set -o pipefail; make prepush`.** Nothing is deployed yet.
+2. **Readers first.** `make images-push` and `make deploy` with `release_gate_mode = "report"` (the
+   default). The API, MCP and Streamlit readers now resolve the pointer and, with none, read the old
+   layout, so this step changes nothing visible. `/v1/meta` shows `release_id: null`.
+   Expected `terraform plan`: `to add` for the `headway-release-blocked` alarm and the public bucket
+   lifecycle configuration, `to change` for the transform role policy (the tagging statement), the
+   transform environment (`HEADWAY_RELEASE_GATE`) and the image tags, `0 to destroy`. Stop if the
+   plan destroys anything. (Plan only was run in review: `make tf-validate`; the plan against the
+   real backend is run at deploy.)
+3. **The first run on the new transform image** writes `gold/releases/<run_id>/` and, in report
+   mode, switches the pointer. Check: `uv run python -m headway.release status` with
+   `HEADWAY_PUBLIC_BUCKET` set; `aws s3 ls s3://headway-public-<account>/public/boston/gold/releases/`;
+   the run summary (`aws logs tail /aws/lambda/headway-transform --since 30m --filter-pattern
+   release_gate_mode`) shows `release_blocked` false, `release_would_block`, `release_id`; `/v1/meta`
+   shows the same `release_id` within about two minutes; `make acceptance` passes.
+4. **Report mode for a day** (24 hourly runs). After each, read `release_gate_failed` in the
+   summary or filter `ReleaseWouldBlock` in CloudWatch. Every entry is either a real problem to fix
+   or a bound to adjust in `dbt/headway_transform/validate.py` (and DATA_QUALITY, "Release gate").
+5. **Flip to enforce** only after a day with no `release_would_block` (or each one explained and
+   its bound changed and deployed): set `release_gate_mode = "enforce"`, `make deploy`. From now on
+   `ReleaseBlocked` alarms (`headway-release-blocked`, RUNBOOK) and a failing release is not served.
+6. **Rollback drill, once** (RUNBOOK, "Rollback"): `make rollback-gold`, check `/v1/meta`, then
+   let the next run publish a new release.
+7. **Old objects.** The pre-release `gold/*.parquet` stay where they are and are read only if the
+   pointer disappears. Remove them by hand after a week on releases, then remove the fallback in the
+   readers in a later change (ADR-027, revisit).
+
+If a transform run fails after step 3: the previous release is still live; roll the function back
+(A, "Rollback") and, if the pointer is the problem, `make rollback-gold`.
+
 ## Release 4 and Vercel go-live checklist (dry run, 2026-11-27)
 
 **R4 plan** (tfvars copy with R3 and R4 on, `api_confirmed_concurrency_limit = 1000`, placeholder
