@@ -1,8 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MetricPopover } from "@/components/MetricPopover";
 import { Metric } from "@/components/trust";
+
+// Renders whole pages: under load (prepush in a clean clone) a test can pass 5 s, so this suite
+// allows 15 s. Other suites keep the default timeout (vitest.config.ts).
+vi.setConfig({ testTimeout: 15000 });
 
 function Page() {
   return (

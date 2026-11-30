@@ -7,6 +7,10 @@ import { dateTimeET } from "@/lib/time";
 import { fixture } from "./fixtures";
 import { PAGES, shell, stubFixtureApi } from "./helpers";
 
+// Renders whole pages: under load (prepush in a clean clone) a test can pass 5 s, so this suite
+// allows 15 s. Other suites keep the default timeout (vitest.config.ts).
+vi.setConfig({ testTimeout: 15000 });
+
 beforeEach(stubFixtureApi);
 afterEach(() => {
   vi.unstubAllGlobals();

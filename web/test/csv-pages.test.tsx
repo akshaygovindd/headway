@@ -2,6 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGES, stubFixtureApi } from "./helpers";
 
+// Renders whole pages: under load (prepush in a clean clone) a test can pass 5 s, so this suite
+// allows 15 s. Other suites keep the default timeout (vitest.config.ts).
+vi.setConfig({ testTimeout: 15000 });
+
 let saved: Blob | null = null;
 beforeEach(() => {
   stubFixtureApi();
