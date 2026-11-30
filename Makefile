@@ -1,7 +1,7 @@
 # Packages provided by the Lambda Python runtime; excluded from the zip.
 LAMBDA_EXCLUDE := boto3 botocore s3transfer jmespath python-dateutil six urllib3 pyarrow
 
-.PHONY: rollback-gold prepush images-list push-images-list api-dev web-dev api-smoke ml-test backtest dbt-deps slo-report demo-r2 acceptance acceptance-r2 validate check lambda-zip tf-validate dbt e2e app-test demo-data demo images-build images-push transform-smoke transform-smoke-r4 curate-smoke train-smoke ingest-smoke images-smoke deploy seed evals alert-classifier acceptance-r3 alert-handcheck
+.PHONY: rollback-gold ops-log prepush images-list push-images-list api-dev web-dev api-smoke ml-test backtest dbt-deps slo-report demo-r2 acceptance acceptance-r2 validate check lambda-zip tf-validate dbt e2e app-test demo-data demo images-build images-push transform-smoke transform-smoke-r4 curate-smoke train-smoke ingest-smoke images-smoke deploy seed evals alert-classifier acceptance-r3 alert-handcheck
 
 DEMO_DIR := .local/demo
 DEMO_DATA_URL := file://$(abspath $(DEMO_DIR))/public/boston
@@ -122,6 +122,10 @@ demo: demo-data
 # HEADWAY_PUBLIC_BUCKET and AWS credentials; RELEASE=<run_id> names a specific release.
 rollback-gold:
 	uv run python -m headway.release rollback $(if $(RELEASE),--to $(RELEASE))
+
+# docs/OPERATIONS.md from published data; RUNS=<copy of state/transform_runs> adds the private run records.
+ops-log:
+	uv run python scripts/ops_log.py $(if $(RUNS),--runs $(RUNS))
 
 slo-report:
 	uv run python scripts/slo_report.py
