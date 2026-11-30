@@ -8,7 +8,6 @@ import json
 import logging
 import re
 import time
-from datetime import UTC, datetime
 from enum import Enum
 from typing import Annotated, Any, Literal
 
@@ -22,7 +21,7 @@ from headway_api import API_VERSION, queries, schemas
 from headway_api.cache import GoldSource
 from headway_api.queries import InputError, NotAvailableError, Result
 from headway_api.settings import Settings
-from headway_mcp import config, runner
+from headway_mcp import config, freshness, runner
 from headway_mcp.catalog import LINES, METRICS_DOC
 
 access_log = logging.getLogger("headway_api.access")
@@ -37,20 +36,23 @@ RULE = (
 class Envelope(BaseModel):
     data: Any
     coverage: dict[str, Any]
+    status: str
     freshness: dict[str, Any]
     provenance: dict[str, Any]
 
 
 def _freshness(q: queries.Query) -> dict[str, Any]:
     m = q.snap.manifest
-    age = None
-    try:
-        exported = datetime.fromisoformat(str(m["exported_at"]).replace("Z", "+00:00"))
-        age = round((datetime.now(UTC) - exported).total_seconds() / 60, 1)
-    except (KeyError, ValueError):
-        pass
     return {"exported_at": m.get("exported_at"), "metrics_as_of": m.get("metrics_as_of"),
-            "age_minutes": age}  # fmt: skip
+            "data_as_of": m.get("data_as_of"),
+            "age_minutes": freshness.age_minutes(m.get("exported_at"))}  # fmt: skip
+
+
+def _manifest_provenance(m: dict[str, Any]) -> dict[str, Any]:
+    """Where the numbers come from: the run and commit that exported them (null in an export that
+    predates these fields)."""
+    return {"run_id": m.get("run_id"), "git_sha": m.get("git_sha"),
+            "exported_at": m.get("exported_at"), "data_as_of": m.get("data_as_of")}  # fmt: skip
 
 
 def _coverage(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -66,11 +68,19 @@ def _coverage(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _envelope(q: queries.Query, res: Result, settings: Settings) -> Envelope:
+    coverage = _coverage(res.rows)
+    fresh = _freshness(q)
+    versions = q.snap.manifest.get("metric_versions") or {}
     return Envelope(
         data=res.data,
-        coverage=_coverage(res.rows),
-        freshness=_freshness(q),
+        coverage=coverage,
+        status=freshness.response_status(
+            fresh["age_minutes"], coverage["rows"], coverage["withheld_rows"]
+        ),
+        freshness=fresh,
         provenance={
+            **_manifest_provenance(q.snap.manifest),
+            "metric_versions": {t: versions[t] for t in res.tables if t in versions},
             "tables": res.tables,
             "definition": res.definition,
             "metrics_md": f"{METRICS_DOC}#{res.anchor}",
@@ -145,8 +155,9 @@ def create_app(settings: Settings | None = None, source: GoldSource | None = Non
 
     @app.exception_handler(NotAvailableError)
     async def _na(_: Request, exc: NotAvailableError) -> JSONResponse:
-        return JSONResponse({"error": "not_available", "reason": exc.reason,
-                             "tables_in_export": exc.tables}, status_code=404)  # fmt: skip
+        body = {"error": "not_available", "status": "unavailable", "reason": exc.reason,
+                "tables_in_export": exc.tables}  # fmt: skip
+        return JSONResponse(body, status_code=404)
 
     @app.exception_handler(runner.ToolTimeoutError)
     async def _timeout(_: Request, exc: Exception) -> JSONResponse:
@@ -154,8 +165,9 @@ def create_app(settings: Settings | None = None, source: GoldSource | None = Non
 
     @app.exception_handler(runner.DataError)
     async def _data(_: Request, exc: Exception) -> JSONResponse:
-        return JSONResponse({"error": "data_unavailable", "reason": "the gold export could not "
-                             "be read"}, status_code=502)  # fmt: skip
+        body = {"error": "data_unavailable", "status": "unavailable",
+                "reason": "the gold export could not be read"}  # fmt: skip
+        return JSONResponse(body, status_code=502)
 
     # --- endpoints ------------------------------------------------------------------------
 
@@ -342,6 +354,11 @@ def create_app(settings: Settings | None = None, source: GoldSource | None = Non
                            "health_days": 30, "max_request_bytes": st.max_request_bytes},
                 "cache_control": f"public, max-age={st.cache_max_age_s}",
                 "metrics_md": METRICS_DOC,
+                "freshness_rule": freshness.rule(),
+                "provenance": {
+                    **_manifest_provenance(q.snap.manifest),
+                    "metric_versions": q.snap.manifest.get("metric_versions") or {},
+                },
             }  # fmt: skip
             return Result(
                 data, [], [], "", "Export freshness and the rules every value follows", []

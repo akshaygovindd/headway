@@ -41,10 +41,12 @@
    "withheld_rows": 5,
    "rule": "A value from a row whose coverage is under 50% is withheld: null, with a reason next to it."
   },
+  "status": "withheld",
   "freshness": {
    "exported_at": "2026-11-24T12:00:00Z",
    "metrics_as_of": "2026-11-24T11:45:00Z",
-   "age_minutes": 12
+   "age_minutes": 12,
+   "data_as_of": null
   },
   "provenance": {
    "tables": [
@@ -54,7 +56,12 @@
    "metrics_md": "docs/METRICS.md#release-4-site-metrics",
    "row_limit": 500,
    "truncated": false,
-   "served_from": "remote"
+   "served_from": "remote",
+   "run_id": null,
+   "git_sha": null,
+   "exported_at": "2026-11-24T12:00:00Z",
+   "data_as_of": null,
+   "metric_versions": {}
   }
  }
 }

@@ -9,13 +9,22 @@ export type Coverage = {
   rule: string;
 };
 
+/** How a response stands; the rule that sets it is headway_mcp/freshness.py (docs/API.md#status). */
+export type Status = "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
+
 export type Freshness = {
   exported_at: string | null;
   metrics_as_of: string | null;
+  data_as_of?: string | null;
   age_minutes: number | null;
 };
 
 export type Provenance = {
+  run_id?: string | null;
+  git_sha?: string | null;
+  exported_at?: string | null;
+  data_as_of?: string | null;
+  metric_versions?: Record<string, number>;
   tables: string[];
   definition: string;
   metrics_md: string;
@@ -27,6 +36,7 @@ export type Provenance = {
 export type Envelope<T> = {
   data: T;
   coverage: Coverage;
+  status: Status;
   freshness: Freshness;
   provenance: Provenance;
 };

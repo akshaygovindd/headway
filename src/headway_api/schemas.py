@@ -28,13 +28,22 @@ class Coverage(Row):
     rule: str
 
 
+Status = Literal["fresh", "delayed", "stale", "withheld", "unavailable"]
+
+
 class Freshness(Row):
     exported_at: str | None
     metrics_as_of: str | None
+    data_as_of: str | None = None
     age_minutes: float | None
 
 
 class Provenance(Row):
+    run_id: str | None = None
+    git_sha: str | None = None
+    exported_at: str | None = None
+    data_as_of: str | None = None
+    metric_versions: dict[str, int] = {}
     tables: list[str]
     definition: str
     metrics_md: str
@@ -47,6 +56,7 @@ class Provenance(Row):
 class Envelope[T](Row):
     data: T
     coverage: Coverage
+    status: Status
     freshness: Freshness
     provenance: Provenance
 
@@ -305,10 +315,28 @@ class HeartbeatData(Row):
     rows: list[HeartbeatRow]
 
 
+class FreshnessRule(Row):
+    basis: str
+    fresh_max_minutes: int
+    stale_after_minutes: int
+    precedence: list[Status]
+    banner_statuses: list[Status]
+
+
+class MetaProvenance(Row):
+    run_id: str | None
+    git_sha: str | None
+    exported_at: str | None
+    data_as_of: str | None
+    metric_versions: dict[str, int]
+
+
 class MetaData(Row):
     api_version: str
     lines: list[str]
     tables_in_export: list[str]
+    freshness_rule: FreshnessRule
+    provenance: MetaProvenance
 
 
 class TripTimeRow(Row):

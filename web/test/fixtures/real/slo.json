@@ -85,13 +85,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Service level objectives over 7 and 30 days",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#release-2-slos",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "select slo_name, window_label as window, target_pct, good_events, total_events, round(actual_pct, 2) as actual_pct, met, round(error_budget_used, 3) as error_budget_used, days_covered, counts_toward_slo from read_parquet('<gold_snapshot>/gold/agg_slo_rollup.parquet') order by slo_name, window_label limit 501"
@@ -100,7 +106,8 @@
     "agg_slo_rollup"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/slo",
  "status": 200

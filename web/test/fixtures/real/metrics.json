@@ -180,18 +180,25 @@
   ],
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Metric definitions",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [],
    "tables": [],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/metrics",
  "status": 200

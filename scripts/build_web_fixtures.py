@@ -4,8 +4,9 @@ Every file in ``web/test/fixtures/real`` is what ``headway_api`` answers (FastAP
 same code the Lambda runs) for one request over ``tests/fixtures/gold_snapshot``, so a fixture
 cannot drift from the API: when the API changes, ``--check`` fails until the fixtures are rebuilt.
 
-Only two things are touched after the API answers, because they depend on when the API is called:
-``freshness.age_minutes`` (set to a fixed 7.0) and ``provenance.served_from`` ("remote").
+Only these things are touched after the API answers, because they depend on when the API is called:
+``freshness.age_minutes`` (set to a fixed 7.0), the top-level ``status`` (recomputed from that age
+by the shared rule, ``headway_mcp.freshness``) and ``provenance.served_from`` ("remote").
 ``web/test/fixtures/synthetic`` holds the few hand-made edge states the snapshot lacks (see its
 README); the mock API serves a synthetic file in place of the real one with the same request.
 
@@ -22,6 +23,7 @@ from urllib.parse import urlencode
 
 from headway_api.app import create_app
 from headway_api.settings import Settings
+from headway_mcp import freshness
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "tests" / "fixtures" / "gold_snapshot"
@@ -93,6 +95,10 @@ def _normalise(body: Any) -> Any:
     if isinstance(body, dict):
         if isinstance(body.get("freshness"), dict) and "age_minutes" in body["freshness"]:
             body["freshness"]["age_minutes"] = 7.0
+            if "status" in body and isinstance(body.get("coverage"), dict):
+                body["status"] = freshness.response_status(
+                    7.0, body["coverage"]["rows"], body["coverage"]["withheld_rows"]
+                )
         if isinstance(body.get("provenance"), dict) and "served_from" in body["provenance"]:
             body["provenance"]["served_from"] = "remote"
     return body

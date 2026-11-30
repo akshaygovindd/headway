@@ -397,8 +397,11 @@
    "window_label": "VARCHAR"
   }
  },
+ "data_as_of": "2026-11-27T03:39:00Z",
  "dbt_run_at": "2026-11-27T04:22:48Z",
  "exported_at": "2026-11-27T04:22:48Z",
+ "git_sha": null,
+ "metric_versions": {},
  "metrics_as_of": "2026-11-27T03:00:00Z",
  "row_counts": {
   "agg_accessibility_outages": 248,
@@ -423,5 +426,6 @@
   "agg_slow_segments": 3031,
   "agg_slow_zone_comparison": 0,
   "agg_trip_time_budget": 32520
- }
+ },
+ "run_id": null
 }

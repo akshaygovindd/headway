@@ -107,13 +107,19 @@
   ],
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Predicted schedule deviation and prediction revision (last_24h only)",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#1-predicted-schedule-deviation",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "select line, window_label as window, round(case when coalesce(coverage_pct, 0) >= 50 then median_predicted_deviation_s end, 2) as median_predicted_deviation_s, round(case when coalesce(coverage_pct, 0) >= 50 then p90_predicted_deviation_s end, 2) as p90_predicted_deviation_s, round(case when coalesce(coverage_pct, 0) >= 50 then median_abs_revision_s end, 2) as median_abs_revision_s, round(case when coalesce(coverage_pct, 0) >= 50 then skipped_share end, 2) as skipped_share, n_eligible as n_observations, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_line_reliability_window.parquet') where window_label = 'last_24h' order by line limit 501",
@@ -124,7 +130,8 @@
     "agg_actual_deviation_window"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/lines",
  "status": 200

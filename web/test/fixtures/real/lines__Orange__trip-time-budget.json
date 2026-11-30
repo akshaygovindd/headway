@@ -100,13 +100,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Stations of the line with a trip-time budget",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#release-4-site-metrics",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "select distinct id, name from (select from_station_id as id, from_station_name as name from read_parquet('<gold_snapshot>/gold/agg_trip_time_budget.parquet') where line = 'Orange' union all select to_station_id, to_station_name from read_parquet('<gold_snapshot>/gold/agg_trip_time_budget.parquet') where line = 'Orange') order by name, id"
@@ -115,7 +121,8 @@
     "agg_trip_time_budget"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/lines/Orange/trip-time-budget",
  "status": 200

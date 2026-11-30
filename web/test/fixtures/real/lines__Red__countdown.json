@@ -1076,13 +1076,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Countdown accuracy of MBTA's published predictions by station",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#release-2-metrics-shared-rules",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "select line, station_id, station_name, countdown_min, window_label as window, round(case when coalesce(coverage_pct, 0) >= 50 then pct_within_60s end, 2) as pct_within_60s, round(case when coalesce(coverage_pct, 0) >= 50 then pct_within_120s end, 2) as pct_within_120s, n as n_observations, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_countdown_accuracy_window.parquet') where window_label = 'last_24h' and line = 'Red' order by line, station_id, station_name, countdown_min limit 501"
@@ -1091,7 +1097,8 @@
     "agg_countdown_accuracy_window"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/lines/Red/countdown",
  "status": 200

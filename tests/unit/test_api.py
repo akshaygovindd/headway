@@ -740,3 +740,84 @@ def test_accessibility_line_and_station_filters(client: TestClient) -> None:
     assert blue == []  # nothing announced on the Blue line: an empty list, not an error
     one = client.get("/v1/accessibility?station=place-c").json()["data"]["stations"]
     assert [s["station_id"] for s in one] == ["place-c"] and one[0]["n_outages"] == 0
+
+
+def _export_aged(root: str, tmp_path: Path, minutes: float | None, **extra: Any) -> TestClient:
+    """The test export with its manifest exported `minutes` ago (None: no readable timestamp)."""
+    import shutil
+    from datetime import UTC, datetime, timedelta
+
+    shutil.copytree(root.removeprefix("file://"), tmp_path / "x")
+    path = tmp_path / "x" / "gold" / "manifest.json"
+    m = json.loads(path.read_text())
+    if minutes is None:
+        m.pop("exported_at")
+    else:
+        at = datetime.now(UTC) - timedelta(minutes=minutes)
+        m["exported_at"] = at.strftime("%Y-%m-%dT%H:%M:%SZ")
+    m.update(extra)
+    path.write_text(json.dumps(m))
+    return make(f"file://{tmp_path / 'x'}")
+
+
+@pytest.mark.parametrize(
+    ("minutes", "status"),
+    [(5, "fresh"), (88, "fresh"), (100, "delayed"), (175, "delayed"), (200, "stale"),
+     (None, "unavailable")],
+)  # fmt: skip
+def test_status_follows_the_age_of_the_export(
+    root: str, tmp_path: Path, minutes: float | None, status: str
+) -> None:
+    c = _export_aged(root, tmp_path, minutes)
+    for path in ("/v1/lines", "/v1/lines/Red/reliability", "/v1/meta"):
+        assert c.get(path).json()["status"] == status, path
+
+
+def test_status_withheld_when_every_row_is_withheld(
+    root: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from headway_api import app as api_app
+
+    c = _export_aged(root, tmp_path, 5)
+    real = api_app._coverage
+    monkeypatch.setattr(api_app, "_coverage", lambda r: {**real(r), "withheld_rows": len(r)})
+    assert c.get("/v1/lines/Red/reliability").json()["status"] == "withheld"
+    # nothing to withhold (no rows): the age decides
+    assert c.get("/v1/meta").json()["status"] == "fresh"
+    # an unknown age is unavailable even when everything is withheld
+    stale = _export_aged(root, tmp_path / "y", None)
+    assert stale.get("/v1/lines/Red/reliability").json()["status"] == "unavailable"
+
+
+def test_status_unavailable_on_error_responses(root: str, tmp_path: Path) -> None:
+    import shutil
+
+    shutil.copytree(root.removeprefix("file://"), tmp_path / "x")
+    gold = tmp_path / "x" / "gold"
+    m = json.loads((gold / "manifest.json").read_text())
+    m["row_counts"].pop("agg_slo_rollup")
+    (gold / "manifest.json").write_text(json.dumps(m))
+    res = make(f"file://{tmp_path / 'x'}").get("/v1/slo")
+    assert res.status_code == 404 and res.json()["status"] == "unavailable"
+
+
+def test_provenance_comes_from_the_manifest(root: str, tmp_path: Path) -> None:
+    c = _export_aged(
+        root, tmp_path, 5, run_id="r" * 32, git_sha="abc1234", data_as_of="2026-11-23T00:00:00Z",
+        metric_versions={"agg_line_reliability_window": 4, "agg_slo_rollup": 2, "other": 9},
+    )  # fmt: skip
+    body = c.get("/v1/lines/Red/reliability").json()
+    prov = body["provenance"]
+    assert (prov["run_id"], prov["git_sha"]) == ("r" * 32, "abc1234")
+    assert prov["data_as_of"] == body["freshness"]["data_as_of"] == "2026-11-23T00:00:00Z"
+    assert prov["exported_at"] == body["freshness"]["exported_at"]
+    assert prov["metric_versions"] == {"agg_line_reliability_window": 4}  # only the tables used
+    meta = c.get("/v1/meta").json()["data"]
+    assert meta["provenance"]["metric_versions"]["other"] == 9  # /v1/meta lists them all
+    assert meta["provenance"]["git_sha"] == "abc1234"
+    assert meta["freshness_rule"]["fresh_max_minutes"] == 90
+
+
+def test_provenance_is_null_for_an_export_that_predates_it(client: TestClient) -> None:
+    prov = client.get("/v1/lines/Red/reliability").json()["provenance"]
+    assert prov["run_id"] is None and prov["git_sha"] is None and prov["metric_versions"] == {}

@@ -59,13 +59,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Pipeline runs, feed polls, duplicates and quarantine",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#4-freshness",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "with t as (select cast(scheduled_at at time zone 'America/New_York' as date) as d, * from read_parquet('<gold_snapshot>/gold/agg_pipeline_health.parquet')) select strftime(d, '%Y-%m-%d') as date, count(*) as runs, sum(vehicle_polls_ok) as vehicle_polls_ok, sum(vehicle_polls_error) as vehicle_polls_error, sum(duplicate_delivery_count) as duplicate_deliveries, sum(quarantine_total) as quarantined_records, count(*) filter (where trip_updates_status <> 'ok') as trip_update_failures from t where d > (select max(d) from t) - 7 group by d order by d limit 501"
@@ -74,7 +80,8 @@
     "agg_pipeline_health"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/pipeline/health",
  "status": 200

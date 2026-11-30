@@ -8,6 +8,7 @@
    "rule": "A value from a row whose coverage is under 50% is withheld: null, with a reason next to it.",
    "withheld_rows": 0
   },
+  "status": "fresh",
   "data": {
    "line": "Orange",
    "overall": {
@@ -201,7 +202,8 @@
   "freshness": {
    "age_minutes": 7.0,
    "exported_at": "2026-11-27T00:52:44Z",
-   "metrics_as_of": "2026-11-27T00:00:00Z"
+   "metrics_as_of": "2026-11-27T00:00:00Z",
+   "data_as_of": null
   },
   "provenance": {
    "definition": "Trip time against the timetable (ETT approximation) per direction and time band",
@@ -216,7 +218,12 @@
     "agg_ett_band_window",
     "agg_ett_window"
    ],
-   "truncated": false
+   "truncated": false,
+   "run_id": null,
+   "git_sha": null,
+   "exported_at": "2026-11-27T00:52:44Z",
+   "data_as_of": null,
+   "metric_versions": {}
   }
  },
  "request": "GET /v1/lines/Orange/trip-time?window=last_7d",

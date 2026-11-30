@@ -977,11 +977,16 @@
       "additionalProperties": true,
       "title": "Provenance",
       "type": "object"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
      }
     },
     "required": [
      "data",
      "coverage",
+     "status",
      "freshness",
      "provenance"
     ],
@@ -1237,6 +1242,18 @@
       ],
       "title": "Age Minutes"
      },
+     "data_as_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Data As Of"
+     },
      "exported_at": {
       "anyOf": [
        {
@@ -1266,6 +1283,60 @@
      "age_minutes"
     ],
     "title": "Freshness",
+    "type": "object"
+   },
+   "FreshnessRule": {
+    "additionalProperties": true,
+    "properties": {
+     "banner_statuses": {
+      "items": {
+       "enum": [
+        "fresh",
+        "delayed",
+        "stale",
+        "withheld",
+        "unavailable"
+       ],
+       "type": "string"
+      },
+      "title": "Banner Statuses",
+      "type": "array"
+     },
+     "basis": {
+      "title": "Basis",
+      "type": "string"
+     },
+     "fresh_max_minutes": {
+      "title": "Fresh Max Minutes",
+      "type": "integer"
+     },
+     "precedence": {
+      "items": {
+       "enum": [
+        "fresh",
+        "delayed",
+        "stale",
+        "withheld",
+        "unavailable"
+       ],
+       "type": "string"
+      },
+      "title": "Precedence",
+      "type": "array"
+     },
+     "stale_after_minutes": {
+      "title": "Stale After Minutes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "basis",
+     "fresh_max_minutes",
+     "stale_after_minutes",
+     "precedence",
+     "banner_statuses"
+    ],
+    "title": "FreshnessRule",
     "type": "object"
    },
    "GateRow": {
@@ -1970,12 +2041,18 @@
       "title": "Api Version",
       "type": "string"
      },
+     "freshness_rule": {
+      "$ref": "#/components/schemas/FreshnessRule"
+     },
      "lines": {
       "items": {
        "type": "string"
       },
       "title": "Lines",
       "type": "array"
+     },
+     "provenance": {
+      "$ref": "#/components/schemas/MetaProvenance"
      },
      "tables_in_export": {
       "items": {
@@ -1988,9 +2065,76 @@
     "required": [
      "api_version",
      "lines",
-     "tables_in_export"
+     "tables_in_export",
+     "freshness_rule",
+     "provenance"
     ],
     "title": "MetaData",
+    "type": "object"
+   },
+   "MetaProvenance": {
+    "additionalProperties": true,
+    "properties": {
+     "data_as_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data As Of"
+     },
+     "exported_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exported At"
+     },
+     "git_sha": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Git Sha"
+     },
+     "metric_versions": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Metric Versions",
+      "type": "object"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     }
+    },
+    "required": [
+     "run_id",
+     "git_sha",
+     "exported_at",
+     "data_as_of",
+     "metric_versions"
+    ],
+    "title": "MetaProvenance",
     "type": "object"
    },
    "MetricDef": {
@@ -2185,9 +2329,53 @@
    "Provenance": {
     "additionalProperties": true,
     "properties": {
+     "data_as_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Data As Of"
+     },
      "definition": {
       "title": "Definition",
       "type": "string"
+     },
+     "exported_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Exported At"
+     },
+     "git_sha": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Git Sha"
+     },
+     "metric_versions": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "default": {},
+      "title": "Metric Versions",
+      "type": "object"
      },
      "metrics_md": {
       "title": "Metrics Md",
@@ -2196,6 +2384,18 @@
      "row_limit": {
       "title": "Row Limit",
       "type": "integer"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Run Id"
      },
      "served_from": {
       "title": "Served From",
@@ -3861,11 +4061,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -3935,11 +4147,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4052,11 +4276,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4109,11 +4345,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4189,11 +4437,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4279,11 +4539,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4353,11 +4625,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4443,11 +4727,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4537,11 +4833,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4627,11 +4935,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4737,11 +5057,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4829,11 +5161,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -4919,11 +5263,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -5049,11 +5405,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -5102,11 +5470,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -5149,11 +5529,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -5206,11 +5598,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -5273,11 +5677,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -5340,11 +5756,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -5393,11 +5821,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],
@@ -5482,11 +5922,23 @@
           },
           "provenance": {
            "$ref": "#/components/schemas/Provenance"
+          },
+          "status": {
+           "enum": [
+            "fresh",
+            "delayed",
+            "stale",
+            "withheld",
+            "unavailable"
+           ],
+           "title": "Status",
+           "type": "string"
           }
          },
          "required": [
           "data",
           "coverage",
+          "status",
           "freshness",
           "provenance"
          ],

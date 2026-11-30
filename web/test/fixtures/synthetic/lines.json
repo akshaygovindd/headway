@@ -10,6 +10,7 @@
    "rule": "A value from a row whose coverage is under 50% is withheld: null, with a reason next to it.",
    "withheld_rows": 0
   },
+  "status": "fresh",
   "data": [
    {
     "line": "Red",
@@ -111,7 +112,8 @@
   "freshness": {
    "age_minutes": 7,
    "exported_at": "2026-11-27T00:52:44Z",
-   "metrics_as_of": "2026-11-27T00:00:00Z"
+   "metrics_as_of": "2026-11-27T00:00:00Z",
+   "data_as_of": null
   },
   "provenance": {
    "definition": "Predicted schedule deviation and prediction revision (last_24h only)",
@@ -126,7 +128,12 @@
     "agg_line_reliability_window",
     "agg_actual_deviation_window"
    ],
-   "truncated": false
+   "truncated": false,
+   "run_id": null,
+   "git_sha": null,
+   "exported_at": "2026-11-27T00:52:44Z",
+   "data_as_of": null,
+   "metric_versions": {}
   }
  }
 }

@@ -412,13 +412,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Headway adherence per segment (two neighbouring stops) with a health bucket",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#release-4-site-metrics",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "select direction_id, from_stop_id, from_stop_name, to_stop_id, to_stop_name, segment_order, case when coalesce(coverage_pct, 0) >= 50 then health end as health, round(case when coalesce(coverage_pct, 0) >= 50 then pct_within_band end, 2) as pct_within_band, round(case when coalesce(coverage_pct, 0) >= 50 then pct_bunched end, 2) as pct_bunched, round(case when coalesce(coverage_pct, 0) >= 50 then pct_gap end, 2) as pct_gap, n_headways, n_excluded_outage, disrupted, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_headway_segment_window.parquet') where line = 'Blue' and window_label = 'last_24h' order by direction_id, segment_order, from_stop_id, to_stop_id limit 501",
@@ -429,7 +435,8 @@
     "agg_service_disruptions"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/lines/Blue/segments",
  "status": 200

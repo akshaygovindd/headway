@@ -32,13 +32,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Headways within the band, bunched and gaps",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#8-headway-adherence-release-2",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "select line, window_label as window, round(case when coalesce(coverage_pct, 0) >= 50 then pct_within_band end, 2) as pct_within_band, round(case when coalesce(coverage_pct, 0) >= 50 then pct_bunched end, 2) as pct_bunched, round(case when coalesce(coverage_pct, 0) >= 50 then pct_gap end, 2) as pct_gap, round(case when coalesce(coverage_pct, 0) >= 50 then median_ratio end, 2) as median_ratio, round(case when coalesce(coverage_pct, 0) >= 50 then p90_ratio end, 2) as p90_ratio, n_headways as n_observations, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_headway_window.parquet') where window_label = 'last_24h' and line = 'Green-C' order by line limit 501"
@@ -47,7 +53,8 @@
     "agg_headway_window"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/lines/Green-C/headways?window=last_24h",
  "status": 200

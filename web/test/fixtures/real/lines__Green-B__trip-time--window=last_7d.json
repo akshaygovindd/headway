@@ -199,13 +199,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Trip time against the timetable (ETT approximation) per direction and time band",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#release-4-site-metrics",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "select direction_id, time_band, n_trips, n_scheduled_trips, n_excluded_outage, n_implausible, n_disruption, round(case when coalesce(coverage_pct, 0) >= 50 and n_trips > 0 then median_ett_s end, 1) as median_ett_s, round(case when coalesce(coverage_pct, 0) >= 50 and n_trips > 0 then p90_ett_s end, 1) as p90_ett_s, round(case when coalesce(coverage_pct, 0) >= 50 and n_trips > 0 then median_scheduled_s end, 1) as median_scheduled_s, round(case when coalesce(coverage_pct, 0) >= 50 and n_trips > 0 then median_actual_s end, 1) as median_actual_s, round(coverage_pct, 1) as coverage_pct from read_parquet('<gold_snapshot>/gold/agg_ett_band_window.parquet') where line = 'Green-B' and window_label = 'last_7d' order by direction_id, case time_band when 'am_peak' then 0 when 'midday' then 1 when 'pm_peak' then 2 when 'evening' then 3 when 'other' then 4 else 9 end, time_band limit 501",
@@ -216,7 +222,8 @@
     "agg_ett_window"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/lines/Green-B/trip-time?window=last_7d",
  "status": 200

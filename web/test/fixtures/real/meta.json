@@ -14,6 +14,22 @@
     "min_coverage_pct": 50.0,
     "rule": "A value from a row whose coverage is under 50% is withheld: null, with a reason next to it."
    },
+   "freshness_rule": {
+    "banner_statuses": [
+     "stale",
+     "unavailable"
+    ],
+    "basis": "exported_at",
+    "fresh_max_minutes": 90,
+    "precedence": [
+     "unavailable",
+     "withheld",
+     "stale",
+     "delayed",
+     "fresh"
+    ],
+    "stale_after_minutes": 180
+   },
    "limits": {
     "health_days": 30,
     "incident_range_days": 31,
@@ -31,6 +47,13 @@
     "Mattapan"
    ],
    "metrics_md": "docs/METRICS.md",
+   "provenance": {
+    "data_as_of": "2026-11-27T03:39:00Z",
+    "exported_at": "2026-11-27T04:22:48Z",
+    "git_sha": null,
+    "metric_versions": {},
+    "run_id": null
+   },
    "tables_in_export": [
     "agg_accessibility_outages",
     "agg_accuracy_window",
@@ -62,18 +85,25 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Export freshness and the rules every value follows",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [],
    "tables": [],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/meta",
  "status": 200

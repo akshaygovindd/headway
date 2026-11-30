@@ -1060,13 +1060,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Incidents: line-hours that crossed a reliability threshold, with their evidence-checked summary",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#release-3-metrics",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "select incident_id, line, direction_id, cast(incident_start_ts as varchar) as start_ts, cast(incident_end_ts as varchar) as end_ts, n_hours, is_open, thresholds_crossed, round(min_coverage_pct, 1) as min_coverage_pct, round(mean_coverage_pct, 1) as mean_coverage_pct, n_outage_hours_inside, match_status, alert_lag_s, summary_text, template_used, epoch(incident_end_ts) - epoch(incident_start_ts) as span_s from read_parquet('<gold_snapshot>/gold/agg_incidents.parquet') where cast(incident_start_ts at time zone 'America/New_York' as date) between '2026-10-28' and '2026-11-27' order by incident_start_ts desc, incident_id limit 501"
@@ -1075,7 +1081,8 @@
     "agg_incidents"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/incidents",
  "status": 200

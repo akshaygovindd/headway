@@ -681,6 +681,8 @@ export interface components {
             provenance: {
                 [key: string]: unknown;
             };
+            /** Status */
+            status: string;
         };
         /** ForecastData */
         ForecastData: {
@@ -742,10 +744,30 @@ export interface components {
         Freshness: {
             /** Age Minutes */
             age_minutes: number | null;
+            /**
+             * Data As Of
+             * @default null
+             */
+            data_as_of?: string | null;
             /** Exported At */
             exported_at: string | null;
             /** Metrics As Of */
             metrics_as_of: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** FreshnessRule */
+        FreshnessRule: {
+            /** Banner Statuses */
+            banner_statuses: ("fresh" | "delayed" | "stale" | "withheld" | "unavailable")[];
+            /** Basis */
+            basis: string;
+            /** Fresh Max Minutes */
+            fresh_max_minutes: number;
+            /** Precedence */
+            precedence: ("fresh" | "delayed" | "stale" | "withheld" | "unavailable")[];
+            /** Stale After Minutes */
+            stale_after_minutes: number;
         } & {
             [key: string]: unknown;
         };
@@ -971,10 +993,29 @@ export interface components {
         MetaData: {
             /** Api Version */
             api_version: string;
+            freshness_rule: components["schemas"]["FreshnessRule"];
             /** Lines */
             lines: string[];
+            provenance: components["schemas"]["MetaProvenance"];
             /** Tables In Export */
             tables_in_export: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        /** MetaProvenance */
+        MetaProvenance: {
+            /** Data As Of */
+            data_as_of: string | null;
+            /** Exported At */
+            exported_at: string | null;
+            /** Git Sha */
+            git_sha: string | null;
+            /** Metric Versions */
+            metric_versions: {
+                [key: string]: number;
+            };
+            /** Run Id */
+            run_id: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -1042,12 +1083,39 @@ export interface components {
         };
         /** Provenance */
         Provenance: {
+            /**
+             * Data As Of
+             * @default null
+             */
+            data_as_of?: string | null;
             /** Definition */
             definition: string;
+            /**
+             * Exported At
+             * @default null
+             */
+            exported_at?: string | null;
+            /**
+             * Git Sha
+             * @default null
+             */
+            git_sha?: string | null;
+            /**
+             * Metric Versions
+             * @default {}
+             */
+            metric_versions?: {
+                [key: string]: number;
+            };
             /** Metrics Md */
             metrics_md: string;
             /** Row Limit */
             row_limit: number;
+            /**
+             * Run Id
+             * @default null
+             */
+            run_id?: string | null;
             /** Served From */
             served_from: string;
             /**
@@ -1561,6 +1629,11 @@ export interface operations {
                         data: components["schemas"]["AccessibilityData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1599,6 +1672,11 @@ export interface operations {
                         data: components["schemas"]["ForecastData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1641,6 +1719,11 @@ export interface operations {
                         data: components["schemas"]["IncidentsData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1678,6 +1761,11 @@ export interface operations {
                         data: components["schemas"]["LineSummary"][];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1710,6 +1798,11 @@ export interface operations {
                         data: components["schemas"]["AccuracyData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1751,6 +1844,11 @@ export interface operations {
                         data: components["schemas"]["CountdownData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1789,6 +1887,11 @@ export interface operations {
                         data: components["schemas"]["DisruptionsData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1830,6 +1933,11 @@ export interface operations {
                         data: components["schemas"]["HeadwayData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1871,6 +1979,11 @@ export interface operations {
                         data: components["schemas"]["MareyData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1912,6 +2025,11 @@ export interface operations {
                         data: components["schemas"]["ReliabilityData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1955,6 +2073,11 @@ export interface operations {
                         data: components["schemas"]["SegmentsData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -1996,6 +2119,11 @@ export interface operations {
                         data: components["schemas"]["SpacingData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -2037,6 +2165,11 @@ export interface operations {
                         data: components["schemas"]["TripTimeData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -2082,6 +2215,11 @@ export interface operations {
                         data: components["schemas"]["BudgetData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -2118,6 +2256,11 @@ export interface operations {
                         data: components["schemas"]["MetaData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -2146,6 +2289,11 @@ export interface operations {
                         data: components["schemas"]["MetricDef"][];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -2176,6 +2324,11 @@ export interface operations {
                         data: components["schemas"]["ChecksData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -2215,6 +2368,11 @@ export interface operations {
                         data: components["schemas"]["HealthData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -2254,6 +2412,11 @@ export interface operations {
                         data: components["schemas"]["HeartbeatData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -2290,6 +2453,11 @@ export interface operations {
                         data: components["schemas"]["SloData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };
@@ -2322,6 +2490,11 @@ export interface operations {
                         data: components["schemas"]["SlowZonesData"];
                         freshness: components["schemas"]["Freshness"];
                         provenance: components["schemas"]["Provenance"];
+                        /**
+                         * Status
+                         * @enum {string}
+                         */
+                        status: "fresh" | "delayed" | "stale" | "withheld" | "unavailable";
                     } & {
                         [key: string]: unknown;
                     };

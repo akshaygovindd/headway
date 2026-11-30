@@ -1,0 +1,16 @@
+{
+  "basis": "exported_at",
+  "fresh_max_minutes": 90,
+  "stale_after_minutes": 180,
+  "precedence": [
+    "unavailable",
+    "withheld",
+    "stale",
+    "delayed",
+    "fresh"
+  ],
+  "banner_statuses": [
+    "stale",
+    "unavailable"
+  ]
+}

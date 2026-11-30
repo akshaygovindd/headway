@@ -1468,13 +1468,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Reconstructed arrivals of the last complete hour: observed or estimated",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#release-4-site-metrics",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "select direction_id, trip_id, stop_id, stop_name, stop_sequence, strftime(arrival_ts at time zone 'UTC', '%Y-%m-%dT%H:%M:%SZ') as arrival_ts, method, confidence, strftime(scheduled_ts at time zone 'UTC', '%Y-%m-%dT%H:%M:%SZ') as scheduled_ts from read_parquet('<gold_snapshot>/gold/agg_marey_last_hour.parquet') where line = 'Orange' and direction_id = 1 order by direction_id, trip_instance_key, segment, stop_sequence limit 501",
@@ -1484,7 +1490,8 @@
     "agg_marey_last_hour"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/lines/Orange/marey?direction=1",
  "status": 200

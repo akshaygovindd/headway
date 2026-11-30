@@ -8,6 +8,7 @@ const ok = (over: Partial<ChecksData> = {}): ApiResult<ChecksData> => ({
   body: {
     data: { hours: 24, n_checks: 6, n_failing_checks: 0, n_warning_checks: 0, checks: [], ...over },
     coverage: {} as never,
+    status: "fresh",
     freshness: {} as never,
     provenance: {} as never,
   },

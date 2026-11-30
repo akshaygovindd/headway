@@ -182,13 +182,19 @@
   },
   "freshness": {
    "age_minutes": 7.0,
+   "data_as_of": "2026-11-27T03:39:00Z",
    "exported_at": "2026-11-27T04:22:48Z",
    "metrics_as_of": "2026-11-27T03:00:00Z"
   },
   "provenance": {
+   "data_as_of": "2026-11-27T03:39:00Z",
    "definition": "Hourly capture heartbeat: expected and missed runs, feed gap, data outage",
+   "exported_at": "2026-11-27T04:22:48Z",
+   "git_sha": null,
+   "metric_versions": {},
    "metrics_md": "docs/METRICS.md#release-4-site-metrics",
    "row_limit": 500,
+   "run_id": null,
    "served_from": "remote",
    "sql": [
     "with t as (select * from read_parquet('<gold_snapshot>/gold/agg_capture_heartbeat_hourly.parquet')) select strftime(hour_start at time zone 'UTC', '%Y-%m-%dT%H:%M:%SZ') as hour_start, expected_runs, missed_runs, feed_gap_min, data_outage from t where hour_start > (select max(hour_start) from t) - to_hours(24) order by hour_start limit 501"
@@ -197,7 +203,8 @@
     "agg_capture_heartbeat_hourly"
    ],
    "truncated": false
-  }
+  },
+  "status": "fresh"
  },
  "request": "GET /v1/pipeline/heartbeat",
  "status": 200
