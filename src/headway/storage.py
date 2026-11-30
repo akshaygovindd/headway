@@ -28,6 +28,10 @@ class Storage(Protocol):
 
     def delete(self, key: str) -> None: ...
 
+    def set_tags(self, key: str, tags: dict[str, str]) -> None:
+        """Replace the object's tags (empty clears them)."""
+        ...
+
 
 # 412 when the object exists; 409 when a concurrent conditional write to the key is in flight.
 _CONDITION_CONFLICT = {"PreconditionFailed", "ConditionalRequestConflict"}
@@ -38,6 +42,11 @@ class LocalStorage:
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.tags: dict[str, dict[str, str]] = {}  # in memory: local runs only inspect them
+
+    def set_tags(self, key: str, tags: dict[str, str]) -> None:
+        self._path(key)
+        self.tags[key] = dict(tags)
 
     def _path(self, key: str) -> Path:
         if not key or key.startswith("/") or ".." in key.split("/"):
@@ -138,3 +147,10 @@ class S3Storage:
 
     def delete(self, key: str) -> None:
         self.client.delete_object(Bucket=self.bucket, Key=key)
+
+    def set_tags(self, key: str, tags: dict[str, str]) -> None:
+        self.client.put_object_tagging(
+            Bucket=self.bucket,
+            Key=key,
+            Tagging={"TagSet": [{"Key": k, "Value": v} for k, v in sorted(tags.items())]},
+        )
