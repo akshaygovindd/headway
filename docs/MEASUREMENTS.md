@@ -51,7 +51,7 @@ The first transform run with Release 2 on, in Lambda (900 s limit), on 1-minute 
 | `dbt_test` | 69 |
 | Total | 453 |
 
-15-second vehicle sampling had just started, so vehicle rows grow about 4x as the 7-day window
+four-poll vehicle sampling had just started, so vehicle rows grow about 4x as the 7-day window
 fills. See [INCIDENTS](INCIDENTS.md#transform-duration-at-half-the-lambda-limit-caught-by-monitoring).
 
 ### Production runs after the incremental closed-day facts (2026-11-26 20:00 UTC to 2026-11-27 20:25 UTC)
@@ -72,11 +72,11 @@ loaded from `state/facts/` and only the open days are computed.
 | Runs with a failing dbt test | 6 of 26 (2026-11-27 04:23, 10:25, 11:25, 12:24, 13:25 and 14:25 UTC), always `data_invariants_r2` (a seventh failed at 21:24 UTC, 2 rows), which alarmed each time (`headway-data-tests-failed` went to ALARM at 04:24, 10:25 and 21:25 UTC; the alarm stays in ALARM across consecutive failing runs, so it notified once per streak). Cause: `agg_countdown_accuracy_window` coverage above 100 % on Blue, last_24h (Beachmont 284 countdowns over 283 scheduled trip stops): the coverage numerator was placed by predicted-arrival hour and the denominator by scheduled hour. Seen directly in the 21:24 run's published gold (the row counts as two violations: share above 100 and coverage over its own denominator); the earlier runs' rows were overwritten by later exports and are attributed by the same mechanism, not re-derived. The 26 Nov deploy (Lambda last modified 02:25 UTC) did not stop them; fixed in the repository (4825cc5), live after the next deploy. See [DATA_QUALITY](DATA_QUALITY.md#bugs-these-tests-found-on-production-data) |
 
 All runs are far below the 900 s limit and the 600 s alarm. Runs grow during the day as the open day
-accumulates 15-second vehicle data (for example 161 s at 04:23 UTC to 276 s at 06:25 UTC, and 197 s
+accumulates four-poll vehicle data (for example 161 s at 04:23 UTC to 276 s at 06:25 UTC, and 197 s
 at 12:24 UTC to 275 s at 17:25 UTC after the day closed and dropped out of the computed set), so
 the figure to read is the range, not one run. The 453 s run and these ones are different loads (1-minute data
-against the start of 15-second data), so this is not a like-for-like speed-up: it shows production
-staying at 161 to 276 s with 15-second data and the window full, where the full recompute of the
+against the start of four-poll data), so this is not a like-for-like speed-up: it shows production
+staying at 161 to 276 s with four-poll data and the window full, where the full recompute of the
 earlier run was already at 453 s. The like-for-like comparison is the local one below (182.8 s
 full rebuild, 102.4 s incremental steady state).
 
@@ -357,7 +357,7 @@ The alarm deliberately uses process RSS, so a REPORT near 3008 MB alone is not a
 
 ## Ingest memory and duration
 
-Source: Lambda REPORT lines of `headway-ingest` after the 15 s polling deploy.
+Source: Lambda REPORT lines of `headway-ingest` after the four-poll deploy.
 
 | Memory | Max memory used | Duration (single-poll run) |
 | --- | --- | --- |
@@ -456,9 +456,9 @@ across 26 Nov.
 
 First pass on the 1-minute data of 2026-11-22T16:35Z to 2026-11-23T19:40Z (about 27 hours; read-only
 copy of the curated vehicle positions and static tables), dbt models `int_vehicle_stop_events`
-and `fct_reconstructed_arrivals`, built locally on 2026-11-23. Re-validation after 15 s sampling
+and `fct_reconstructed_arrivals`, built locally on 2026-11-23. Re-validation after four-poll sampling
 ships is pending; these numbers describe 1-minute sampling. A comparison with MBTA's own times, at
-scale and including the first four hours of 15 s sampling, follows below.
+scale and including the first four hours of four-poll sampling, follows below.
 
 | Measure | Value | Method |
 | --- | --- | --- |
@@ -566,7 +566,7 @@ model; the fit uses the share of visits with 0, 1 and 2 or more sightings per li
 bucket, which identifies dwell where the median dwell of observed stops does not, because a short
 dwell is less likely to be seen); **25-26 Nov are held out**. **Runs observed every 15 or 30 s are
 not corrected** (no seed rows for those spacing classes): the correction is validated only at
-1-minute sampling, and an earlier version that also corrected the first four hours of 15-second
+1-minute sampling, and an earlier version that also corrected the first four hours of four-poll
 data did not help there (within 30 s 84.2 % → 79.6 %). Same data before and after (the before
 build has an empty seed). Observed arrivals, confidence counts and `known_at` are unchanged and
 there are no monotonic violations. Before → after, ours minus LAMP, bracketed stops:
@@ -577,7 +577,7 @@ there are no monotonic violations. Before → after, ours minus LAMP, bracketed 
 | Median absolute difference | 15.7 s → 6.6 s | 15.8 s → 7.0 s | Same. |
 | p90 absolute difference | 37.4 s → 27.2 s | 36.6 s → 29.4 s | Same. |
 | Within 30 s / within 60 s | 81.4 % → 90.9 % / 98.6 % → 98.1 % | 82.5 % → 90.3 % / 98.5 % → 97.9 % | Same. |
-| 15-second period, held out (856 pairs) | not applicable | median bias +3.1 s → +2.9 s, within 30 s 84.5 % → 84.3 %, within 60 s 93.9 % → 93.9 % | Uncorrected: the 18 rows that differ are runs in the 90 s or more class. |
+| four-poll period, held out (856 pairs) | not applicable | median bias +3.1 s → +2.9 s, within 30 s 84.5 % → 84.3 %, within 60 s 93.9 % → 93.9 % | Uncorrected: the 18 rows that differ are runs in the 90 s or more class. |
 | Line cells only (no stop or hour) | | within 30 s 88.5 %, median abs 8.0 s (all held-out days) | Sensitivity, same split; the full hierarchy gives 89.9 %, and a shape bound of 6 to 40 gives 89.7 to 90.1 %. |
 
 By line, held out, within 30 s before → after: Blue 84.8 → 99.5 %, Mattapan 98.9 → 99.5 %, Orange

@@ -1,6 +1,6 @@
 import type { Envelope } from "./types";
 
-/** Gold is exported about every 15 minutes and the API caches for 300 s: revalidate in step. */
+/** Gold is exported hourly (at :20) and the API caches for 300 s: revalidate in step. */
 export const REVALIDATE_S = 300;
 
 export type ApiFailure = {

@@ -699,7 +699,7 @@ and `facts_written`.
   the seed (uncorrected). Once at least three full days of the guarded cadence exist (polls at about 18, 30 and 45 s: intervals of 12, 15 and 33 s, not a uniform 15 s; spacing classes come from the measured intervals), refit on them, with spacing classes taken from the measured intervals
   (add the two columns back to the script's emitted classes, the model's `dwell_cells` and the seed
   schema), run `make validate` on days after the fit window, and only keep the columns if the
-  15-second bracketed stops improve there.
+  four-poll bracketed stops improve there.
 - **Backfill or rebuild a range of days** (at most 14 days per call; it builds the window from
   the oldest day of the range, writes the days of the range that have no object yet for the
   tables at that version, and never touches gold):

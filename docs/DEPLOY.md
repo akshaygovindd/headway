@@ -407,7 +407,7 @@ Switch-on, Phase 2.6, in this order:
 3. Set `vehicle_polls = 4`, `make deploy`. Check the next manifests: six entries, `poll_index`
    0-3, a run of 45-58 s, `Max Memory Used` in the Lambda REPORT line well under the 256 MB limit
    (127 MB, 50 %, was measured on single-poll runs; above about 190 MB, set `memory_size` to 512 in
-   `infra/main/lambda.tf` and deploy again), the live snapshot updating about three times a minute (polls at about 18, 30 and 45 s).
+   `infra/main/lambda.tf` and deploy again), the live snapshot updating on each vehicle poll (four a minute, at about 17, 17.5, 30 and 45 s after the minute; about 3.2 distinct).
 4. Turning either back off is the same variable change; data already written stays valid.
 
 ## Release 3 switch (off by default)
@@ -642,7 +642,7 @@ changes only image tags.
 
 **Data to rebuild.** Capture started 2026-11-22 (partial day). After 06:00 ET on Sunday the closed
 service days are 2026-11-22 to 2026-11-28, seven days: one call per task, well inside the 14-day
-cap. 22-25 Nov are 1-minute data (corrected), 26 Nov is mixed, 27-28 Nov are 15-second data
+cap. 22-25 Nov are 1-minute data (corrected), 26 Nov is mixed, 27-28 Nov are four-poll data
 (uncorrected, ADR-026).
 
 **Timing.** The transform runs at :20 every hour. Start right after a :20 run has finished (about
@@ -809,9 +809,9 @@ under `state/forecast_*`, `mlflow/`, `models/` stays).
   weekly job and a few storage prefixes.
 
 **Corrected arrivals, decide before the first service day closes.** `forecast_examples` v1 days
-are written once and never replaced. Examples for 15-second days (27 Nov onwards) are therefore
+are written once and never replaced. Examples for four-poll days (27 Nov onwards) are therefore
 frozen uncorrected, while 22-25 Nov are corrected: a bias in whatever trains on them. ADR-026's
-refit trigger (three full days of the same cadence: 27, 28 and 29 Nov) is met on 30 Nov. The cadence is about three distinct polls a minute (intervals of 12, 15 and 33 s), not a uniform 15 s; the spacing guard removes only repeats and the poll 1 sample taken 0.4 s after poll 0, so those days stay comparable with later ones. Either accept that, or bump
+refit trigger (three full days of the same cadence: 27, 28 and 29 Nov) is met on 30 Nov. The measured cadence in production is four polls a minute, about 3.2 distinct (the guarded 12, 15 and 33 s is not deployed), not a uniform 15 s; the spacing guard removes only repeats and the poll 1 sample taken 0.4 s after poll 0, so those days stay comparable with later ones. Either accept that, or bump
 `forecast_state.TABLES` after the refit and run `rebuild_forecast_examples` with the new version
 (it rejects v3 today, and at v1 it skips existing days). Do not run a v1 backfill on Sunday.
 

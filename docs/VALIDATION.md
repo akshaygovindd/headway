@@ -75,7 +75,7 @@ LAMP is only the yardstick it is scored against.
    rows that have a LAMP counterpart. `within 30 s` is the share of matched rows whose absolute
    difference is at most 30 s.
 8. **Sampling period** is taken from the arrival time: before 2026-11-26 18:00 UTC is "1 min"
-   (one vehicle poll a minute), from then on "15 s" (four poll slots a minute; before the spacing guard of ADR-014 poll 1 repeated poll 0, so the real cadence was three distinct polls: intervals of 12, 15 and 33 s). The 15 s period is about
+   (one vehicle poll a minute), from then on "15 s" (four poll slots a minute; before the spacing guard of ADR-014 poll 1 repeated poll 0, so the real cadence was three distinct polls: intervals of 12, 15 and 33 s). The four-poll period is about
    four hours of one evening, so it is confounded with time of day and with a single day.
 9. **Fit window and held-out days.** The dwell table was fitted on service dates 2026-11-22 to
    2026-11-24 only, from our own data. 2026-11-25 and 2026-11-26 played no part in the fit and are
@@ -105,15 +105,15 @@ bias followed LAMP's dwell (+2 s for dwells up to 15 s, +9 s for 16-30 s, +20 s 
 observed about once a minute (spacing class 60 s or 90 s and more) the interpolated time is moved
 earlier by `along x E[dwell of a missed visit]`, limited to the time between the anchors, never
 before the anchor preceding the stop, and the bracketed stops of a run stay in order. **Runs
-observed every 15 or 30 s (the 15-second sampling) are not corrected**: the seed has no rows for
+observed every 15 or 30 s (the four-poll sampling) are not corrected**: the seed has no rows for
 those spacing classes, because the correction is validated only at 1-minute sampling and did not
-help on the first four hours of 15-second data (an earlier version that corrected them took the
+help on the first four hours of four-poll data (an earlier version that corrected them took the
 share of those stops within 30 s from 84 % to 80 %). They stay uncorrected until the table is
-refitted on at least three full days of 15-second data and validated again (`scripts/fit_reconstruction_dwell.py`,
+refitted on at least three full days of four-poll data and validated again (`scripts/fit_reconstruction_dwell.py`,
 then `make validate`). Observed arrivals, confidence, `known_at`, `bracket_gap_s` and the schema are
 unchanged; confidence counts are identical before and after, and no run has a monotonic violation.
 Bracketed arrivals of 1-minute runs moved by a median of 16 s (largest 46 s); of 1,119 bracketed
-stops in the 15-second period 18 changed (runs in the 90 s or more class) and the rest are
+stops in the four-poll period 18 changed (runs in the 90 s or more class) and the rest are
 identical to the uncorrected build.
 
 **Estimating the dwell without LAMP.** The naive estimate, the median dwell of observed stops, is
@@ -137,7 +137,7 @@ for the stops that are bracketed). Applied as is, it over-corrects (median bias 
 
 The model reads the most specific cell that exists (stop and hour, then stop, then line); a line that is
 not in the table gets no correction, and neither does a run in a spacing class with no column (in the
-15-second period most runs fall in class 30, because vehicles report about every 30 s). The fitted line means are 42 to 52 s (Mattapan 26 s) and the
+four-poll period most runs fall in class 30, because vehicles report about every 30 s). The fitted line means are 42 to 52 s (Mattapan 26 s) and the
 expected dwell of a missed visit at 60 s spacing is 31 to 39 s (Mattapan 16 s).
 
 **The shape is a prior, not a fit.** Only 0.1 to 7 % of visits have two or more sightings (about
@@ -148,7 +148,7 @@ shows the held-out result hardly depends on that bound.
 ### Before and after
 
 All figures are "before → after", ours minus LAMP, seconds. Observed stops are unchanged, so the
-rows that mix methods move only through their bracketed share. The 15-second rows are the check
+rows that mix methods move only through their bracketed share. The four-poll rows are the check
 that those runs are left alone: before and after agree.
 
 Bracketed stops, fit days against held-out days (the held-out days play no part in the fit):
@@ -164,9 +164,9 @@ By fit window and sampling period:
 |---|---|---|---|---|---|---|---|
 | fit (22-24 Nov) / 1 min | 24239 | 22516 | 15.7 → 6.6 | 37.4 → 27.2 | 13.6 → -3.3 | 81.4 → 90.9 | 98.6 → 98.1 |
 | held out (25-26 Nov) / 1 min | 13920 | 13152 | 15.8 → 7.0 | 36.6 → 29.4 | 13.2 → -4.1 | 82.5 → 90.3 | 98.5 → 97.9 |
-| held out (25-26 Nov) / 15 s | 1119 | 856 | 9.4 → 9.4 | 37.7 → 37.9 | 3.1 → 2.9 | 84.5 → 84.3 | 93.9 → 93.9 |
+| held out (25-26 Nov) / four-poll | 1119 | 856 | 9.4 → 9.4 | 37.7 → 37.9 | 3.1 → 2.9 | 84.5 → 84.3 | 93.9 → 93.9 |
 
-Sensitivity (bracketed stops, all days including the uncorrected 15-second period): cells down to
+Sensitivity (bracketed stops, all days including the uncorrected four-poll period): cells down to
 the line only, and a different upper bound of the shape (each variant refitted on 22-24 Nov and
 scored the same way):
 
@@ -266,7 +266,7 @@ All matched rows:
 | group | rows | matched | median abs s | p90 abs s | median bias s | within 30 s % | within 60 s % |
 |---|---|---|---|---|---|---|---|
 | 1 min | 149448 | 146367 | 24.7 → 23.0 | 46.5 → 46.8 | -22.0 → -22.5 | 65.4 → 67.6 | 96.8 → 96.7 |
-| 15 s | 16236 | 15912 | 12.5 → 12.5 | 39.5 → 39.5 | -12.0 → -12.0 | 83.9 → 83.9 | 97.9 → 97.9 |
+| four-poll | 16236 | 15912 | 12.5 → 12.5 | 39.5 → 39.5 | -12.0 → -12.0 | 83.9 → 83.9 | 97.9 → 97.9 |
 
 By method and confidence:
 
@@ -383,18 +383,18 @@ By sampling period:
 | group | ours | matched | match % | median abs s | p90 abs s | median bias s | mean bias s | within 30 s % | within 60 s % |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 min | 149448 | 146367 | 97.9 | 23.0 | 46.8 | -22.5 | -23.3 | 67.6 | 96.7 |
-| 15 s | 16236 | 15912 | 98.0 | 12.5 | 39.5 | -12.0 | -16.7 | 83.9 | 97.9 |
+| four-poll | 16236 | 15912 | 98.0 | 12.5 | 39.5 | -12.0 | -16.7 | 83.9 | 97.9 |
 
 By confidence and sampling period:
 
 | group | ours | matched | match % | median abs s | p90 abs s | median bias s | mean bias s | within 30 s % | within 60 s % |
 |---|---|---|---|---|---|---|---|---|---|
 | high / 1 min | 19742 | 19640 | 99.5 | 11.5 | 14.5 | -11.5 | -10.3 | 99.9 | 99.9 |
-| high / 15 s | 9123 | 9092 | 99.7 | 8.0 | 14.0 | -8.0 | -8.3 | 99.9 | 100.0 |
+| high / four-poll | 9123 | 9092 | 99.7 | 8.0 | 14.0 | -8.0 | -8.3 | 99.9 | 100.0 |
 | low / 1 min | 6991 | 6654 | 95.2 | 64.5 | 118.8 | -64.5 | -61.5 | 31.7 | 35.5 |
-| low / 15 s | 350 | 316 | 90.3 | 74.5 | 138.0 | -74.3 | -88.1 | 3.5 | 7.6 |
+| low / four-poll | 350 | 316 | 90.3 | 74.5 | 138.0 | -74.3 | -88.1 | 3.5 | 7.6 |
 | medium / 1 min | 122715 | 120073 | 97.8 | 25.5 | 45.5 | -25.0 | -23.4 | 64.3 | 99.5 |
-| medium / 15 s | 6763 | 6504 | 96.2 | 23.5 | 47.5 | -23.5 | -24.9 | 65.4 | 99.4 |
+| medium / four-poll | 6763 | 6504 | 96.2 | 23.5 | 47.5 | -23.5 | -24.9 | 65.4 | 99.4 |
 
 Observed rows by interval width (the difference is half the width, as above):
 
@@ -450,7 +450,7 @@ claimed for them.
    service-date matching and the UTC conversion are consistent. It does not test the midpoint,
    since LAMP reports the interval's end.
 3. **The -21 s median bias is definitional, not a bug.** Ours is the interval midpoint, LAMP's is
-   the interval end: bias = -(interval width / 2). At 15 s sampling intervals are narrower and the
+   the interval end: bias = -(interval width / 2). At four-poll sampling intervals are narrower and the
    median bias is -12.5 s. Treat MBTA's published time as the latest the vehicle could have arrived.
 4. **Bracketed arrivals were systematically late and the dwell correction removes most of it,
    including on days it was not fitted on (1-minute sampling).** Held out (25-26 Nov): median bias
@@ -465,14 +465,14 @@ claimed for them.
 5. **Stop and hour cells help a little.** Line-level cells alone give 88.5 % within 30 s held out
    against 89.9 % with the full hierarchy; the shape bound (6 to 40) moves it between 89.7 and
    90.1 %.
-6. **The 15-second sampling is left uncorrected.** The first version of the correction also
+6. **The four-poll sampling is left uncorrected.** The first version of the correction also
    corrected runs observed every 15 or 30 s and did not help there: on 790 matched bracketed stops
-   of the first four hours of 15-second sampling (scored against the 26 Nov file as it was then,
+   of the first four hours of four-poll sampling (scored against the 26 Nov file as it was then,
    partial), median bias +2.9 to -5.3 s and within 30 s 84.2 to 79.6 %. The table was fitted on 1-minute data and carried to other spacings by the dwell model,
    not by data, and those stops had little bias to remove. The seed now has no rows for those
    spacing classes; the same stops are back to 84.3 % within 30 s and 93.9 % within 60 s (median
    bias +2.9 s), the uncorrected baseline. They stay uncorrected until the table is refitted on at
-   least three full days of 15-second data and validated; four hours of one evening is too little
+   least three full days of four-poll data and validated; four hours of one evening is too little
    to decide anything else.
 7. **Overall figures move little** because 76 % of scored rows are observed stops and are unchanged:
    all matched rows go from median absolute 23.5 to 22.0 s and within 30 s from 67.2 to 69.2 %.
@@ -494,8 +494,8 @@ claimed for them.
   ending in the evening: ridership, dwell and service patterns are not typical. The fit uses three
   of them, the held-out check two, and they are adjacent days, so the held-out check is evidence
   against overfitting to particular trips, not against a change of season.
-- **The 15 s period** is about four hours of one evening (856 matched bracketed stops) and is
-  uncorrected, so the correction says nothing about 15-second data beyond "it did not help".
+- **The four-poll period** is about four hours of one evening (856 matched bracketed stops) and is
+  uncorrected, so the correction says nothing about four-poll data beyond "it did not help".
 - **Dwell shape is assumed**, bounded at 12.
 - **Pass 2 is rare** (52 pairs) and tuned by the 600 s gate; the gate itself is a judgment, and
   227 candidate pairs were rejected by it.
@@ -527,11 +527,11 @@ gap <= 120 s, `low` otherwise. **Nothing is changed.** Proposals, for a decision
   supported: 181-300 s is 66.4 %, and the gaps between 180 and 240 s are not shown separately.
 - **Bracketed with gap <= 30 s: no change.** 83.0 % within 30 s and no better than the 31-60 s band;
   it is a small, noisy group (1,360 matched) and there is no case for a separate tier.
-- **At 15-second sampling: no change, and no correction yet.** Bracketed stops there are
+- **At four-poll sampling: no change, and no correction yet.** Bracketed stops there are
   uncorrected and score 84.3 % within 30 s and 93.9 % within 60 s (856 matched, four hours of one
   evening), no worse than the 1-minute bracketed `medium` band before the correction. The 120 s
-  limit stays; re-measure with the refit on full 15-second days (where the dwell shape is also
+  limit stays; re-measure with the refit on full four-poll days (where the dwell shape is also
   better identified), since the right bracketed limit at 15-30 s spacing is not known.
 - **Re-measure** with `make validate` after every refit or threshold change, and again once several
-  full days of 15 s sampling exist; at that point observed intervals will mostly be <= 30 s and the
+  full days of four-poll sampling exist; at that point observed intervals will mostly be <= 30 s and the
   `medium` band shrinks.

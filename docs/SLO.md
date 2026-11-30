@@ -28,7 +28,7 @@ same 90 minutes: `fresh` is an export at most 90 minutes old, `delayed` up to 18
 - **Capture completeness** counts minutes from the first capture ever recorded to the end of the
   measurement. A minute with a failed or missing feed, or a run that never happened, is bad.
   Duplicate payloads are not failures: only the capture status matters. A minute's status for each
-  feed is that of its poll-0 fetch, which every run makes for all three feeds; the extra 15 s
+  feed is that of its poll-0 fetch, which every run makes for all three feeds; the extra vehicle
   vehicle polls are counted apart (`agg_pipeline_health.vehicle_polls_ok` and
   `vehicle_polls_error`, one per poll even when two polls returned the same payload), so a failed
   poll 3 does not make a minute bad and a missing poll 0 does.
@@ -62,5 +62,5 @@ shares.
 Capture completeness and transform success are about the pipeline; gold freshness is about what
 a reader sees; arrival coverage is about how much of the timetable the reconstruction can see
 (vehicle sampling and trip matching), which is the one most likely to be below target in the
-first weeks of 15 s sampling (see MEASUREMENTS.md). A miss is a prompt to look, not an incident:
+first weeks of four-poll sampling (see MEASUREMENTS.md). A miss is a prompt to look, not an incident:
 the incident log (INCIDENTS.md) records what was done.

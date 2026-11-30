@@ -209,7 +209,7 @@ export function build() {
       n_column: sec?.n_column ?? null,
       definition: docUrl(sec?.anchor ?? EXTRA_DOCS[name]),
       freshness:
-        `Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to ${RULE.fresh_max_minutes} minutes, delayed up to ${RULE.stale_after_minutes}, stale beyond (docs/API.md#status).`,
+        `Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to ${RULE.fresh_max_minutes} minutes, delayed up to ${RULE.stale_after_minutes}, stale beyond (docs/API.md#status).`,
       coverage: hasCoverage
         ? "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too."
         : "No coverage column. Values are served as stored.",

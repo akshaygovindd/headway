@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 Status = Literal["fresh", "delayed", "stale", "withheld", "unavailable"]
 
-# The export is rebuilt every 15 minutes; the freshness SLO (docs/SLO.md) allows a gold 90 minutes
+# The export is rebuilt hourly (at :20); the freshness SLO (docs/SLO.md) allows a gold 90 minutes
 # old. Up to that is fresh; a missed run or two is delayed; over 3 hours is stale (the banner).
 FRESH_MAX_MIN = 90
 STALE_AFTER_MIN = 180

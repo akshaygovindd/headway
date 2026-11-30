@@ -421,7 +421,7 @@ The metrics below (6-10) are computed from reconstructed arrivals.
 - **Limitations:** the truth is a reconstruction (see metric 5), so differences under about a minute
   are not resolved. A trip-level CANCELED is not visible: the ingest keeps stop-level
   relationships, so a cancelled trip with no stop updates is `unknown`, not a miss. The
-  vehicle-left-the-trip rule relies on the vehicle being sampled once a minute and can
+  vehicle-left-the-trip rule relies on how often the vehicle is sampled (about 3.2 distinct positions a minute since 26 Nov, once a minute before) and can
   miss a non-arrival (counted unknown), not invent one. Only R2 deployments with vehicle
   positions have it.
 - **Label:** "MBTA's published predictions (the data behind apps and signs), checked against
@@ -698,8 +698,9 @@ Impossible and suspicious values in these tables are checked on every build: see
 
 - Trip updates are sampled once a minute. A prediction can change between samples, so the
   last snapshot before arrival may be up to a minute stale, and revisions are measured
-  between samples, not between feed updates. Vehicle positions are sampled about three times a minute (ADR-014:
-  measured intervals of 12, 15 and 33 s, the 33 s across the minute boundary, median 15 s).
+  between samples, not between feed updates. Vehicle positions are polled four times a minute, about 3.2 of them distinct (ADR-014; measured on
+  production, 29 Nov: median 15 s and p90 32 s between distinct payloads; the guard that would give
+  intervals of 12, 15 and 33 s is not deployed).
 - Predictions are not arrivals. Deviation compares a forecast with the timetable; it is
   not observed lateness.
 - Only the 0 to 30 minute horizon is evaluated.

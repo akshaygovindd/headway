@@ -63,7 +63,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -191,7 +191,7 @@
       ],
       "n_column": "n",
       "definition": "docs/METRICS.md#release-2-metrics-shared-rules",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -321,7 +321,7 @@
       ],
       "n_column": "n_arrivals",
       "definition": "docs/METRICS.md#7-actual-schedule-deviation-release-2",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -436,7 +436,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "No coverage column. Values are served as stored.",
       "columns": [
         {
@@ -513,7 +513,7 @@
       ],
       "n_column": "n",
       "definition": "docs/METRICS.md#release-2-metrics-shared-rules",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -673,7 +673,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -806,7 +806,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -915,7 +915,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#forecast-serving-and-comparison-release-3",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "No coverage column. Values are served as stored.",
       "columns": [
         {
@@ -1020,7 +1020,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#forecast-serving-and-comparison-release-3",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "No coverage column. Values are served as stored.",
       "columns": [
         {
@@ -1198,7 +1198,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -1370,7 +1370,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -1538,7 +1538,7 @@
       ],
       "n_column": "n_headways",
       "definition": "docs/METRICS.md#8-headway-adherence-release-2",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -1683,7 +1683,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#incidents-release-3",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "No coverage column. Values are served as stored.",
       "columns": [
         {
@@ -1910,7 +1910,7 @@
       ],
       "n_column": "n_eligible",
       "definition": "docs/METRICS.md#1-predicted-schedule-deviation",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -2034,7 +2034,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "No coverage column. Values are served as stored.",
       "columns": [
         {
@@ -2146,7 +2146,7 @@
     },
     {
       "name": "agg_pipeline_health",
-      "description": "One row per ingest run: per-feed capture status, size and duplication, vehicle count and quarantine counts by reason. A feed's status is that of its poll-0 fetch for the minute; the extra vehicle polls (about three effective a minute, ADR-014) are counted apart in vehicle_polls_ok and vehicle_polls_error. Records filtered out of scope are not persisted by curation and so are not reported.",
+      "description": "One row per ingest run: per-feed capture status, size and duplication, vehicle count and quarantine counts by reason. A feed's status is that of its poll-0 fetch for the minute; the extra vehicle polls (about 3.2 distinct a minute in production, ADR-014) are counted apart in vehicle_polls_ok and vehicle_polls_error. Records filtered out of scope are not persisted by curation and so are not reported.",
       "grain": "run_id",
       "endpoints": [
         "/v1/pipeline/health"
@@ -2154,7 +2154,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/SLO.md",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "No coverage column. Values are served as stored.",
       "columns": [
         {
@@ -2173,13 +2173,13 @@
           "name": "n_captures",
           "type": "integer",
           "nullable": false,
-          "description": "Polls recorded for the run: one per feed at poll 0, plus up to three vehicle polls (about three effective polls a minute in all, ADR-014). Polls that returned the same payload within a second share a capture_id and are still counted once each."
+          "description": "Polls recorded for the run: one per feed at poll 0, plus up to three vehicle polls (four polls a minute, about 3.2 of them distinct on production, ADR-014). Polls that returned the same payload within a second share a capture_id and are still counted once each."
         },
         {
           "name": "vehicle_polls_ok",
           "type": "integer",
           "nullable": false,
-          "description": "Successful vehicle_positions polls in the run (1 before the extra polls, up to 4 slots after; about three effective a minute, ADR-014), counted per poll."
+          "description": "Successful vehicle_positions polls in the run (1 before the extra polls, up to 4 slots after; about 3.2 distinct a minute in production, ADR-014), counted per poll."
         },
         {
           "name": "vehicle_polls_error",
@@ -2395,7 +2395,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "No coverage column. Values are served as stored.",
       "columns": [
         {
@@ -2527,7 +2527,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "No coverage column. Values are served as stored.",
       "columns": [
         {
@@ -2625,7 +2625,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/SLO.md",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "No coverage column. Values are served as stored.",
       "columns": [
         {
@@ -2742,7 +2742,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -2931,7 +2931,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {
@@ -3123,7 +3123,7 @@
       "value_columns": [],
       "n_column": null,
       "definition": "docs/METRICS.md#release-4-site-metrics",
-      "freshness": "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
+      "freshness": "Refreshed with each gold export (hourly, at :20 past). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to 90 minutes, delayed up to 180, stale beyond (docs/API.md#status).",
       "coverage": "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too.",
       "columns": [
         {

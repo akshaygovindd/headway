@@ -13,7 +13,7 @@ DEFAULT_CACHE_DIR = "/tmp/headway_api_cache"  # noqa: S108 (the only writable pa
 class Settings:
     data_url: str
     cors_origins: tuple[str, ...] = (DEFAULT_CORS,)
-    cache_max_age_s: int = 300  # gold is refreshed about every 15 minutes
+    cache_max_age_s: int = 300  # gold is exported hourly (at :20); curation runs every 15 minutes
     max_request_bytes: int = 2048  # body and URL length: every endpoint is a bare GET
     max_rows: int = config.MAX_ROWS
     cache_dir: str | None = None  # None: read over HTTPS on every request

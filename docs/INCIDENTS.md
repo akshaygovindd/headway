@@ -145,7 +145,7 @@ and what now prevents a repeat. Newest last.
 
 ## Ingest Lambda memory underestimated
 
-- **Symptom:** after the 15 s polling deploy the ingest function's REPORT lines showed
+- **Symptom:** after the four-poll deploy the ingest function's REPORT lines showed
   `Max Memory Used: 114 MB` of 128 MB (89 %) on single-poll runs that took 4 to 6 s.
 - **Root cause:** the function was sized at 128 MB from ADR-014's local smoke, which measured
   60 to 70 MB resident. That figure leaves out the Lambda runtime's own overhead, so it
@@ -237,7 +237,7 @@ and what now prevents a repeat. Newest last.
 A near miss: nothing failed.
 
 - **Symptom:** on 26 Nov, the first transform run with Release 2 on took 453 s of the 900 s
-  Lambda limit (`s3_load` 109 s, `dbt_build` 230 s, `dbt_test` 69 s), on 1-minute data. 15-second
+  Lambda limit (`s3_load` 109 s, `dbt_build` 230 s, `dbt_test` 69 s), on 1-minute data. Four-poll
   vehicle sampling had just started, so vehicle data was about to grow 4x as the 7-day window
   filled over the following week, and Lambda runs about 5x slower than local estimates.
 - **How it was found:** by reading the run summary (`step_ms`) in the logs while watching the
@@ -277,7 +277,7 @@ A near miss: nothing failed.
 
 - **Symptom:** the 7- and 30-day SLO report showed capture completeness at 79 % (58.8 % on 26 Nov,
   37.6 % on 27 Nov) and `agg_pipeline_health.vehicle_positions_status` null in most minutes since
-  15-second sampling began (26 Nov about 18:00 UTC), while the raw manifests had every feed `ok`.
+  four-poll sampling began (26 Nov about 18:00 UTC), while the raw manifests had every feed `ok`.
   `feed_gap_min` failed in 13, 16 and 7 hours of the three days for the same reason.
 - **Found by:** reading the public gold against the raw manifests while checking the transform
   slots (MEASUREMENTS), then the curated manifests: 1,862 of 3,040 runs had no vehicle poll 0.
@@ -292,7 +292,7 @@ A near miss: nothing failed.
   `n_captures`). `backfill_manifests` restores the curated hours from raw (DEPLOY, step A2).
 - **Guard:** `manifest_runs_have_poll_zero_of_every_feed` (a delivered run has poll 0 of all three
   feeds), `capture_health_matches_manifests` and `capture_slo_matches_manifests` (the pipeline
-  health and the SLO count the manifests' own minutes), dbt unit tests with a 15-second minute and
+  health and the SLO count the manifests' own minutes), dbt unit tests with a four-poll minute and
   a 1-minute minute for staging, pipeline health and the SLO, and curation tests for polls that
   share an id. Measurements before and after:
   [MEASUREMENTS](MEASUREMENTS.md#capture-completeness-in-the-public-slo-cause-and-corrected-figures-2026-11-28).
