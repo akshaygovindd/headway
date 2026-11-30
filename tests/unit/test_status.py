@@ -22,9 +22,9 @@ def _rows() -> list[list[str]]:
     rows = []
     for line in STATUS.read_text().splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if line.startswith("| ") and len(cells) == 6 and cells[0] not in ("Capability", "---"):
-            if not set(cells[0]) <= {"-", " "}:
-                rows.append(cells)
+        header = cells[0] in ("Capability", "Level") or set(cells[0]) <= {"-", " "}
+        if line.startswith("| ") and len(cells) == 6 and not header:
+            rows.append(cells)
     return rows
 
 
