@@ -741,3 +741,23 @@ that is empty while its input is not is refused (`facts_state.check_day`).
 Failing test in the local runs: `capture_slo_matches_manifests` only (the copy of the manifests is not
 the curated one); `no_arrivals_in_shuttle_stretch` returns 0 rows, with alert 1047965 (8 interior
 spans) and 2,850 Blue arrivals on 28 Nov in the copy.
+
+### Transform duration, 29-30 Nov: host speed and a window that was filling (2026-11-30)
+
+Scheduled runs since 29 Nov 21:20Z took 219 to 383 s (hourly, same image). Read from the run
+records (`step_ms`), the Lambda `REPORT` lines and the curated prefetch sizes of 144 runs:
+
+- **Host speed, about 1.6x.** Runs fall into a fast and a slow group within the same hour of data
+  (21:20Z 220 s, 22:20Z 363 s). The cold-start `Init Duration` of the same code is 0.55-0.66 s in
+  the fast group and 0.95-1.0 s in the slow one, and duration correlates with it at 0.92 over a
+  day. s3_load, dbt_build, dbt_test and export scale together; publish (network) does not.
+- **A window that was filling.** Capture began on 22 Nov and the staged window is the last 7 days
+  plus the open one. Duration over init time went 257 (27 Nov), 327 (28-29 Nov), 358 (30 Nov) as the
+  window grew from about 100 to 137 MB. Full days are 16-18 MB, so the window peaks near 142 MB
+  just before 00:00Z and drops by one day after it (125 MB at 00:20Z). It is bounded, not growing.
+- **Same host, window varied** (real image, 3008 MB, 1.7 CPUs, moto, the 30 Nov copy):
+  lookback 5 / 6 / 7 days gave 93 / 105 / 141 s (dbt_build 34 / 41 / 67 s, dbt_test 21 / 23 / 26 s,
+  s3_load 25 / 28 / 33 s). Lookback is fixed at 7, so 141 s is the top on that host.
+- **Steady state:** at the window's peak, about 385 s on a slow host and about 230 s on a fast one,
+  against the 900 s limit. A sawtooth of about 6 % over the day, no day-over-day trend.
+  `Max Memory Used` reads 2996 of 3008 MB as before (page cache; see 26 Nov).
