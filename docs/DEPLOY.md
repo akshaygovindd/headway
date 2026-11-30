@@ -197,8 +197,8 @@ Fill this in on a fresh clone (acceptance test A8). Times are wall clock, includ
 
 | Release | Signed off | Evidence |
 | --- | --- | --- |
-| Release 1 | 2026-11-26 | `make acceptance`: 11 PASS, 0 FAIL, and the A8 walkthrough recorded above (commit `cfb8155`). A2 (72 h, missed under 1 %) is measured in [MEASUREMENTS](MEASUREMENTS.md#72-hour-window-release-1-acceptance-a2). |
-| Release 2 | 2026-11-29 (about 13:30 local) | `make acceptance-r2`: B1-B12 all PASS (B9 drill recorded, B12 0 of 4,321 minutes missed over 72.0 h with every alarm explained); additional checks X1 and X4 noted below the table ([Release 2 sign-off record](#release-2-sign-off-record-29-nov)). |
+| Release 1 | 2026-11-26 | `make acceptance` criteria A1-A12: 11 PASS, 1 MANUAL (A8, the walkthrough recorded above, by hand), 0 FAIL (commit `cfb8155`). A2 (72 h, missed under 1 %) was first measured on 27 Nov, the day after this date, in [MEASUREMENTS](MEASUREMENTS.md#72-hour-window-release-1-acceptance-a2). |
+| Release 2 | 2026-11-29 (about 13:30 local) | `make acceptance-r2`: B1-B12 all PASS (B9 drill recorded, B12: 0 of 4,321 slots without a run row over 72.0 h, with every alarm explained; the window holds the 15 drill minutes in which a feed failed, see [the slot convention](MEASUREMENTS.md#72-hour-window-release-1-acceptance-a2)); additional checks X1 and X4 noted below the table ([Release 2 sign-off record](#release-2-sign-off-record-29-nov)). |
 | Release 3 | not yet signed off | `make acceptance-r3` table, MANUAL evidence (see Release 3 sign-off) |
 
 Checked again on 2026-11-27: `make acceptance` at `cfb8155` gives A2 PASS and A9 PASS. A1 read the
@@ -211,8 +211,8 @@ was a test to fix, not a withdrawal of the sign-off.
 ### Release 2 sign-off record (29 Nov)
 
 Signed off on 2026-11-29 at about 13:30 local from `make acceptance-r2`: **B1-B12 all PASS.** B9 is
-the feed-down drill, recorded in [RUNBOOK](RUNBOOK.md) with its times. B12 is 0 of 4,321 minutes
-missed over 72.0 h, with every alarm that went to ALARM explained in `KNOWN_CAUSES`.
+the feed-down drill, recorded in [RUNBOOK](RUNBOOK.md) with its times. B12 is 0 of 4,321 slots (both ends of 72.0 h included)
+without a run row, a window that holds the 15 failed drill minutes (a run row exists for them), with every alarm that went to ALARM explained in `KNOWN_CAUSES`.
 
 Additional checks (not sign-off criteria), with causes:
 
@@ -313,7 +313,7 @@ the evidence recorded in the sign-off row, and no check FAILs.
 | C2 | All three baselines and LightGBM are scored on identical examples; MBTA's prediction shown as a labelled reference | three baselines and `mbta_reference` (a reference) in `baselines.py`; backtest tests of the strict view (every method has a value), the fallback share and the paired comparison; the page label "MBTA prediction (reference, not a baseline)" | none |
 | C3 | Time-based expanding backtests only; fold boundaries logged; no random split anywhere | no `train_test_split`, k-fold, shuffle or `random()` in `ml/headway_ml` or the forecast models; `check_folds` tests; `folds.describe` logged to MLflow by the backtest and by the training job. The pilot alert classifier (`alert_classifier.py`) is named as an exception: it sorts alert text, not time series, with seeded stratified k-fold | none |
 | C4 | MAE and RMSE by line x horizon, normal vs alert-active, with fold spread, in MLflow and gold | `agg_forecast_backtest` columns (line, horizon, period type, MAE, RMSE, fold min, max, std); MLflow metrics per period and spread (test); the table in public gold | after the first line passes the gate: the MLflow run id and the row count of `agg_forecast_backtest` in public gold (the table is exported only once a line has passed) |
-| C5 | Training gate enforced (>= 21 service days, coverage >= 70%); page shows baselines only until passed | dbt gate variables 21 days and 70 % (and 3 weekend days); training, backtest and Forecast page tests with the gate not passed; live `agg_forecast_gate_status` is printed | none |
+| C5 | Training gate enforced (>= 21 service days with coverage >= 70%, at least 3 of them Saturdays or Sundays; not necessarily consecutive); page shows baselines only until passed | dbt gate variables 21 days, 70 % and 3 weekend days (pinned to the ML constants by `ml/tests/test_train.py`); training, backtest and Forecast page tests with the gate not passed; live `agg_forecast_gate_status` is printed | none |
 | C6 | Result reported honestly: if LightGBM loses to the best baseline, the page and README say so with the margin (MANUAL until the gate passes) | page tests of the win, lose and tie banners; once a line has passed, README must state the result with the margin | the margin and where the page and README say it |
 | C7 | Incidents detected in SQL; summaries pass the blocking number check or fall back to the template; rejections counted | `fct_incidents` is a dbt model; number check, summary and evidence-shape tests; `incident_llm_rejections` in the run summary | none |
 | C8 | Analyst uses only the five read-only tools over public gold; input validation, limits, timeouts and audit logging tested | five names in `TOOL_NAMES`, no AWS or write statement in `headway_mcp`; tool and analyst tests | none |

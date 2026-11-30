@@ -472,7 +472,12 @@ The metrics below (6-10) are computed from reconstructed arrivals.
 - **Training gate:** `agg_forecast_gate`, per line: `n_days`, the service days with arrival
   coverage of at least 70 % (`int_forecast_gate_days`, the coverage of the arrival_coverage SLO);
   `n_weekend_days` among them; `gate_passed` when `n_days >= 21` and `n_weekend_days >= 3`
-  (thresholds: the `forecast_gate` var).
+  (thresholds: the `forecast_gate` var). Exactly what the code enforces: a service day counts when
+  the line's arrival coverage that day (summed over both directions, numerator over denominator) is
+  at least 70 %; a weekend day is a Saturday or Sunday (`dayofweek` 6 or 0 of the service date); the
+  days need not be consecutive; there is **no condition on the model's margin over the baselines**
+  (that is reported, never a gate). The training job counts all closed days; a line it has not seen
+  is counted by the transform over its lookback window only (7 days), so it cannot pass there.
 - **Source models:** `int_forecast_grid`, `int_forecast_targets`, `int_forecast_line_features`,
   `int_forecast_alert_captures`, `fct_reconstructed_arrivals`, `fct_headways`,
   `fct_stop_predictions`, `int_scheduled_stop_times`, `int_trip_stop_distances`.

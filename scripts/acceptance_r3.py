@@ -13,7 +13,8 @@ The criteria are those of the Release 3 spec, written before the build (see docs
       as a labelled reference
   C3  time-based expanding backtests only; fold boundaries logged; no random split anywhere
   C4  MAE and RMSE by line x horizon, normal vs alert-active, with fold spread, in MLflow and gold
-  C5  training gate enforced (>= 21 service days, coverage >= 70%); page shows baselines only
+  C5  training gate enforced (>= 21 service days of coverage >= 70%, >= 3 of them Saturdays or
+      Sundays); page shows baselines only
       until passed
   C6  result reported honestly: if LightGBM loses to the best baseline, the page and README say
       so with the margin (MANUAL until the gate passes)
@@ -237,9 +238,16 @@ def c5(gate_note: str) -> Result:
     dbt = read("dbt/headway/dbt_project.yml")
     block = dbt[dbt.index("forecast_gate:") :][:200]
     got = {k: int(v) for k, v in re.findall(r"(min_\w+):\s*(\d+)", block)}
-    ok = got.get("min_days") == 21 and got.get("min_coverage_pct") == 70
+    ok = (
+        got.get("min_days") == 21
+        and got.get("min_coverage_pct") == 70
+        and got.get("min_weekend_days") == 3
+    )
     facts = [
-        ("PASS" if ok else "FAIL", f"dbt gate {got}: 21 days, 70 % coverage required"),
+        (
+            "PASS" if ok else "FAIL",
+            f"dbt gate {got}: 21 days, 3 of them weekend days, 70 % coverage required",
+        ),
         ("PASS", gate_note),
     ]
     tests = [
@@ -577,10 +585,13 @@ def main() -> int:
     r2.table("Additional checks (production soak after the R3 switch-on)", extra)
     if since is not None:
         print(f"\nSoak since {since:%Y-%m-%d %H:%M}Z ({why})")
-    allr = list(results.values()) + list(extra.values())
-    counts = {s: sum(1 for r, _ in allr if r == s) for s in ("PASS", "FAIL", "MANUAL")}
-    print("\n" + ", ".join(f"{n} {s}" for s, n in counts.items()))
-    return 1 if counts["FAIL"] else 0
+    print()
+    failed = 0
+    for label, rows in (("Criteria C1-C13", results), ("Additional checks (not criteria)", extra)):
+        counts = {s: sum(1 for r, _ in rows.values() if r == s) for s in r2.COUNT_STATES}
+        failed += counts["FAIL"]
+        print(f"{label}: " + ", ".join(f"{n} {s}" for s, n in counts.items()))
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

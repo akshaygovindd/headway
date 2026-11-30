@@ -689,6 +689,9 @@ def ingest_polls(s3: Any, raw: str) -> Result:
 # --- main ----------------------------------------------------------------------------------
 
 
+COUNT_STATES = ("PASS", "FAIL", "MANUAL")
+
+
 def table(title: str, results: dict[str, Result], key: Callable[[str], Any] = str) -> None:
     print(f"\n{title}")
     print(f"{'Test':<6} {'Result':<7} Detail")
@@ -750,10 +753,13 @@ def main() -> int:
 
     table("Release 2 acceptance B1-B12", b, key=lambda n: int(n[1:]))
     table("Additional checks (operational; not part of B1-B12)", extra)
-    allr = list(b.values()) + list(extra.values())
-    counts = {s: sum(1 for r, _ in allr if r == s) for s in ("PASS", "FAIL", "MANUAL")}
-    print("\n" + ", ".join(f"{n} {s}" for s, n in counts.items()))
-    return 1 if counts["FAIL"] else 0
+    print()
+    failed = 0
+    for label, rows in (("Criteria B1-B12", b), ("Additional checks (not criteria)", extra)):
+        counts = {s: sum(1 for r, _ in rows.values() if r == s) for s in COUNT_STATES}
+        failed += counts["FAIL"]
+        print(f"{label}: " + ", ".join(f"{n} {s}" for s, n in counts.items()))
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

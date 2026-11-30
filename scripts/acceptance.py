@@ -410,7 +410,7 @@ def main() -> int:
     for name, (status, detail) in results.items():
         print(f"{name:<5} {status:<7} {detail}")
     counts = {s: sum(1 for r, _ in results.values() if r == s) for s in ("PASS", "FAIL", "MANUAL")}
-    print("\n" + ", ".join(f"{n} {s}" for s, n in counts.items()))
+    print("\nCriteria A1-A12: " + ", ".join(f"{n} {s}" for s, n in counts.items()))
 
     if not args.no_write:
         written = write_measurements(measure_latency(), measure_cost(cost_rows))
