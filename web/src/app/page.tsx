@@ -10,7 +10,7 @@ import { checksSummary } from "@/lib/checks";
 import { capturePct } from "@/lib/heartbeat";
 import { lineDisruptionHeader } from "@/lib/network";
 import { heroRuns, heroSentence } from "@/lib/hero";
-import { shown } from "@/lib/map";
+import { REPO_URL, shown } from "@/lib/map";
 import { homeData, openIncidentsByLine, thresholds, withheldWhy } from "@/lib/site-data";
 import { hhmmET } from "@/lib/time";
 
@@ -83,6 +83,15 @@ export default async function Home() {
       <h1 className="hero mt-2 text-2xl leading-snug sm:text-3xl" data-testid="hero">
         {heroRuns(hero).map((r, i) => (r.bold ? <strong key={i} className="font-bold">{r.text}</strong> : <span key={i}>{r.text}</span>))}
       </h1>
+
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted" data-testid="builder">
+        <span>Built by Akshay Govind · data engineering &amp; analytics engineering</span>
+        <span className="flex flex-wrap gap-x-4">
+          <Link href="/data" className="tap">Explore the data</Link>
+          <Link href="/how-we-measure" className="tap">How it&apos;s built</Link>
+          <a href={REPO_URL} className="tap">GitHub</a>
+        </span>
+      </p>
 
       <p className="mt-4 max-w-3xl text-base text-muted" data-testid="how-it-works">
         <strong className="font-semibold text-fg">How Headway works.</strong> Headway reads the MBTA&apos;s public real-time feeds every minute and compares where trains actually were with the schedule and with the MBTA&apos;s own predictions. Every number shows how much of the service it could observe, and a number backed by under half of it is withheld rather than guessed. Hours when Headway&apos;s own collection was down are marked and never counted against the trains.{" "}

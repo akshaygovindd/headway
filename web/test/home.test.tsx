@@ -26,6 +26,19 @@ describe("home page", () => {
     expect(screen.getByRole("heading", { level: 1 })).toBe(screen.getByTestId("hero"));
   });
 
+  it("shows a compact builder line with three links on the first screen", async () => {
+    await home();
+    const b = screen.getByTestId("builder");
+    expect(b).toHaveTextContent("Built by Akshay Govind · data engineering & analytics engineering");
+    expect(within(b).getByRole("link", { name: "Explore the data" })).toHaveAttribute("href", "/data");
+    expect(within(b).getByRole("link", { name: "How it's built" })).toHaveAttribute("href", "/how-we-measure");
+    expect(within(b).getByRole("link", { name: "GitHub" })).toHaveAttribute("href", expect.stringContaining("github.com/"));
+    // It follows the hero and comes before the long explanation.
+    const hero = screen.getByTestId("hero");
+    expect(hero.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(b.compareDocumentPosition(screen.getByTestId("how-it-works")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("lists the lines in fixed order with Red withheld and the others as measured", async () => {
     await home();
     const cards = within(screen.getByRole("list", { name: "Lines" })).getAllByRole("listitem");
