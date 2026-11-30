@@ -28,7 +28,9 @@ export function slug(path, search = "") {
 export function respond(path, search = "") {
   const name = `${slug(path, search)}.json`;
   // MOCK_SLOW_ZONES=not-captured: the real snapshot's state (no official list captured yet, nothing flagged).
-  const skipSynthetic = process.env.MOCK_SLOW_ZONES === "not-captured" && name.startsWith("slow-zones");
+  // MOCK_REAL_ONLY=1: no synthetic edge state at all, only what the API answers over the real gold snapshot.
+  const skipSynthetic =
+    process.env.MOCK_REAL_ONLY === "1" || (process.env.MOCK_SLOW_ZONES === "not-captured" && name.startsWith("slow-zones"));
   for (const sub of skipSynthetic ? ["real"] : ["synthetic", "real"]) {
     if (existsSync(`${dir}${sub}/${name}`)) {
       const doc = JSON.parse(readFileSync(`${dir}${sub}/${name}`, "utf8"));

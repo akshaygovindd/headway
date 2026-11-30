@@ -49,6 +49,24 @@ jobs:
       - run: npm test
       - name: Build against the mock API fixtures
         run: npm run build:mock
+
+  # Browser checks as their own job: Chromium at 375 and 1440 px, axe on every page, against the
+  # fixtures that the real API wrote over the frozen real-gold snapshot (tests/fixtures/gold_snapshot,
+  # derived gold only: its README). First with no synthetic edge state at all, then the full suite,
+  # which adds the few hand-made states the snapshot cannot show (web/test/fixtures/synthetic).
+  web-e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
       - name: Cache the Playwright browser
         uses: actions/cache@v4
         with:
@@ -56,8 +74,19 @@ jobs:
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
       - name: Install Chromium only (system libraries too)
         run: npx playwright install --with-deps chromium
-      - name: Browser checks (page width at 375 and 1440, layout, 404, console errors)
-        run: npm run test:e2e
+      - name: Build and check against the real snapshot only (no synthetic state)
+        run: npm run build:mock && npm run test:e2e:real
+        env:
+          MOCK_REAL_ONLY: "1"
+      - name: Build and check the full suite (real snapshot plus the labelled synthetic states)
+        run: npm run build:mock && npm run test:e2e
+      - name: Keep the failure traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: web/test-results
+          if-no-files-found: ignore
 
   tf-validate:
     runs-on: ubuntu-latest

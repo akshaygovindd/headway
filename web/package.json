@@ -15,6 +15,7 @@
     "build:mock": "node scripts/with-mock-api.mjs next build",
     "e2e:install": "playwright install chromium",
     "test:e2e": "playwright test",
+    "test:e2e:real": "MOCK_REAL_ONLY=1 playwright test e2e/pages.spec.ts e2e/axe-all-pages.spec.ts e2e/titles.spec.ts e2e/layout.spec.ts e2e/phone.spec.ts e2e/polish.spec.ts",
     "ci": "npm run lint && npm run typecheck && npm run contracts:check && npm run fixtures:check && npm run api-types:check && npm test && npm run build:mock && npm run e2e:install && npm run test:e2e",
     "contracts": "node scripts/build-contracts.mjs && uv run --project .. python ../scripts/export_freshness_rule.py",
     "contracts:check": "node scripts/build-contracts.mjs --check && uv run --project .. python ../scripts/export_freshness_rule.py --check",
