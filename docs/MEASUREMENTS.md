@@ -682,6 +682,80 @@ better than real ones, the runner is x86_64 and the container arm64, and a runne
 The job also has not run on GitHub: the first `workflow_dispatch` after the role exists is the real
 measurement.
 
+## API load and cold start (local, 30 Nov 2026)
+
+`scripts/load_api.py` over a read-only copy of the production gold taken **30 Nov 2026 20:27Z**
+(25 tables, run `7c8d023d`, `aws s3 sync` of the public bucket's `gold/`, 1.3 MB): the API as a
+fresh uvicorn process (the app the Lambda runs through Mangum, with the Lambda's warm-copy cache:
+`scripts/load_api_app.py`), an **open-loop** load, requests leave on schedule whether or not earlier
+ones came back, cycling through 41 endpoints so each gets an equal share. A burst of 20 requests
+at once (API Gateway's burst limit), then 60 s at **10 requests/s** (the production throttle) and 60 s
+at **30 requests/s** (three times it). Laptop (arm64), one worker, loopback.
+
+| Load | Requests | Errors (5xx, timeout) | 404 `not_available` | p50 ms | p95 ms | p99 ms | max ms | Peak RSS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 req/s | 620 | 0 (0.0 %) | 301 | 7.6 | 51.3 | 79.8 | 90.5 | 124 MB |
+| 30 req/s | 1820 | 0 (0.0 %) | 887 | 4.4 | 46.3 | 75.2 | 96.3 | 136 MB |
+
+**Cold start of a fresh process:** 0.23 s from the process starting to listening; the first data request
+35 ms (it copies the tables into the warm copy: from local disk here, from S3 on the Lambda) and the next
+22 ms; 84 MB resident after the first request. This is a Python process, not a Lambda
+cold start: the container image start and the Lambda init are not included.
+
+Per endpoint, p50 / p95 / p99 in ms at 10 and at 30 requests/s (the status codes seen):
+
+| Endpoint | Codes | 10 req/s | 30 req/s |
+| --- | --- | --- | --- |
+| `/v1/accessibility` | 404 | 5.9 / 62.1 / 62.1 | 5.2 / 6.7 / 75.8 |
+| `/v1/forecast/Blue` | 404 | 5.7 / 62.6 / 62.6 | 4 / 5 / 76.2 |
+| `/v1/forecast/Orange` | 404 | 5.8 / 62.5 / 62.5 | 2.9 / 4.1 / 75.6 |
+| `/v1/forecast/Red` | 404 | 5.2 / 63.5 / 63.5 | 1.5 / 2.3 / 75.2 |
+| `/v1/incidents` | 404 | 5.5 / 61.8 / 61.8 | 3 / 3.9 / 75.5 |
+| `/v1/lines` | 200 | 47.2 / 90.5 / 90.5 | 46.7 / 53.6 / 96.3 |
+| `/v1/lines/Blue/accuracy` | 200 | 24.3 / 38.1 / 38.1 | 15.3 / 17 / 17.8 |
+| `/v1/lines/Blue/countdown` | 200 | 30.5 / 32.9 / 32.9 | 14.1 / 16.2 / 18.7 |
+| `/v1/lines/Blue/disruptions` | 404 | 4.7 / 6.8 / 6.8 | 1.6 / 2.5 / 2.8 |
+| `/v1/lines/Blue/headways` | 200 | 27.7 / 36.6 / 36.6 | 14.2 / 15.9 / 19.3 |
+| `/v1/lines/Blue/marey` | 404 | 5.7 / 18.7 / 18.7 | 1.2 / 2.2 / 3.2 |
+| `/v1/lines/Blue/reliability` | 200 | 49.7 / 55 / 55 | 38.3 / 43.7 / 44.6 |
+| `/v1/lines/Blue/segments` | 404 | 4.5 / 7.7 / 7.7 | 1.2 / 1.9 / 6.4 |
+| `/v1/lines/Blue/spacing-by-hour` | 200 | 33.8 / 38 / 38 | 25 / 28.5 / 30.4 |
+| `/v1/lines/Blue/trip-time` | 404 | 5.3 / 6.7 / 6.7 | 1.5 / 2.3 / 2.7 |
+| `/v1/lines/Orange/accuracy` | 200 | 26.3 / 35.3 / 35.3 | 16.4 / 18.4 / 18.6 |
+| `/v1/lines/Orange/countdown` | 200 | 29.5 / 32.5 / 32.5 | 14.7 / 18 / 20 |
+| `/v1/lines/Orange/disruptions` | 404 | 5.4 / 17.2 / 17.2 | 1.6 / 2.2 / 9.2 |
+| `/v1/lines/Orange/headways` | 200 | 28.4 / 33.5 / 33.5 | 14.6 / 17 / 21.1 |
+| `/v1/lines/Orange/marey` | 404 | 5.2 / 7.1 / 7.1 | 1.4 / 2.2 / 2.6 |
+| `/v1/lines/Orange/reliability` | 200 | 47.8 / 54.7 / 54.7 | 43.4 / 48.1 / 49 |
+| `/v1/lines/Orange/segments` | 404 | 4.3 / 6.1 / 6.1 | 1.3 / 1.8 / 2.4 |
+| `/v1/lines/Orange/spacing-by-hour` | 200 | 33.6 / 45.4 / 45.4 | 25.4 / 29.7 / 30.1 |
+| `/v1/lines/Orange/trip-time` | 404 | 5.6 / 7 / 7 | 1.6 / 2.3 / 2.3 |
+| `/v1/lines/Red/accuracy` | 200 | 25.2 / 78.7 / 78.7 | 19.2 / 26 / 91.3 |
+| `/v1/lines/Red/countdown` | 200 | 30.5 / 79.8 / 79.8 | 16.5 / 19.8 / 90.4 |
+| `/v1/lines/Red/disruptions` | 404 | 4.9 / 12.9 / 12.9 | 1.6 / 2.3 / 3.2 |
+| `/v1/lines/Red/headways` | 200 | 27.9 / 80.4 / 80.4 | 18 / 20.9 / 84.8 |
+| `/v1/lines/Red/marey` | 404 | 5.6 / 76 / 76 | 1.6 / 2.6 / 81.9 |
+| `/v1/lines/Red/reliability` | 200 | 48.5 / 81.5 / 81.5 | 50.5 / 56.1 / 96.3 |
+| `/v1/lines/Red/segments` | 404 | 4.8 / 63.3 / 63.3 | 1.4 / 2.4 / 74 |
+| `/v1/lines/Red/spacing-by-hour` | 200 | 33.5 / 45.4 / 45.4 | 28.8 / 35.5 / 39.4 |
+| `/v1/lines/Red/trip-time` | 404 | 5.8 / 76.4 / 76.4 | 2.2 / 3.6 / 80.9 |
+| `/v1/lines/Red/trip-time-budget` | 404 | 5.8 / 7.6 / 7.6 | 2.4 / 3.8 / 4.2 |
+| `/v1/meta` | 200 | 6.2 / 78.9 / 78.9 | 1.8 / 11.3 / 87.2 |
+| `/v1/metrics` | 200 | 4.7 / 78.3 / 78.3 | 1.5 / 2.1 / 86.7 |
+| `/v1/pipeline/checks` | 200 | 34 / 80 / 80 | 28.1 / 39.1 / 92.8 |
+| `/v1/pipeline/health` | 200 | 37 / 79.9 / 79.9 | 35.7 / 42.2 / 87.8 |
+| `/v1/pipeline/heartbeat` | 404 | 4.5 / 62.2 / 62.2 | 2.2 / 3.4 / 75.4 |
+| `/v1/slo` | 200 | 25.1 / 80.2 / 80.2 | 17.4 / 20.2 / 88.7 |
+| `/v1/slow-zones` | 404 | 5.8 / 62.7 / 62.7 | 4 / 5.2 / 75.6 |
+
+The 404s are the endpoints whose tables the production export lacks (Releases 3 and 4 are off in
+the export read): `{"error": "not_available", "status": "unavailable"}`, documented; they are
+counted apart from errors. No request failed at either rate. **What this does not show:**
+API Gateway's throttle (here nothing is refused: at 30 requests/s a real gateway would answer 429
+to the excess), the Lambda's CPU (1024 MB is about 0.6 vCPU, this machine has far more, so the
+Lambda's latencies will be higher), the S3 download of the cold start, and a Lambda cold start. The
+first real numbers are the access log of the deployed API (`latency_ms`) after the first day.
+
 ## Vehicle poll timing: measured, and after the spacing guard (2026-11-28)
 
 Measured read-only from the raw manifests of **27 Nov 2026 (UTC), all 1,440 minutes**
