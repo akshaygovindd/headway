@@ -429,6 +429,6 @@ Format, one entry per drill, newest last:
 - **Fix:** the test compares only service days the staged manifests cover completely
   (`manifest_window_start`, the same rule as `lookback_filter`). A closed day inside the window is
   still compared against history; the older days are guarded by the run that wrote them.
-- **Guard:** `tests/simulations/test_slo_window.py` reproduces the production rows (history 924 of
+- **Guard:** `tests/simulations/test_feed_down.py` reproduces the production rows (history 924 of
   925 for a day the window cuts) and shows a wrong history figure inside the window still fails.
 
