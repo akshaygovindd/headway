@@ -783,9 +783,16 @@ def _prefetch(s3: Any, lookback: int, now: datetime) -> dict[str, Any] | None:
         return None
 
 
-def _provenance_variables(run_id: str | None) -> dict[str, str]:
+def _provenance_variables(run_id: str | None) -> dict[str, Any]:
     """The manifest's run_id and git_sha: the sha is baked into the image at build time."""
-    out: dict[str, str] = {}
+    out: dict[str, Any] = {}
+    if publish.r2_enabled():
+        # The metric version of every versioned table: the history aggregates and the closed-day
+        # facts they are built from (the models only exist with Release 2).
+        out["manifest_metric_versions"] = {
+            **history.table_versions(),
+            **facts_state.FACT_VERSIONS,
+        }
     if run_id:
         out["run_id"] = run_id
     sha = os.environ.get("HEADWAY_GIT_SHA", "").strip()

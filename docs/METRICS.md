@@ -161,8 +161,8 @@ generated from it (`web/src/data/freshness-rule.json`), so the two cannot disagr
 examples: [API.md](API.md#status).
 
 The export's `manifest.json` records where the numbers came from: `exported_at`, `run_id`,
-`git_sha` (baked into the transform image at build time), `metric_versions` (per exported table,
-for the history-backed aggregates) and `data_as_of`, the newest captured minute behind the export
+`git_sha` (baked into the transform image at build time), `metric_versions` (every versioned table:
+the history-backed aggregates and the closed-day facts they are built from) and `data_as_of`, the newest captured minute behind the export
 (cut at the SLO's `slo_as_of`, 30 minutes before the run, so its age is not a freshness measure).
 The site's "How this was measured" dialog shows them.
 

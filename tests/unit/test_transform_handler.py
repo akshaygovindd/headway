@@ -924,6 +924,7 @@ def test_a_clean_run_emits_zero_failed_data_tests(
 def test_provenance_variables_carry_the_run_id_and_the_baked_sha(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("HEADWAY_ENABLE_R2", "false")
     monkeypatch.setenv("HEADWAY_GIT_SHA", "abc1234")
     assert handler._provenance_variables("r1") == {"run_id": "r1", "git_sha": "abc1234"}
     assert handler._provenance_variables(None) == {"git_sha": "abc1234"}
@@ -931,3 +932,20 @@ def test_provenance_variables_carry_the_run_id_and_the_baked_sha(
     assert handler._provenance_variables("r1") == {"run_id": "r1"}
     monkeypatch.delenv("HEADWAY_GIT_SHA")
     assert handler._provenance_variables(None) == {}
+
+
+def test_manifest_versions_cover_the_history_tables_and_every_closed_day_fact(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from headway_transform import facts_state
+
+    monkeypatch.setenv("HEADWAY_ENABLE_R2", "true")
+    versions = handler._provenance_variables("r1")["manifest_metric_versions"]
+    assert versions == {**history.table_versions(), **facts_state.FACT_VERSIONS}
+    for fact in ("int_vehicle_stop_events", "fct_reconstructed_arrivals", "fct_headways",
+                 "fct_stop_predictions"):  # fmt: skip
+        assert versions[fact] == facts_state.FACT_VERSIONS[fact]
+    assert versions["agg_headway_adherence_daily"] == history.ARRIVAL_TIMES_VERSION
+    # without Release 2 the facts are not built: no versions are claimed
+    monkeypatch.setenv("HEADWAY_ENABLE_R2", "false")
+    assert "manifest_metric_versions" not in handler._provenance_variables("r1")

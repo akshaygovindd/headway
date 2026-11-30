@@ -174,6 +174,36 @@ def test_manifest_provenance_fields(gold: Path) -> None:
     assert datetime.strptime(manifest["data_as_of"], "%Y-%m-%dT%H:%M:00Z")
 
 
+def test_manifest_metric_versions_include_the_closed_day_facts(
+    tmp_path: Path, gold_r2: Path
+) -> None:
+    """The export run with the version var the transform passes: the history tables and the
+    closed-day facts both land in the manifest (the demo build passes none, so its manifest has
+    null). Reuses the demo's database; only the export runs."""
+    import subprocess
+
+    spec = importlib.util.spec_from_file_location("build_demo", ROOT / "scripts" / "build_demo.py")
+    assert spec is not None and spec.loader is not None
+    demo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+    out_dir = gold_r2.parents[2]  # <out>/public/<city>/gold
+    versions = {"agg_ett_daily": 4, "fct_reconstructed_arrivals": 3, "fct_headways": 3}
+    target = tmp_path / "gold"
+    target.mkdir()
+    env = demo._env(
+        HEADWAY_DUCKDB_PATH=str(out_dir / "headway.duckdb"),
+        HEADWAY_ENABLE_R2="true", HEADWAY_ENABLE_R3="true", HEADWAY_ENABLE_R4="true",
+    )  # fmt: skip
+    run_vars = json.dumps({"curated_root": str(out_dir / "replay"),
+                           "manifest_metric_versions": versions})  # fmt: skip
+    subprocess.run(
+        [*demo.DBT, "run-operation", "export_gold", *demo.DBT_ARGS, "--vars", run_vars,
+         "--args", json.dumps({"target_dir": str(target)})],
+        cwd=ROOT, env=env, check=True, capture_output=True,
+    )  # fmt: skip
+    assert json.loads((target / "manifest.json").read_text())["metric_versions"] == versions
+
+
 def test_route_shapes_are_subway_only_with_colours(gold: Path) -> None:
     rows = _table(gold, "route_shapes")
     assert rows

@@ -10,8 +10,8 @@ nothing is selected or anonymised. Rebuild the web fixtures afterwards: ``npm ru
 An export written before the provenance fields (Release 2 and earlier) lacks ``data_as_of`` and
 ``metric_versions``; both are derived from the snapshot's own data and code, never invented:
 ``data_as_of`` is the newest ``scheduled_at`` of ``agg_pipeline_health`` (the newest captured
-minute) and ``metric_versions`` is ``history.table_versions()`` for the kept tables. ``run_id`` and
-``git_sha`` are unknown for such an export and stay null (the web's synthetic fixtures cover the
+minute) and ``metric_versions`` is ``history.table_versions()`` plus the closed-day
+``FACT_VERSIONS``. ``run_id`` and ``git_sha`` are unknown for such an export and stay null (the web's synthetic fixtures cover the
 populated case). ``--enrich`` applies this to the committed snapshot in place.
 """
 
@@ -25,7 +25,7 @@ import duckdb
 from headway_api import queries
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dbt"))
-from headway_transform import history  # noqa: E402
+from headway_transform import facts_state, history  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / "tests" / "fixtures" / "gold_snapshot" / "gold"
@@ -67,8 +67,7 @@ def _with_provenance(dest: Path, manifest: dict[str, object]) -> dict[str, objec
         ).fetchone()
         out["data_as_of"] = newest[0] if newest else None
     if out.get("metric_versions") is None:
-        versions = history.table_versions()
-        out["metric_versions"] = {t: versions[t] for t in sorted(kept) if t in versions}
+        out["metric_versions"] = {**history.table_versions(), **facts_state.FACT_VERSIONS}
     return out
 
 

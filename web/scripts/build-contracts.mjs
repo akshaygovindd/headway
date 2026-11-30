@@ -27,7 +27,7 @@ const MANIFEST_FIELDS = [
   ["data_as_of", "string, UTC | null", "The newest captured minute behind the export (cut 30 minutes before the run). Shown, never judged."],
   ["run_id", "string | null", "The transform run that wrote the export. Null for a local export."],
   ["git_sha", "string | null", "The commit of the image that built it, baked in at build time. Null for a local export."],
-  ["metric_versions", "object | null", "Metric version of each exported table that has one (the history-backed aggregates); other tables are not listed."],
+  ["metric_versions", "object | null", "Metric version of every table the run versions: the history-backed aggregates and the closed-day facts they are built from (fct_reconstructed_arrivals, fct_headways, ...), which are not exported themselves."],
   ["row_counts", "object", "Rows per exported table."],
   ["column_types", "object", "The real Parquet column type of every column of every table."],
 ];

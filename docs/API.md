@@ -29,7 +29,9 @@ data is already public. Examples use `$API` for the base URL (`terraform output 
   `no_trips`, ...).
 - **Provenance:** `run_id` (the transform run) and `git_sha` (the commit of the image that built
   the export) come from the export's `manifest.json`; `metric_versions` lists the version of each
-  table of this response that has one (the history-backed aggregates). `data_as_of` is the newest
+  table of this response that has one (the history-backed aggregates); `/v1/meta` lists every
+  version the run knows, including the closed-day facts (`fct_reconstructed_arrivals`,
+  `fct_headways`, ...). `data_as_of` is the newest
   captured minute behind the export. All of them are `null` (or `{}`) for an export that predates
   them. `/v1/meta` returns the same block for the whole export.
 - **Withholding:** a value from a row whose coverage is under 50% is `null`, with `withheld_reason`

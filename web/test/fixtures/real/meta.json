@@ -51,7 +51,21 @@
     "data_as_of": "2026-11-27T03:39:00Z",
     "exported_at": "2026-11-27T04:22:48Z",
     "git_sha": null,
-    "metric_versions": {},
+    "metric_versions": {
+     "agg_actual_deviation_daily": 4,
+     "agg_actual_deviation_hourly": 4,
+     "agg_arrival_reconstruction_daily": 4,
+     "agg_countdown_accuracy_daily": 4,
+     "agg_ett_daily": 4,
+     "agg_headway_adherence_daily": 4,
+     "agg_prediction_accuracy_daily": 4,
+     "agg_slo_daily": 4,
+     "agg_stop_deviation_daily": 1,
+     "fct_headways": 3,
+     "fct_reconstructed_arrivals": 3,
+     "fct_stop_predictions": 1,
+     "int_vehicle_stop_events": 1
+    },
     "run_id": null
    },
    "tables_in_export": [

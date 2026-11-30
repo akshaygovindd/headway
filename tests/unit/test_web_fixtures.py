@@ -103,3 +103,18 @@ def test_fixtures_do_not_depend_on_the_host_timezone(
         time.tzset()
     stale = [n for n, text in files.items() if (bwf.OUT / n).read_text() != text]
     assert not stale, stale[:5]
+
+
+def test_the_real_snapshot_manifest_versions_every_table_the_run_versions() -> None:
+    """The committed snapshot's metric_versions are the code's: history aggregates and facts."""
+    import json
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(root / "dbt"))
+    from headway_transform import facts_state, history
+
+    manifest = json.loads((root / "tests/fixtures/gold_snapshot/gold/manifest.json").read_text())
+    assert manifest["metric_versions"] == {**history.table_versions(), **facts_state.FACT_VERSIONS}
+    assert manifest["metric_versions"]["fct_headways"] == facts_state.FACT_VERSIONS["fct_headways"]

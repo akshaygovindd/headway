@@ -15,8 +15,9 @@
   `dbt build`). metrics_as_of is the start of the latest service hour in
   agg_line_reliability_hourly, in UTC.
   Provenance: run_id and git_sha come from the vars of the transform run (null for a local export),
-  metric_versions lists the metric version of each exported table that has one (the history-backed
-  aggregates, from the metric_versions var), and data_as_of is the newest captured minute behind
+  metric_versions lists the metric version of every table the run versions: the history-backed
+  aggregates and the closed-day facts (FACT_VERSIONS) they are built from (the
+  manifest_metric_versions var), and data_as_of is the newest captured minute behind
   the export: the latest manifest minute, cut at slo_as_of when the run sets it (the same cut as
   the capture SLO), null when there is no capture manifest.
 #}
@@ -149,12 +150,11 @@
         ) from {{ ref('stg_manifests') }}
     {% endset %}
     {% set data_as_of = run_query(data_as_of_sql).columns[0].values()[0] %}
-    {% set versions = var('metric_versions', {}) %}
+    {# every version the run knows: the history aggregates and the closed-day facts they read #}
+    {% set versions = var('manifest_metric_versions', {}) %}
     {% set version_pairs = [] %}
-    {% for name in counts %}
-        {% if name in versions %}
-            {% do version_pairs.append("'" ~ name ~ "': " ~ versions[name] | int) %}
-        {% endif %}
+    {% for name, version in versions.items() %}
+        {% do version_pairs.append("'" ~ name ~ "': " ~ version | int) %}
     {% endfor %}
     {% set run_id = var('run_id', none) %}
     {% set git_sha = var('git_sha', none) %}
