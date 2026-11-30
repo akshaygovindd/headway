@@ -1,0 +1,71 @@
+unit_tests:
+  # Regression fixtures for production bugs (tests/regressions/README.md maps each bug to its
+  # fixture). Each is small and fails on the behaviour it was written for.
+  - name: regression_trip_time_median_is_rounded_like_its_p95
+    config:
+      tags: [r4]
+    description: >-
+      Two trips of 600.04 s. The median was published unrounded (600.04) beside a p95 rounded to
+      one decimal (600.0), so the median read above the p95 and the quantile-order invariant failed
+      (c71c50d). Both are rounded the same way.
+    model: agg_trip_time_budget
+    given:
+      - input: ref('int_window_hours')
+        rows:
+          - {window_label: last_24h, service_date: "2026-11-23", hour_local: 7}
+          - {window_label: last_24h, service_date: "2026-11-23", hour_local: 8}
+      - input: ref('int_stop_stations')
+        rows:
+          - {stop_id: s1, station_id: place-a, station_name: Alpha}
+          - {stop_id: s2, station_id: place-b, station_name: Beta}
+      - input: ref('int_scheduled_stop_times')
+        rows:
+          - {trip_instance_key: "T1", service_date: "2026-11-23", line: Red, direction_id: 0, stop_id: s1, stop_sequence: 1, scheduled_arrival_ts: "2026-11-23 12:50:00+00", hour_local: 7}
+          - {trip_instance_key: "T1", service_date: "2026-11-23", line: Red, direction_id: 0, stop_id: s2, stop_sequence: 2, scheduled_arrival_ts: "2026-11-23 13:00:00+00", hour_local: 8}
+          - {trip_instance_key: "T2", service_date: "2026-11-23", line: Red, direction_id: 0, stop_id: s1, stop_sequence: 1, scheduled_arrival_ts: "2026-11-23 12:50:00+00", hour_local: 7}
+          - {trip_instance_key: "T2", service_date: "2026-11-23", line: Red, direction_id: 0, stop_id: s2, stop_sequence: 2, scheduled_arrival_ts: "2026-11-23 13:00:00+00", hour_local: 8}
+      - input: ref('int_usable_arrivals')
+        rows:
+          - {trip_instance_key: "T1", segment: 0, stop_sequence: 1, arrival_ts: "2026-11-23 12:50:00+00", scheduled_arrival_ts: "2026-11-23 12:50:00+00"}
+          - {trip_instance_key: "T1", segment: 0, stop_sequence: 2, arrival_ts: "2026-11-23 13:00:00.04+00", scheduled_arrival_ts: "2026-11-23 13:00:00+00"}
+          - {trip_instance_key: "T2", segment: 0, stop_sequence: 1, arrival_ts: "2026-11-23 12:50:00+00", scheduled_arrival_ts: "2026-11-23 12:50:00+00"}
+          - {trip_instance_key: "T2", segment: 0, stop_sequence: 2, arrival_ts: "2026-11-23 13:00:00.04+00", scheduled_arrival_ts: "2026-11-23 13:00:00+00"}
+      - input: ref('int_hour_flags')
+        rows:
+          - {service_date: "2026-11-23", hour_local: 7, data_outage: false}
+          - {service_date: "2026-11-23", hour_local: 8, data_outage: false}
+      - input: ref('int_disrupted_line_hours')
+        rows: []
+    expect:
+      rows:
+        - {line: Red, direction_id: 0, from_station_id: place-a, to_station_id: place-b, n_trips: 2, median_s: 600.0, p95_s: 600.0}
+
+  - name: regression_headway_per_trip_stop_when_a_trip_id_is_reused
+    config:
+      tags: [r2]
+    description: >-
+      Train A (14:00) and train B (14:05) at s2, scheduled five minutes apart. B's trip id is reused
+      by the vehicle two hours later (segment 1, 16:05) and both runs have neighbouring stops. The
+      reuse gave the trip stop two headways, so valid headways outnumbered the scheduled headways
+      they are covered against and coverage read above 100% (c71c50d). One headway per trip stop,
+      from the run nearest the schedule: B's segment 0.
+    model: fct_headways
+    given:
+      - input: ref('fct_reconstructed_arrivals')
+        rows:
+          - {line: "Red", direction_id: 0, service_date: "2026-11-22", segment: 0, trip_instance_key: "A|2026-11-22|08:00:00", stop_sequence: 2, stop_id: "s2", arrival_ts: "2026-11-22 14:00:00+00", confidence: "high", scheduled_arrival_ts: "2026-11-22 14:00:00+00"}
+          - {line: "Red", direction_id: 0, service_date: "2026-11-22", segment: 0, trip_instance_key: "A|2026-11-22|08:00:00", stop_sequence: 1, stop_id: "s1", arrival_ts: "2026-11-22 13:59:00+00", confidence: "low", scheduled_arrival_ts: "2026-11-22 13:59:00+00"}
+          - {line: "Red", direction_id: 0, service_date: "2026-11-22", segment: 0, trip_instance_key: "A|2026-11-22|08:00:00", stop_sequence: 3, stop_id: "s3", arrival_ts: "2026-11-22 14:01:00+00", confidence: "low", scheduled_arrival_ts: "2026-11-22 14:01:00+00"}
+          - {line: "Red", direction_id: 0, service_date: "2026-11-22", segment: 0, trip_instance_key: "B|2026-11-22|08:00:00", stop_sequence: 2, stop_id: "s2", arrival_ts: "2026-11-22 14:05:00+00", confidence: "high", scheduled_arrival_ts: "2026-11-22 14:05:00+00"}
+          - {line: "Red", direction_id: 0, service_date: "2026-11-22", segment: 0, trip_instance_key: "B|2026-11-22|08:00:00", stop_sequence: 1, stop_id: "s1", arrival_ts: "2026-11-22 14:04:00+00", confidence: "low", scheduled_arrival_ts: "2026-11-22 14:04:00+00"}
+          - {line: "Red", direction_id: 0, service_date: "2026-11-22", segment: 0, trip_instance_key: "B|2026-11-22|08:00:00", stop_sequence: 3, stop_id: "s3", arrival_ts: "2026-11-22 14:06:00+00", confidence: "low", scheduled_arrival_ts: "2026-11-22 14:06:00+00"}
+          - {line: "Red", direction_id: 0, service_date: "2026-11-22", segment: 1, trip_instance_key: "B|2026-11-22|08:00:00", stop_sequence: 2, stop_id: "s2", arrival_ts: "2026-11-22 16:05:00+00", confidence: "high", scheduled_arrival_ts: "2026-11-22 14:05:00+00"}
+          - {line: "Red", direction_id: 0, service_date: "2026-11-22", segment: 1, trip_instance_key: "B|2026-11-22|08:00:00", stop_sequence: 1, stop_id: "s1", arrival_ts: "2026-11-22 16:04:00+00", confidence: "low", scheduled_arrival_ts: "2026-11-22 14:04:00+00"}
+          - {line: "Red", direction_id: 0, service_date: "2026-11-22", segment: 1, trip_instance_key: "B|2026-11-22|08:00:00", stop_sequence: 3, stop_id: "s3", arrival_ts: "2026-11-22 16:06:00+00", confidence: "low", scheduled_arrival_ts: "2026-11-22 14:06:00+00"}
+      - input: ref('int_scheduled_stop_times')
+        rows:
+          - {trip_instance_key: "A|2026-11-22|08:00:00", stop_sequence: 2, stop_id: "s2", line: "Red", direction_id: 0, service_date: "2026-11-22", scheduled_arrival_ts: "2026-11-22 14:00:00+00"}
+          - {trip_instance_key: "B|2026-11-22|08:00:00", stop_sequence: 2, stop_id: "s2", line: "Red", direction_id: 0, service_date: "2026-11-22", scheduled_arrival_ts: "2026-11-22 14:05:00+00"}
+    expect:
+      rows:
+        - {to_trip_instance_key: "B|2026-11-22|08:00:00", to_segment: 0, stop_id: "s2", status: "valid", actual_headway_s: 300, scheduled_headway_s: 300}
