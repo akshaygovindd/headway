@@ -149,6 +149,8 @@ above. Status per item in [docs/STATUS.md](docs/STATUS.md#experimental).
   days with coverage of 70 % or more, of which at least 3 are Saturdays or Sundays (the days need not
   be consecutive; the model's margin over the baselines is reported, not a condition). No line has
   passed it ([METRICS](docs/METRICS.md)).
+- **Weekly training on GitHub Actions.** The training Lambda cannot hold a real 56-day window; the
+  workflow, its OIDC role and run record are built and measured on synthetic data, not deployed.
 - **Incident detection, alert matching, weather comparison.** Built; the alert hand check is pending.
 - **Alert classifier.** A pilot on 50 hand labels; nothing depends on it ([ALERT_CLASSIFIER](docs/ALERT_CLASSIFIER.md)).
 - **AI analyst and LLM incident summaries.** Five read-only tools over gold; tested with scripted

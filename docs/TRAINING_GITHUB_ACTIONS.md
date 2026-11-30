@@ -1,4 +1,14 @@
-# Weekly training on GitHub Actions (write-up, not deployed)
+# Weekly training on GitHub Actions (implemented 30 Nov, not deployed)
+
+**Status:** implemented on the `atomic-publish` branch and not deployed: `ml/headway_ml/train_job.py`,
+`.github/workflows/train.yml`, `infra/main/train_actions.tf` (OIDC role, plan only), the run record
+(`models/forecast/last_run.json`), the alarm `headway-train-job-failed` and the flag
+`training_host`. The sizing below is settled by a measurement on synthetic data at the real volume
+([MEASUREMENTS](MEASUREMENTS.md#training-on-a-github-actions-runner-measured-30-nov)): a 16 GB
+runner fits a 56-day window (7.4 GB resident), a 7 GB runner does not. How to switch it on and back:
+[DEPLOY](DEPLOY.md#training-on-github-actions-r3-nothing-is-deployed-by-the-repositorys-tests) and
+[RUNBOOK](RUNBOOK.md#training-job). The rest of this page is the original plan, kept for the
+reasoning; where it says "would", read "does".
 
 Why: the training Lambda still cannot hold a real window. The account caps Lambda memory at 3008 MB
 ([ADR-024](ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap)). Training used about 10 KB
@@ -25,9 +35,11 @@ in production, so nothing is failing; do not enable the Lambda schedule (`enable
   `infra/main/train.tf` (read `state/forecast_*`, read and write `mlflow/*` and `models/forecast/*`,
   nothing else). No long-lived keys in the repository.
 - **Failure signal:** a failed workflow run notifies the repository owner; the existing
-  `headway-train-errors` alarm no longer applies (it watches the Lambda), so the job also writes
-  `models/forecast/last_run.json` (status, examples, duration, git sha) and the SLO page can read
-  its age. Missing a week is harmless: the next run takes the same data plus one more week.
+  `headway-train-errors` alarm no longer applies (it watches the Lambda), so both hosts write
+  `models/forecast/last_run.json` (status, host, examples, duration, git sha, the run's URL, the
+  error), the transform turns it into `TrainJobFailed` every hour (a failed last run, or none for
+  9 days) and the alarm `headway-train-job-failed` watches that. The workflow's last step writes a
+  failed record when the process was killed before it could. Missing a week is harmless: the next run takes the same data plus one more week.
 - **Cost:** about 2 to 10 minutes of runner time a week. Data in: S3 to the runner, the closed-day
   parquet of 56 days (estimated tens to a few hundred MB: AWS data-transfer-out of a few cents a
   week). Terraform keeps the Lambda, its schedule and the alarm behind `enable_r3` so the
@@ -61,9 +73,10 @@ not a claim that the job fits.
 
 ## Rollout
 
-1. ~~Profile and cut copies (item 1), prove equal metrics~~ done. Re-run
-   `scripts/train_memory_proof.sh` at the real daily volume (about 90 k rows a day) to size the runner.
-2. Add `train_job.py`, the OIDC role in Terraform and the workflow; run it once by hand
-   (`workflow_dispatch`) and check `models/forecast/latest.json` and the MLflow run count.
-3. Keep `enable_r3` off for the Lambda; point the runbook's [Training job](RUNBOOK.md#training-job)
-   at the workflow.
+1. ~~Profile and cut copies (item 1), prove equal metrics~~ done. ~~Size the runner at the real daily
+   volume~~ done on synthetic data (`scripts/train_job_proof.sh`): 16 GB yes, 7 GB no.
+2. ~~Add `train_job.py`, the OIDC role in Terraform and the workflow~~ done, not deployed. Still to
+   do: run it once by hand (`workflow_dispatch`) and check `models/forecast/latest.json`, the run
+   record and the MLflow run count (DEPLOY).
+3. ~~Point the runbook's [Training job](RUNBOOK.md#training-job) at the workflow~~ done: one flag,
+   `training_host`, picks the host and disables the Lambda's schedule when it is `github_actions`.

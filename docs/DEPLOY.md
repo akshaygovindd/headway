@@ -490,6 +490,51 @@ Switch-on, Phase 3.4 (incidents, summaries, alert vs reality; built and smoke-te
    the Incidents page appears in the app. A failure of the step is logged and never fails the run.
 5. Once a few weeks of incidents exist, do the alert hand check: `docs/MEASUREMENTS.md`.
 
+### Training on GitHub Actions (R3; nothing is deployed by the repository's tests)
+
+The Lambda cannot hold a real training window (about 1.8 million examples fit 3,008 MB; a 56-day
+window is about 5 million). The `train` workflow runs the same code on a hosted runner; the
+measurement, on synthetic data at the real volume, is in
+[MEASUREMENTS](MEASUREMENTS.md#training-on-a-github-actions-runner-measured-30-nov): a 16 GB runner
+(any public repository's `ubuntu-latest`, this one) fits it with 7.4 GB resident, a 7 GB runner is
+killed. Everything below is `plan only` until you run it.
+
+**One flag:** `training_host = "lambda"` (default) or `"github_actions"` in `terraform.tfvars`. With
+`github_actions`, Terraform creates the GitHub OIDC provider (unless `github_oidc_provider_arn`
+names the account's existing one: `aws iam list-open-id-connect-providers`), the role
+`headway-train-actions-role` (trust: this repository's `main` branch only; permissions: read
+`state/forecast_*`, read and write `mlflow/*` and `models/forecast/*`, list those three prefixes,
+nothing else; no logging, no gold, no CloudWatch) and `headway-train-job-failed`, and **disables the
+Lambda's weekly schedule** (the function stays for a manual small run). Nothing exists without
+`enable_r3`.
+
+Order, after the R3 switch-on of step D is clean (the transform on an image that carries
+`headway_ml/run_record.py` emits the signal; the workflow file is already merged and is skipped until
+the role variable is set):
+
+1. `training_host = "github_actions"` and `make deploy`. Expected `terraform plan`: to add the OIDC
+   provider (if none), the role, its policy and the alarm; to change the scheduler (`state` to
+   `DISABLED`); `0 to destroy`. Stop on a destroy. (Reviewed with `make tf-validate`; the plan against
+   the real backend is run here.)
+2. Set the repository variables from the outputs (they are not secrets):
+   `gh variable set AWS_TRAIN_ROLE_ARN --body "$(terraform -chdir=infra/main output -raw train_actions_role_arn)"`
+   and `gh variable set RAW_BUCKET --body "$(terraform -chdir=infra/main output -raw raw_bucket)"`.
+   `TRAIN_RUNNER` is optional: a larger runner's label.
+3. First run by hand: `gh workflow run train.yml` then `gh run watch`. Check, in order: the log's
+   "Maximum resident set size" (the real peak; compare with 7.4 GB measured) and the job time
+   (record both in MEASUREMENTS with the date, run URL and commit); `aws s3 cp
+   s3://<raw>/models/forecast/last_run.json -` has `host: github_actions` and `status` `trained` or
+   `baselines_only` (no line has passed the gate yet: expected, with the reason per line in the
+   MLflow run); `models/forecast/latest.json` exists only if a line passed the gate; the MLflow run
+   count rose by one; `aws cloudwatch describe-alarms --alarm-names headway-train-job-failed` is OK
+   after the next hourly transform run.
+4. From then on Monday 06:00 UTC is automatic. Watch the first scheduled run; a failure alarms
+   ([RUNBOOK](RUNBOOK.md#alarm-headway-train-job-failed)).
+
+Back to the Lambda: `training_host = "lambda"` and `make deploy` (the schedule is enabled again, the
+role and the OIDC provider are removed; the repository variables can stay, the workflow then has no
+role to assume). A window of at most about 1.8 million examples only.
+
 ### AI analyst (Phase 3.5; nothing is deployed by the repository's tests)
 
 1. The transform image now carries `headway_mcp`; rebuild and push it (`make images-build`,

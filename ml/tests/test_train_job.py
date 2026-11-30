@@ -118,6 +118,25 @@ def test_record_failure_writes_a_failed_record_for_a_job_that_died(s3: Any) -> N
     assert rec["status"] == "failed" and rec["error"] == "the runner was killed"
 
 
+def test_record_failure_keeps_the_error_this_run_already_recorded(
+    s3: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setenv("GITHUB_RUN_ID", "7")
+
+    def boom(*a: Any) -> dict[str, Any]:
+        raise ValueError("no examples")
+
+    monkeypatch.setattr(train_handler, "_train", boom)
+    assert train_job.main([]) == 1
+    assert train_job.main(["--record-failure", "workflow run 7 failed"]) == 0
+    assert _record(s3)["error"] == "ValueError: no examples"  # the specific cause is kept
+    monkeypatch.setenv("GITHUB_RUN_ID", "8")  # a different run's record is replaced
+    assert train_job.main(["--record-failure", "workflow run 8 failed"]) == 0
+    assert _record(s3)["error"] == "workflow run 8 failed"
+
+
 def test_a_locked_run_is_not_a_failure(s3: Any, tmp_path: Path) -> None:
     s3store.Lock(s3, BUCKET).acquire()
     rec = train_job.run(s3, BUCKET, tmp_path / "job")

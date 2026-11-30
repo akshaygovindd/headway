@@ -430,6 +430,36 @@ Past incidents and their root causes are in [INCIDENTS.md](INCIDENTS.md); design
 - **Recovery:** the manual invoke returns a `status` (`trained`, `baselines_only` or `no_data`); the
   alarm returns to OK after an hour with no error.
 
+### Alarm: headway-train-job-failed
+
+- **Meaning:** the weekly training's run record (`models/forecast/last_run.json`, written by the
+  GitHub Actions job or by the Lambda) says the last run `failed`, or its last run finished more
+  than 9 days ago (`TrainJobFailed` of 1; the transform emits it every hour while R3 is on).
+  This is the job's counterpart of [headway-train-errors](#alarm-headway-train-errors), which only
+  sees the Lambda. Nothing live changes on a failed run: `models/forecast/latest.json` is written
+  only after a successful one.
+- **First 3 commands:**
+  ```sh
+  aws s3 cp s3://<raw>/models/forecast/last_run.json -          # status, host, error, workflow_run
+  gh run list --workflow train.yml --limit 5                    # the workflow's own history
+  gh run view <run id> --log-failed
+  ```
+  `error` is the exception of a failed run; `workflow_run` links its log. An `error` that says "the
+  runner was killed" or "failed before it wrote a record" means the process died (out of memory, a
+  cancelled run): open the log. A stale record with status `trained` means no run for 9 days: the
+  schedule stopped.
+- **Likely causes:** out of memory on the runner (the 56-day window measured on 30 Nov fits a
+  standard runner, see [MEASUREMENTS](MEASUREMENTS.md#training-on-a-github-actions-runner-measured-30-nov)); the
+  role cannot be assumed (`AWS_TRAIN_ROLE_ARN` unset or wrong, the trust is `main` only); GitHub paused
+  the schedule (a scheduled workflow stops after 60 days without repository activity); a held
+  `mlflow/train.lock` (a Lambda run in progress, or a run that died: stale after 90 minutes for the
+  job, 20 for the Lambda).
+- **Fix:** read the log and fix the cause; run it by hand: `gh workflow run train.yml` (or Actions,
+  Run workflow; `window_days` shortens the window). If the schedule stopped, enable the workflow
+  again on GitHub and dispatch once.
+- **Recovery:** the next successful run (`trained`, `baselines_only` or `no_data`) rewrites the
+  record; `TrainJobFailed` is 0 at the next transform run and the alarm clears after the hour.
+
 ### Budget forecast alert
 
 AWS Budgets also mails `budget_email` when the month's **forecast** passes USD 15, besides the
@@ -724,18 +754,38 @@ and `facts_written`.
 
 ## Training job
 
-The weekly forecast training (`headway-train`, only with `enable_r3`; ADR-019). Monday 06:00 UTC,
-no retry. It reads the closed service days the transform keeps in `s3://<raw>/state/forecast_*`,
+The weekly forecast training (only with `enable_r3`; ADR-019). Monday 06:00 UTC, no retry. **Where
+it runs is one flag, `training_host` in `terraform.tfvars`:**
+
+| `training_host` | Runs on | The Lambda's schedule | Alarm on failure |
+| --- | --- | --- | --- |
+| `lambda` (default) | the `headway-train` Lambda | enabled | [headway-train-errors](#alarm-headway-train-errors) and [headway-train-job-failed](#alarm-headway-train-job-failed) |
+| `github_actions` | the `train` workflow (`.github/workflows/train.yml`) | disabled; the function stays for a manual run on a window that fits 3008 MB | [headway-train-job-failed](#alarm-headway-train-job-failed) |
+
+Use the Lambda for small windows (about 1.8 million examples fit its 3008 MB account cap); a real
+56-day window is about 5 million, so use `github_actions`. Both run the same code (`_train`), the
+same gate and write the same registry entry, MLflow run and run record. Switching is `terraform
+apply` with the new value and, for `github_actions`, setting two repository variables from the
+outputs (DEPLOY, "Training on GitHub Actions"). It reads the closed service days the transform keeps in `s3://<raw>/state/forecast_*`,
 backtests, trains one model over the lines past the gate, and logs to MLflow. An error, timeout or
-out-of-memory kill raises [headway-train-errors](#alarm-headway-train-errors); a `baselines_only`
-result does not.
+out-of-memory kill of the Lambda raises [headway-train-errors](#alarm-headway-train-errors), a failed
+or missing workflow run [headway-train-job-failed](#alarm-headway-train-job-failed); a
+`baselines_only` result raises neither.
+
+**The run record** (`aws s3 cp s3://<raw>/models/forecast/last_run.json -`): `status` (`trained`,
+`baselines_only`, `no_data`, `skipped_locked` or `failed`), `host` (`lambda` or `github_actions`),
+`started_at`, `finished_at`, `duration_ms`, `examples`, `model_version`, `mlflow_run_id`,
+`gate_passed_lines`, `git_sha`, `workflow_run` (the log) and `error`.
 
 **What a run returns** (the invocation result and the log line): `status` is `trained`,
 `baselines_only` (no line passed the gate: `gate_reasons` says why per line, nothing under
 `models/` changes), `no_data` (no partitions yet: the transform has not written closed days) or the
 result is `{"skipped": "locked"}` (another run holds `mlflow/train.lock`).
 
-**Run it by hand:** `aws lambda invoke --function-name headway-train --payload '{}' out.json`.
+**Run it by hand:** on the Lambda, `aws lambda invoke --function-name headway-train --payload '{}'
+out.json`; on GitHub, `gh workflow run train.yml` (optionally `-f window_days=28`) and
+`gh run watch`. The job can also be run anywhere with the role's rights:
+`RAW_BUCKET=<raw> uv run --project ml python -m headway_ml.train_job`.
 
 **Read the experiments:** `aws s3 cp s3://<raw>/mlflow/mlflow.db .` and, in the `ml/` environment,
 `uv run mlflow ui --backend-store-uri sqlite:///$PWD/mlflow.db --default-artifact-root s3://<raw>/mlflow/artifacts`
@@ -751,8 +801,8 @@ earlier version, write `latest.json` again with that `version` and `path`
 | Symptom | Cause | What to do |
 | --- | --- | --- |
 | `status: no_data` | no `state/forecast_examples/metric_version=1/` objects | check the transform logs for `forecast state write failed`; backfill with `rebuild_forecast_examples` |
-| `skipped: locked` for more than 20 minutes | a run died holding `mlflow/train.lock` | the lock is replaced after 20 minutes; or delete the object |
-| timeout or out-of-memory | more rows than 3008 MB holds (about 1.2 KB per loaded example plus 0.5 GB: 451 k examples peak at 1.5 GB, 1.8 M at 2.9 GB, 2.2 M is OOM-killed under the cap; a real 56-day window is about 5 M) | the memory cannot be raised (account cap, ADR-024); train outside Lambda: [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md) |
+| `skipped: locked` for more than 20 minutes | a run died holding `mlflow/train.lock` | the lock is replaced after 20 minutes (90 for a run started by the workflow); or delete the object |
+| timeout or out-of-memory | more rows than 3008 MB holds (about 1.2 KB per loaded example plus 0.5 GB: 451 k examples peak at 1.5 GB, 1.8 M at 2.9 GB, 2.2 M is OOM-killed under the cap; a real 56-day window is about 5 M) | the memory cannot be raised (account cap, ADR-024); set `training_host = "github_actions"` ([TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md)) |
 | the run failed after the lock was taken | the database is uploaded anyway (with the half-finished run) | read the log, fix, run again |
 
 ## Incident summaries (LLM)

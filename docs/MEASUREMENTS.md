@@ -654,6 +654,34 @@ fits. **A real 56-day window still does not fit in the Lambda at the account cap
 training stays on [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md) unless the window or volume
 is cut. The model is unchanged. R3 is off in production, so no run is failing today.
 
+## Training on a GitHub Actions runner (measured 30 Nov)
+
+`python -m headway_ml.train_job` (the workflow's entry point, commit `train-job` of this branch)
+in the `headway-train` image under `docker --memory --memory-swap` equal and `--cpus`, against a
+local moto S3 seeded with **synthetic** closed days at the real volume (`scripts/train_job_proof.sh
+56 90000`: 56 service days of about 90,000 examples = 5,053,440 examples, two lines, 21 gate days, the
+production window and gate). Production has no `state/forecast_examples` yet (R3 is off), so there
+is no real copy to measure; the daily volume is the one in the write-up. Laptop, arm64 container.
+`TRAIN_WINDOW_DAYS=56`, `TRAIN_MAX_ROWS_PER_DAY=8000` (the per-day training cap is the production one).
+
+| Runner stood in for | Limit | Result | Peak resident (sampled) | Peak with page cache | Wall |
+| --- | --- | --- | --- | --- | --- |
+| Standard runner, **private** repository | 7,168 MB, 2 CPUs | **OOM-killed** (exit 137) | 6,676 MB at the kill | 6,847 MB | 57.6 s to the kill |
+| Standard runner, **public** repository (this repository) | 16,384 MB, 4 CPUs | `trained`, model v1, both lines past the gate | **7,390 MB (45 %)** | 7,567 MB | 76.7 s (job 75.6 s) |
+
+About 1.46 KB of resident memory per example (7,390 MB for 5.05 M), so a 16 GB runner holds about
+10 million examples and a 7 GB one about 4.5 million: **the 56-day window at 5 million fits only the
+16 GB runner.** This repository is public, so `ubuntu-latest` is the 16 GB one; a private repository
+needs a larger runner (the workflow's `TRAIN_RUNNER` variable). The Lambda, at 3,008 MB, fits about
+1.8 million.
+
+What this does not show: the time is a floor. The data comes from a local moto server, not S3 over
+the network (the real transfer is unmeasured), the synthetic days repeat rows and compress far
+better than real ones, the runner is x86_64 and the container arm64, and a runner's disk and
+`uv sync` of the training environment (a few minutes of install on a fresh runner) are not included.
+The job also has not run on GitHub: the first `workflow_dispatch` after the role exists is the real
+measurement.
+
 ## Vehicle poll timing: measured, and after the spacing guard (2026-11-28)
 
 Measured read-only from the raw manifests of **27 Nov 2026 (UTC), all 1,440 minutes**

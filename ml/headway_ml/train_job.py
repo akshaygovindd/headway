@@ -63,6 +63,14 @@ def main(argv: list[str] | None = None) -> int:
     s3 = boto3.client("s3")
     logging.basicConfig(level=logging.INFO)
     if args.record_failure is not None:
+        existing = run_record.read(s3, bucket)
+        if (
+            existing
+            and existing["status"] == "failed"
+            and existing["workflow_run"] == run_record.run_url()
+        ):
+            print(json.dumps(existing, sort_keys=True))  # this run already recorded why it failed
+            return 0
         now = datetime.now(UTC)
         rec = run_record.record({}, now, time.monotonic(), error=args.record_failure)
         run_record.write(s3, bucket, rec)
