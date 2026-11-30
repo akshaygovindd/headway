@@ -27,6 +27,8 @@ COPY docker/install_dbt_packages.py /build/
 RUN PYTHONPATH=/deps /var/lang/bin/python3.12 /build/install_dbt_packages.py /project
 
 FROM public.ecr.aws/lambda/python:3.12
+# The commit the image was built from: recorded in every gold manifest (provenance).
+ARG GIT_SHA=unknown
 COPY --from=build /usr/lib64/libgomp.so.1 /usr/lib64/libgomp.so.1
 COPY --from=build /deps ${LAMBDA_TASK_ROOT}
 COPY --from=build /duckdb_extensions ${LAMBDA_TASK_ROOT}/duckdb_extensions
@@ -37,7 +39,8 @@ COPY src/headway_mcp ${LAMBDA_TASK_ROOT}/headway_mcp
 # The serving subset of the forecast package: the model's feature encoding (the training's own),
 # the registry layout and the loader. Not the training, MLflow or backtest modules.
 COPY ml/headway_ml/__init__.py ml/headway_ml/data.py ml/headway_ml/model.py ml/headway_ml/registry.py ml/headway_ml/serving.py ${LAMBDA_TASK_ROOT}/headway_ml/
-ENV HOME=/tmp \
+ENV HEADWAY_GIT_SHA=${GIT_SHA} \
+    HOME=/tmp \
     DBT_PROJECT_DIR=${LAMBDA_TASK_ROOT}/dbt_project \
     HEADWAY_DUCKDB_EXTENSIONS_SRC=${LAMBDA_TASK_ROOT}/duckdb_extensions \
     HEADWAY_DUCKDB_EXTENSIONS=/tmp/duckdb_extensions \

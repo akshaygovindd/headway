@@ -83,3 +83,11 @@ def test_transform_image_carries_exactly_the_serving_modules_of_headway_ml() -> 
     assert seen <= copied, f"not copied into the transform image: {sorted(seen - copied)}"
     assert not copied & {"train", "tracking", "backtest", "train_handler", "s3store"}
     assert "libgomp" in text
+
+
+def test_transform_image_bakes_the_git_sha_the_manifest_records() -> None:
+    text = (ROOT / "docker" / "transform.Dockerfile").read_text()
+    assert "ARG GIT_SHA" in text and "HEADWAY_GIT_SHA=${GIT_SHA}" in text
+    assert (
+        '[ $$name = transform ]; then args="--build-arg GIT_SHA' in (ROOT / "Makefile").read_text()
+    )

@@ -783,18 +783,32 @@ def _prefetch(s3: Any, lookback: int, now: datetime) -> dict[str, Any] | None:
         return None
 
 
+def _provenance_variables(run_id: str | None) -> dict[str, str]:
+    """The manifest's run_id and git_sha: the sha is baked into the image at build time."""
+    out: dict[str, str] = {}
+    if run_id:
+        out["run_id"] = run_id
+    sha = os.environ.get("HEADWAY_GIT_SHA", "").strip()
+    if sha and sha != "unknown":
+        out["git_sha"] = sha
+    return out
+
+
 def _variables(
     lookback: int,
     now: datetime,
     facts: facts_state.Plan | None = None,
     curated_root: str | None = None,
+    run_id: str | None = None,
 ) -> str:
     """The dbt vars of a run. Release 2 adds the history root and metric versions (ADR-015), and
-    the closed-day facts plan (ADR-024) when there is one."""
+    the closed-day facts plan (ADR-024) when there is one. The run id and the image's git sha end
+    up in the gold manifest (provenance)."""
     variables: dict[str, Any] = {
         "curated_root": curated_root or f"s3://{os.environ['RAW_BUCKET']}",
         "city_prefix": os.environ["CITY_ID"],
         "lookback_days": lookback,
+        **_provenance_variables(run_id),
     }
     if publish.r2_enabled():
         variables["history_root"] = (
@@ -982,7 +996,11 @@ def _transform(
         summary["curated_prefetch"] = {k: v for k, v in fetched.items() if k != "root"}
         timed("s3_prefetch", t0)
     variables = _variables(
-        lookback, _now(), facts_plan, fetched["root"] if fetched is not None else None
+        lookback,
+        _now(),
+        facts_plan,
+        fetched["root"] if fetched is not None else None,
+        run_id=run.run_id,
     )
     if publish.r2_enabled() and publish.r3_enabled():
         variables = _with_forecast_as_of(variables, _now())

@@ -2,6 +2,7 @@ import io
 import json
 import logging
 import os
+import re
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -300,11 +301,15 @@ def test_handler_builds_exports_costs_and_publishes(
     ]  # unit tests run in CI, not in a run that sets the closed-day vars
     assert "tag:r2" in build  # Release 2 models are off by default
     assert test[0] == "test" and test[1:4] == ["--exclude", "resource_type:unit_test", "tag:r2"]
-    assert json.loads(build[build.index("--vars") + 1]) == {
+    build_vars = json.loads(build[build.index("--vars") + 1])
+    run_id = build_vars.pop("run_id")  # the lock's run id, recorded in the gold manifest
+    assert re.fullmatch(r"[0-9a-f]{32}", run_id)
+    assert build_vars == {
         "curated_root": str(tmp_path / "cache"),  # the prefetched window, not s3://raw-bucket
         "city_prefix": "boston",
         "lookback_days": 7,
     }
+    assert json.loads(export[export.index("--vars") + 1])["run_id"] == run_id
     assert export[0] == "run-operation" and export[1] == "export_gold"
     assert json.loads(export[export.index("--args") + 1]) == {
         "target_dir": "s3://public-bucket/public/boston/gold"
@@ -914,3 +919,15 @@ def test_a_clean_run_emits_zero_failed_data_tests(
 ) -> None:
     handler.lambda_handler({}, None)
     assert '"DataTestsFailed":0' in capsys.readouterr().out
+
+
+def test_provenance_variables_carry_the_run_id_and_the_baked_sha(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HEADWAY_GIT_SHA", "abc1234")
+    assert handler._provenance_variables("r1") == {"run_id": "r1", "git_sha": "abc1234"}
+    assert handler._provenance_variables(None) == {"git_sha": "abc1234"}
+    monkeypatch.setenv("HEADWAY_GIT_SHA", "unknown")  # the Dockerfile default: no sha was passed
+    assert handler._provenance_variables("r1") == {"run_id": "r1"}
+    monkeypatch.delenv("HEADWAY_GIT_SHA")
+    assert handler._provenance_variables(None) == {}

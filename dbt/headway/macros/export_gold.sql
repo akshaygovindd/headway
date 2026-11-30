@@ -14,6 +14,11 @@
   dbt_run_at is the start time of this dbt invocation (run the export right after
   `dbt build`). metrics_as_of is the start of the latest service hour in
   agg_line_reliability_hourly, in UTC.
+  Provenance: run_id and git_sha come from the vars of the transform run (null for a local export),
+  metric_versions lists the metric version of each exported table that has one (the history-backed
+  aggregates, from the metric_versions var), and data_as_of is the newest captured minute behind
+  the export: the latest manifest minute, cut at slo_as_of when the run sets it (the same cut as
+  the capture SLO), null when there is no capture manifest.
 #}
 {% macro gold_r2_allowlist() -%}
 {{ return({
@@ -136,6 +141,24 @@
     {% endset %}
     {% set as_of = run_query(as_of_sql).columns[0].values()[0] %}
 
+    {% set data_as_of_sql %}
+        select strftime(
+            {% if var('slo_as_of', none) is not none %}least(cast('{{ var("slo_as_of") }}' as timestamptz), max(scheduled_at)){% else %}max(scheduled_at){% endif %}
+            at time zone 'UTC',
+            '%Y-%m-%dT%H:%M:00Z'
+        ) from {{ ref('stg_manifests') }}
+    {% endset %}
+    {% set data_as_of = run_query(data_as_of_sql).columns[0].values()[0] %}
+    {% set versions = var('metric_versions', {}) %}
+    {% set version_pairs = [] %}
+    {% for name in counts %}
+        {% if name in versions %}
+            {% do version_pairs.append("'" ~ name ~ "': " ~ versions[name] | int) %}
+        {% endif %}
+    {% endfor %}
+    {% set run_id = var('run_id', none) %}
+    {% set git_sha = var('git_sha', none) %}
+
     {% set pairs = [] %}
     {% for name, n in counts.items() %}
         {% do pairs.append("'" ~ name ~ "': " ~ n) %}
@@ -145,6 +168,10 @@
             '{{ modules.datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ") }}' as exported_at,
             '{{ run_started_at.astimezone(modules.pytz.utc).strftime("%Y-%m-%dT%H:%M:%SZ") }}' as dbt_run_at,
             {% if as_of is none %}null::varchar{% else %}'{{ as_of }}'{% endif %} as metrics_as_of,
+            {% if run_id is none %}null::varchar{% else %}'{{ run_id | replace("'", "''") }}'{% endif %} as run_id,
+            {% if git_sha is none %}null::varchar{% else %}'{{ git_sha | replace("'", "''") }}'{% endif %} as git_sha,
+            {% if data_as_of is none %}null::varchar{% else %}'{{ data_as_of }}'{% endif %} as data_as_of,
+            {% if version_pairs %}{{ '{' ~ version_pairs | join(', ') ~ '}' }}{% else %}null::varchar{% endif %} as metric_versions,
             {{ '{' ~ pairs | join(', ') ~ '}' }} as row_counts,
             {{ '{' ~ type_structs | join(', ') ~ '}' }} as column_types
     {% endset %}

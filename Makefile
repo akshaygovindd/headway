@@ -151,7 +151,7 @@ push-images-list:
 
 images-build:
 	@set -e; for name in $(BUILD_IMAGES); do \
-		args=; if [ $$name = train ]; then args="--build-arg GIT_SHA=$(IMAGE_TAG)"; fi; \
+		args=; if [ $$name = train ] || [ $$name = transform ]; then args="--build-arg GIT_SHA=$(IMAGE_TAG)"; fi; \
 		docker buildx build --platform linux/arm64 --provenance=false --sbom=false --load -f docker/$$name.Dockerfile \
 			$$args -t headway-$$name:$(IMAGE_TAG) -t headway-$$name:local .; \
 	done

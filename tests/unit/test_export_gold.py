@@ -165,6 +165,15 @@ def test_manifest_matches_the_parquet_files(gold: Path) -> None:
         assert datetime.strptime(manifest[key], "%Y-%m-%dT%H:%M:%SZ")
 
 
+def test_manifest_provenance_fields(gold: Path) -> None:
+    """run_id, git_sha and metric_versions are null in a local export (no run vars); data_as_of is
+    the newest captured minute, on a whole minute."""
+    manifest = json.loads((gold / "manifest.json").read_text())
+    assert manifest["run_id"] is None and manifest["git_sha"] is None
+    assert manifest["metric_versions"] is None
+    assert datetime.strptime(manifest["data_as_of"], "%Y-%m-%dT%H:%M:00Z")
+
+
 def test_route_shapes_are_subway_only_with_colours(gold: Path) -> None:
     rows = _table(gold, "route_shapes")
     assert rows
