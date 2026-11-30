@@ -163,14 +163,13 @@ def test_as_of_follows_the_clock() -> None:
     assert '"forecast_as_of": "2026-11-22T15:47:09Z"' in out
 
 
-def test_stale_backtest_object_is_removed_when_this_export_did_not_write_it(s3: Any) -> None:
-    key = "public/boston/gold/agg_forecast_backtest.parquet"
-    s3.put_object(Bucket="public", Key=key, Body=b"old")
-    gone = handler.drop_stale_r3_tables(s3, "public", "public/boston/gold", {"dim_stop": 3})
-    assert gone == [key]
-    assert "Contents" not in s3.list_objects_v2(Bucket="public", Prefix=key)
-    s3.put_object(Bucket="public", Key=key, Body=b"new")
-    kept = handler.drop_stale_r3_tables(
-        s3, "public", "public/boston/gold", {"agg_forecast_backtest": 5}
-    )
-    assert kept == [] and publish.R3_OPTIONAL_TABLES == ("agg_forecast_backtest",)
+def test_a_backtest_from_an_earlier_release_is_not_in_the_next_one(s3: Any) -> None:
+    """The backtest is exported only while some line is past the gate. Each release is a fresh
+    prefix, so an old result cannot linger beside the current export (the old layout needed a
+    delete for this, which the transform role does not have)."""
+    gold = "public/boston/gold/releases"
+    s3.put_object(Bucket="public", Key=f"{gold}/old/agg_forecast_backtest.parquet", Body=b"old")
+    s3.put_object(Bucket="public", Key=f"{gold}/new/dim_stop.parquet", Body=b"x")
+    tables = handler._tables_to_publish(s3, "public", f"{gold}/new")  # noqa: SLF001
+    assert "agg_forecast_backtest" not in tables
+    assert publish.R3_OPTIONAL_TABLES == ("agg_forecast_backtest",)

@@ -186,6 +186,19 @@ def emit_data_tests(timestamp: datetime, failed: int, warned: int) -> list[str]:
     return lines
 
 
+def emit_release(timestamp: datetime, blocked: int, would_block: int) -> list[str]:
+    """Print the release gate's outcome: ``ReleaseBlocked`` (enforce mode: the previous release
+    stayed live; alarmed at 1 or more) and ``ReleaseWouldBlock`` (report mode: failing checks, the
+    pointer still switched; a warning only). Zero is emitted on a clean run so the alarms clear."""
+    lines = [
+        emf_line(timestamp, {"ReleaseBlocked": blocked}, {}),
+        emf_line(timestamp, {"ReleaseWouldBlock": would_block}, {}),
+    ]
+    for line in lines:
+        print(line, flush=True)  # noqa: T201
+    return lines
+
+
 def emit_duration(timestamp: datetime, seconds: float) -> str:
     """Print the run's wall time (alarmed above 600 s twice in a row; the Lambda limit is 900 s)."""
     line = emf_line(

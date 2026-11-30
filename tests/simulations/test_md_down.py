@@ -38,9 +38,11 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> Any:
     def fake_dbt(args: list[str]) -> handler.DbtOutcome:
         if args[0] == "run-operation":
             body = json.dumps({"row_counts": {"dim_route": 5}})
-            s3.put_object(Bucket="public-bucket", Key=f"{GOLD}/manifest.json", Body=body)
+            target = json.loads(args[args.index("--args") + 1])["target_dir"]
+            prefix = target.removeprefix("s3://public-bucket/")  # the run's release prefix
+            s3.put_object(Bucket="public-bucket", Key=f"{prefix}/manifest.json", Body=body)
             for table in publish.gold_tables():
-                s3.put_object(Bucket="public-bucket", Key=f"{GOLD}/{table}.parquet", Body=b"x")
+                s3.put_object(Bucket="public-bucket", Key=f"{prefix}/{table}.parquet", Body=b"x")
         return handler.DbtOutcome(True, 9, 0)
 
     def fake_publish(token: str, url: str, tables: list[str], **_: Any) -> list[str]:
@@ -50,6 +52,12 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> Any:
     mp.setattr(handler, "run_dbt", fake_dbt)
     mp.setattr(handler.publish, "publish_motherduck", fake_publish)
     mp.setattr(handler.cost, "write_cost_daily", lambda *a, **k: None)
+    mp.setattr(
+        handler.validate,
+        "connect",
+        lambda endpoint=None: type("C", (), {"close": lambda s: None})(),
+    )
+    mp.setattr(handler.validate, "validate", lambda *a, **k: [])
 
     records: list[logging.LogRecord] = []
 
@@ -102,8 +110,10 @@ def test_the_drill_run_raises_after_gold_is_exported_and_never_calls_motherduck(
 ) -> None:
     assert "ChaosError" in world["drill"]["raised"] and "md_down" in world["drill"]["raised"]
     assert world["published_in_drill"] == 0
-    assert f"{GOLD}/manifest.json" in world["gold_after_drill"]
-    assert f"{GOLD}/dim_route.parquet" in world["gold_after_drill"]
+    gold = world["gold_after_drill"]
+    assert f"{GOLD}/current.json" in gold  # the release went live before the publish failed
+    assert any(k.startswith(f"{GOLD}/releases/") and k.endswith("/manifest.json") for k in gold)
+    assert any(k.startswith(f"{GOLD}/releases/") and k.endswith("/dim_route.parquet") for k in gold)
 
 
 def test_the_run_state_records_a_failed_run_that_exported_but_did_not_publish(

@@ -16,6 +16,8 @@ from typing import Any
 
 import boto3
 
+from headway import release
+from headway.storage import S3Storage
 from headway_transform import (
     chaos,
     cost,
@@ -31,6 +33,7 @@ from headway_transform import (
     observability,
     publish,
     state,
+    validate,
 )
 
 logger = logging.getLogger()
@@ -58,6 +61,10 @@ RUNTIME_EXTENSION_DIR = "/tmp/duckdb_extensions"  # noqa: S108
 
 class TransformError(Exception):
     """dbt could not build the models, so there is nothing to export."""
+
+
+class _Skipped(Exception):
+    """A step that was left out on purpose (not an error)."""
 
 
 class ChaosError(Exception):
@@ -316,21 +323,6 @@ def _exists(s3: Any, bucket: str, key: str) -> bool:
     except s3.exceptions.ClientError:
         return False
     return True
-
-
-def drop_stale_r3_tables(
-    s3: Any, bucket: str, gold_prefix: str, exported: dict[str, Any]
-) -> list[str]:
-    """The backtest is exported only while some line is past the gate: an object left from an
-    earlier run is removed when this export did not write it, so gold never keeps a result the
-    current gate would not allow."""
-    removed = []
-    for name in publish.R3_OPTIONAL_TABLES:
-        key = f"{gold_prefix}/{name}.parquet"
-        if name not in exported and _exists(s3, bucket, key):
-            s3.delete_object(Bucket=bucket, Key=key)
-            removed.append(key)
-    return removed
 
 
 def verify_export(s3: Any, bucket: str, gold_prefix: str) -> None:
@@ -967,6 +959,46 @@ def lambda_handler(event: dict[str, Any], context: object) -> dict[str, Any]:
         lock.release()
 
 
+def _release_gate(
+    s3: Any,
+    bucket: str,
+    gold_prefix: str,
+    release_prefix: str,
+    manifest: dict[str, Any],
+    live: release.Pointer | None,
+    *,
+    run_id: str,
+) -> validate.Decision:
+    """Validate the staged release against the live one. A gate that cannot run counts as a failed
+    check (it blocks in enforce mode, is recorded in report mode)."""
+    mode = validate.mode_from_env()
+    try:
+        before = f"{gold_prefix}/{live.prefix}" if live else gold_prefix
+        try:
+            previous = json.loads(
+                s3.get_object(Bucket=bucket, Key=f"{before}/manifest.json")["Body"].read()
+            )
+        except s3.exceptions.ClientError:
+            previous = None  # the first release: no previous export to compare with
+        con = validate.connect(os.environ.get("HEADWAY_S3_ENDPOINT"))
+        try:
+            checks = validate.validate(
+                manifest,
+                previous,
+                expected=list(publish.gold_tables()),
+                source=validate.source_of(f"s3://{bucket}/{release_prefix}"),
+                previous_source=validate.source_of(f"s3://{bucket}/{before}") if previous else None,
+                query=validate.query_of(con),
+                now=_now(),
+            )
+        finally:
+            con.close()
+    except Exception as exc:
+        logger.exception("release gate could not run for %s", run_id)
+        checks = [validate.Check("gate_error", False, f"{type(exc).__name__}: {exc}")]
+    return validate.decide(checks, mode)
+
+
 def _transform(
     started: float, s3: Any, run: RunRecord, drill: chaos.Chaos = chaos.OFF
 ) -> dict[str, Any]:
@@ -974,7 +1006,6 @@ def _transform(
     city = os.environ["CITY_ID"]
     lookback = int(os.environ.get("LOOKBACK_DAYS", DEFAULT_LOOKBACK_DAYS))
     gold_prefix = f"public/{city}/gold"
-    gold_url = f"s3://{public_bucket}/{gold_prefix}"
     db_path = os.environ.get("HEADWAY_DUCKDB_PATH", "/tmp/headway.duckdb")  # noqa: S108
     steps: dict[str, int] = run.steps
     summary: dict[str, Any] = {}
@@ -1031,24 +1062,27 @@ def _transform(
         summary.update(_incident_summaries(s3, db_path))
         timed("incident_summaries", t0)
 
+    # One release per run: nothing under gold/ that readers see changes until the pointer moves.
+    release_prefix = release.release_dir(gold_prefix, run.run_id)
+    release_url = f"s3://{public_bucket}/{release_prefix}"
+    live = release.read_pointer(S3Storage(public_bucket, s3), gold_prefix)
+    live_prefix = f"{gold_prefix}/{live.prefix}" if live else gold_prefix
     t0 = time.monotonic()
     run_dbt(["run-operation", "export_gold", "--vars", variables,
-             "--args", json.dumps({"target_dir": gold_url})])  # fmt: skip
-    verify_export(s3, public_bucket, gold_prefix)
-    set_gold_cache_control(s3, public_bucket, gold_prefix)
-    run.gold_exported_at = _now()
+             "--args", json.dumps({"target_dir": release_url})])  # fmt: skip
+    verify_export(s3, public_bucket, release_prefix)
+    set_gold_cache_control(s3, public_bucket, release_prefix)
+    exported_at = _now()
     timed("export_gold", t0)
     manifest = json.loads(
-        s3.get_object(Bucket=public_bucket, Key=f"{gold_prefix}/manifest.json")["Body"].read()
+        s3.get_object(Bucket=public_bucket, Key=f"{release_prefix}/manifest.json")["Body"].read()
     )
     rows_exported = manifest["row_counts"]
-    if publish.r2_enabled() and publish.r3_enabled():
-        drop_stale_r3_tables(s3, public_bucket, gold_prefix, rows_exported)
     run.rows_exported = sum(rows_exported.values())
 
     if publish.r2_enabled() and publish.r3_enabled():
         t0 = time.monotonic()
-        summary.update(_analyst_examples(s3, public_bucket, gold_prefix))
+        summary.update(_analyst_examples(s3, public_bucket, release_prefix))
         timed("analyst_examples", t0)
 
     cost_rows: int | None = None
@@ -1056,13 +1090,43 @@ def _transform(
     try:
         release_dbt_connections()  # cost reads dbt's database file; dbt's connection must go first
         cost_rows = cost.write_cost_daily(
-            s3, public_bucket, gold_prefix, boto3.client("ce", region_name="us-east-1"),
-            db_path, _now(),
+            s3, public_bucket, release_prefix, boto3.client("ce", region_name="us-east-1"),
+            db_path, _now(), previous_prefix=live_prefix,
         )  # fmt: skip
     except Exception as exc:
         logger.exception("cost report failed")
         summary["cost_error"] = f"{type(exc).__name__}: {exc}"
     timed("cost", t0)
+
+    t0 = time.monotonic()
+    storage = S3Storage(public_bucket, s3)
+    decision = _release_gate(
+        s3, public_bucket, gold_prefix, release_prefix, manifest, live, run_id=run.run_id
+    )
+    summary.update(decision.summary())
+    if decision.switch:
+        pointer = release.switch_to(storage, gold_prefix, run.run_id, _now())
+        run.gold_exported_at = exported_at
+        summary["release_id"] = pointer.release_id
+        try:
+            summary["release_tagged"] = release.apply_retention(storage, gold_prefix)
+        except Exception as exc:  # a retention hiccup never un-publishes a good release
+            logger.exception("release retention failed")
+            summary["release_retention_error"] = f"{type(exc).__name__}: {exc}"
+    else:
+        summary["release_id"] = live.release_id if live else None
+        logger.error(
+            "release %s blocked, %s stays live: %s",
+            run.run_id, summary["release_id"], "; ".join(summary["release_gate_failed"]),
+        )  # fmt: skip
+    if decision.would_block:
+        logger.warning(
+            "release gate (report mode) would block: %s", "; ".join(summary["release_gate_failed"])
+        )
+    emf.emit_release(
+        _now(), int(decision.blocked), len(decision.failing) if decision.would_block else 0
+    )
+    timed("release_gate", t0)
 
     _emit_metrics(db_path, previous_export, run.gold_exported_at)
 
@@ -1124,16 +1188,20 @@ def _transform(
     publish_error: Exception | None = None
     t0 = time.monotonic()
     try:
+        if not decision.switch:
+            raise _Skipped("release blocked: MotherDuck keeps the previous release")
         _fail_publish_in_drill(drill)
         token = boto3.client("ssm").get_parameter(Name=TOKEN_PARAMETER, WithDecryption=True)[
             "Parameter"
         ]["Value"]
         published = publish.publish_motherduck(
-            token, gold_url, _tables_to_publish(s3, public_bucket, gold_prefix),
+            token, release_url, _tables_to_publish(s3, public_bucket, release_prefix),
             **_history_publish_args(public_bucket, city),
         )  # fmt: skip
         summary["published_tables"] = len(published)
         run.gold_published = True
+    except _Skipped as exc:
+        summary["publish_skipped"] = str(exc)
     except Exception as exc:
         logger.exception("MotherDuck publish failed")
         publish_error = exc
@@ -1173,7 +1241,9 @@ def _transform(
         raise facts_error
     if forecast_error is not None:
         raise forecast_error
-    run.status = "success" if build.success else "tests_failed"
+    run.status = (
+        "release_blocked" if decision.blocked else "success" if build.success else "tests_failed"
+    )
     return summary
 
 

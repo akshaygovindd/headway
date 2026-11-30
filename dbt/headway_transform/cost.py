@@ -95,17 +95,35 @@ def write_parquet(rows: list[tuple[Any, ...]]) -> bytes:
 
 
 def write_cost_daily(
-    s3: Any, bucket: str, gold_prefix: str, ce: Any, db_path: str, now: datetime
+    s3: Any,
+    bucket: str,
+    gold_prefix: str,
+    ce: Any,
+    db_path: str,
+    now: datetime,
+    previous_prefix: str | None = None,
 ) -> int | None:
-    """Write cost_daily.parquet if due; returns the row count, or None when not due."""
+    """Write cost_daily.parquet into the release if due; returns the row count, or None when not.
+
+    A release is a fresh prefix, so when the report is not due the one in ``previous_prefix`` (the
+    live release) is copied in. The write time travels in object metadata: a copy's LastModified is
+    the copy time, which would postpone the daily refresh forever.
+    """
     key = f"{gold_prefix}/{COST_KEY_NAME}"
+    read_key = f"{previous_prefix or gold_prefix}/{COST_KEY_NAME}"
     try:
-        last_modified: datetime | None = s3.head_object(Bucket=bucket, Key=key)["LastModified"]
+        head = s3.head_object(Bucket=bucket, Key=read_key)
+        written = head.get("Metadata", {}).get("written-at")
+        last_modified: datetime | None = (
+            datetime.fromisoformat(written) if written else head["LastModified"]
+        )
     except s3.exceptions.ClientError as exc:
         if exc.response["Error"]["Code"] not in ("404", "NoSuchKey", "NotFound"):
             raise
         last_modified = None
     if not due(last_modified, now):
+        if last_modified is not None and read_key != key:
+            s3.copy_object(Bucket=bucket, Key=key, CopySource={"Bucket": bucket, "Key": read_key})
         return None
     costs = fetch_costs(ce, now.astimezone(UTC).date())
     rows = build_rows(costs, captures_by_day(db_path))
@@ -115,5 +133,6 @@ def write_cost_daily(
         Body=write_parquet(rows),
         ContentType="application/vnd.apache.parquet",
         CacheControl="max-age=300",
+        Metadata={"written-at": now.astimezone(UTC).isoformat()},
     )
     return len(rows)

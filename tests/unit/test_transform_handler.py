@@ -159,17 +159,28 @@ def test_release_dbt_connections_is_a_no_op_without_a_connection(
     handler.release_dbt_connections()
 
 
+def _live(aws: Any) -> str:
+    """The key prefix of the release the pointer names."""
+    pointer = json.loads(
+        aws.get_object(Bucket="public-bucket", Key=f"{GOLD}/current.json")["Body"].read()
+    )
+    return f"{GOLD}/{pointer['prefix']}"
+
+
 def test_gold_objects_are_cacheable_for_five_minutes(fakes: dict[str, Any], aws: Any) -> None:
     handler.lambda_handler({}, None)
-    keys = [f"{GOLD}/{t}.parquet" for t in publish.gold_tables()]
-    keys += [f"{GOLD}/manifest.json", f"{GOLD}/cost_daily.parquet"]
+    live = _live(aws)
+    keys = [f"{live}/{t}.parquet" for t in publish.gold_tables()]
+    keys += [f"{live}/manifest.json", f"{live}/cost_daily.parquet"]
     for key in keys:
         head = aws.head_object(Bucket="public-bucket", Key=key)
         assert head["CacheControl"] == "max-age=300", key
     assert (
-        aws.head_object(Bucket="public-bucket", Key=f"{GOLD}/manifest.json")["ContentType"]
+        aws.head_object(Bucket="public-bucket", Key=f"{live}/manifest.json")["ContentType"]
         == "application/json"
     )
+    pointer = aws.head_object(Bucket="public-bucket", Key=f"{GOLD}/current.json")
+    assert pointer["CacheControl"] == "public, max-age=30"
 
 
 def test_cost_report_is_written_after_dbt_connections_are_released(
@@ -237,7 +248,13 @@ def test_publish_replaces_one_table_per_gold_file() -> None:
 
 @pytest.fixture
 def fakes(aws: Any, monkeypatch: pytest.MonkeyPatch, pipeline_db: str) -> dict[str, Any]:
-    state: dict[str, Any] = {"dbt": [], "published": [], "outcome": handler.DbtOutcome(True, 9, 0)}
+    state: dict[str, Any] = {
+        "dbt": [],
+        "published": [],
+        "targets": [],
+        "checks": [],  # what the release gate's validation returns
+        "outcome": handler.DbtOutcome(True, 9, 0),
+    }
     monkeypatch.setenv("HEADWAY_DUCKDB_PATH", pipeline_db)
     monkeypatch.setattr(handler, "_now", lambda: NOW)
 
@@ -245,12 +262,17 @@ def fakes(aws: Any, monkeypatch: pytest.MonkeyPatch, pipeline_db: str) -> dict[s
         state["dbt"].append(args)
         if args[0] == "run-operation":
             manifest = {"row_counts": {"dim_route": 5, "dim_stop": 7}}
+            target = json.loads(args[args.index("--args") + 1])["target_dir"]
+            prefix = target.removeprefix("s3://public-bucket/")
+            state["targets"].append(prefix)
             aws.put_object(
-                Bucket="public-bucket", Key=f"{GOLD}/manifest.json", Body=json.dumps(manifest)
+                Bucket="public-bucket", Key=f"{prefix}/manifest.json", Body=json.dumps(manifest)
             )
             if not state.get("skip_parquet"):
                 for table in publish.GOLD_TABLES + publish.R2_GOLD_TABLES:
-                    aws.put_object(Bucket="public-bucket", Key=f"{GOLD}/{table}.parquet", Body=b"x")
+                    aws.put_object(
+                        Bucket="public-bucket", Key=f"{prefix}/{table}.parquet", Body=b"x"
+                    )
             return handler.DbtOutcome(True)
         return state.get("by_command", {}).get(args[0], state["outcome"])  # type: ignore[no-any-return]
 
@@ -267,6 +289,8 @@ def fakes(aws: Any, monkeypatch: pytest.MonkeyPatch, pipeline_db: str) -> dict[s
     ssm.put_parameter(Name=handler.TOKEN_PARAMETER, Value="md-secret", Type="SecureString")
     monkeypatch.setattr(handler, "run_dbt", fake_dbt)
     monkeypatch.setattr(handler.publish, "publish_motherduck", fake_publish)
+    monkeypatch.setattr(handler.validate, "connect", lambda endpoint=None: FakeConnection())
+    monkeypatch.setattr(handler.validate, "validate", lambda *a, **k: list(state["checks"]))
     monkeypatch.setattr(
         handler.cost, "fetch_costs", lambda ce, today: {date(2026, 11, 20): {"S3": 1.0}}
     )
@@ -312,14 +336,15 @@ def test_handler_builds_exports_costs_and_publishes(
     assert json.loads(export[export.index("--vars") + 1])["run_id"] == run_id
     assert export[0] == "run-operation" and export[1] == "export_gold"
     assert json.loads(export[export.index("--args") + 1]) == {
-        "target_dir": "s3://public-bucket/public/boston/gold"
+        "target_dir": f"s3://public-bucket/public/boston/gold/releases/{run_id}"
     }
 
     token, gold_url, tables = fakes["published"][0]
     assert token == "md-secret"
-    assert gold_url == "s3://public-bucket/public/boston/gold"
+    assert gold_url == f"s3://public-bucket/public/boston/gold/releases/{run_id}"
+    assert summary["release_id"] == run_id and summary["release_blocked"] is False
     assert tables == [*publish.GOLD_TABLES, "cost_daily"]
-    assert aws.head_object(Bucket="public-bucket", Key=f"{GOLD}/cost_daily.parquet")
+    assert aws.head_object(Bucket="public-bucket", Key=f"{_live(aws)}/cost_daily.parquet")
 
     logged = _summary(caplog)
     assert logged == summary
@@ -328,8 +353,8 @@ def test_handler_builds_exports_costs_and_publishes(
     assert summary["rows_exported"] == 12
     assert summary["cost_rows"] == 1
     assert set(summary["step_ms"]) == {
-        "s3_prefetch", "s3_load", "dbt_build", "dbt_test", "export_gold", "cost", "observability",
-        "publish",
+        "s3_prefetch", "s3_load", "dbt_build", "dbt_test", "export_gold", "cost", "release_gate",
+        "observability", "publish",
     }  # fmt: skip
     assert all(isinstance(ms, int) and ms >= 0 for ms in summary["step_ms"].values())
 
@@ -359,7 +384,9 @@ def test_test_failures_do_not_block_export(
 
 def test_missing_export_objects_fail_loudly(fakes: dict[str, Any]) -> None:
     fakes["skip_parquet"] = True
-    with pytest.raises(handler.ExportError, match=r"gold/agg_line_reliability_hourly\.parquet"):
+    with pytest.raises(
+        handler.ExportError, match=r"releases/[0-9a-f]{32}/agg_line_reliability_hourly\.parquet"
+    ):
         handler.lambda_handler({}, None)
     assert not fakes["published"]
 
@@ -949,3 +976,87 @@ def test_manifest_versions_cover_the_history_tables_and_every_closed_day_fact(
     # without Release 2 the facts are not built: no versions are claimed
     monkeypatch.setenv("HEADWAY_ENABLE_R2", "false")
     assert "manifest_metric_versions" not in handler._provenance_variables("r1")
+
+
+# ---------------------------------------------------------------- release gate
+
+
+def _pointer(aws: Any) -> dict[str, Any]:
+    body = aws.get_object(Bucket="public-bucket", Key=f"{GOLD}/current.json")["Body"].read()
+    return json.loads(body)  # type: ignore[no-any-return]
+
+
+def test_report_mode_records_would_block_checks_and_still_switches(
+    fakes: dict[str, Any],
+    aws: Any,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    caplog.set_level(logging.INFO)
+    monkeypatch.delenv("HEADWAY_RELEASE_GATE", raising=False)  # the default is report
+    fakes["checks"] = [handler.validate.Check("freshness", False, "30.0 h old")]
+    summary = handler.lambda_handler({}, None)
+    assert summary["release_gate_mode"] == "report"
+    assert summary["release_gate_failed"] == ["freshness: 30.0 h old"]
+    assert summary["release_would_block"] is True and summary["release_blocked"] is False
+    assert _pointer(aws)["release_id"] == summary["release_id"]  # switched anyway
+    out = capsys.readouterr().out
+    assert '"ReleaseWouldBlock":1' in out and '"ReleaseBlocked":0' in out
+    assert fakes["published"]
+
+
+def test_enforce_mode_blocks_keeps_the_previous_release_and_skips_publish(
+    fakes: dict[str, Any],
+    aws: Any,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HEADWAY_RELEASE_GATE", "enforce")
+    first = handler.lambda_handler({}, None)  # a clean first release goes live
+    assert first["release_blocked"] is False
+    good = _pointer(aws)["release_id"]
+    fakes["published"].clear()
+    capsys.readouterr()
+
+    fakes["checks"] = [handler.validate.Check("row_count:dim_route", False, "0 rows vs 40")]
+    blocked = handler.lambda_handler({}, None)
+
+    assert blocked["release_blocked"] is True
+    assert blocked["release_gate_failed"] == ["row_count:dim_route: 0 rows vs 40"]
+    assert blocked["release_id"] == good == _pointer(aws)["release_id"]  # unchanged
+    assert fakes["published"] == []  # MotherDuck keeps serving the previous release
+    assert blocked["publish_skipped"].startswith("release blocked")
+    out = capsys.readouterr().out
+    assert '"ReleaseBlocked":1' in out and '"ReleaseWouldBlock":0' in out
+    staged = fakes["targets"][-1]  # the rejected release stays in place for inspection
+    assert aws.head_object(Bucket="public-bucket", Key=f"{staged}/manifest.json")
+
+
+def test_a_gate_that_cannot_run_is_a_failed_check(
+    fakes: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(endpoint: str | None = None) -> Any:
+        raise RuntimeError("httpfs unavailable")
+
+    monkeypatch.setattr(handler.validate, "connect", boom)
+    monkeypatch.setenv("HEADWAY_RELEASE_GATE", "enforce")
+    summary = handler.lambda_handler({}, None)
+    assert summary["release_blocked"] is True
+    assert "gate_error: RuntimeError: httpfs unavailable" in summary["release_gate_failed"]
+
+
+def test_cost_report_is_carried_into_the_next_release_without_a_new_cost_call(
+    fakes: dict[str, Any], aws: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+
+    def counted(ce: Any, today: date) -> dict[date, dict[str, float]]:
+        calls.append(1)
+        return {date(2026, 11, 20): {"S3": 1.0}}
+
+    monkeypatch.setattr(handler.cost, "fetch_costs", counted)
+    handler.lambda_handler({}, None)
+    handler.lambda_handler({}, None)  # same day: not due, copied from the live release
+    assert len(calls) == 1
+    assert aws.head_object(Bucket="public-bucket", Key=f"{_live(aws)}/cost_daily.parquet")
