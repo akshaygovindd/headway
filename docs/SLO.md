@@ -14,7 +14,9 @@ the section only exist when `HEADWAY_ENABLE_R2=true`.
 | Transform success | at least 99 % of scheduled runs | an hourly slot (the run scheduled for :20) | a scheduled run exported and published gold |
 | Arrival coverage | at least 80 % of observable subway trip-stops during service hours | a scheduled subway trip stop in an hour with data | it has a high or medium reconstructed arrival (ADR-016) |
 
-The targets and the 90 minutes live in the `slo_targets` seed.
+The targets and the 90 minutes live in the `slo_targets` seed. The API's response status uses the
+same 90 minutes: `fresh` is an export at most 90 minutes old, `delayed` up to 180, `stale` beyond
+(`src/headway_mcp/freshness.py`, [API.md](API.md#status)).
 
 ## How each is measured
 

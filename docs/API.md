@@ -12,25 +12,60 @@ data is already public. Examples use `$API` for the base URL (`terraform output 
   "data": {},
   "coverage":   {"rows": 2, "mean_coverage_pct": 60.0, "min_coverage_pct": 30.0,
                  "withheld_rows": 1, "rule": "A value from a row whose coverage is under 50% ..."},
+  "status":     "fresh",
   "freshness":  {"exported_at": "2026-11-23T00:00:00Z", "metrics_as_of": "2026-11-22T15:00:00Z",
-                 "age_minutes": 42.0},
-  "provenance": {"tables": ["agg_line_reliability_window"], "definition": "...",
+                 "data_as_of": "2026-11-22T23:30:00Z", "age_minutes": 42.0},
+  "provenance": {"run_id": "0123456789abcdef0123456789abcdef", "git_sha": "a6401e9",
+                 "exported_at": "2026-11-23T00:00:00Z", "data_as_of": "2026-11-22T23:30:00Z",
+                 "metric_versions": {"agg_slo_rollup": 4},
+                 "tables": ["agg_line_reliability_window"], "definition": "...",
                  "metrics_md": "docs/METRICS.md#1-predicted-schedule-deviation",
                  "row_limit": 500, "truncated": false, "served_from": "cache", "sql": ["select ..."]}
 }
 ```
 
+- **Status:** `status` says how far to trust the response as a live figure; see
+  [Status](#status). It is not the per-row `status` some tables carry (`measured`, `withheld`,
+  `no_trips`, ...).
+- **Provenance:** `run_id` (the transform run) and `git_sha` (the commit of the image that built
+  the export) come from the export's `manifest.json`; `metric_versions` lists the version of each
+  table of this response that has one (the history-backed aggregates). `data_as_of` is the newest
+  captured minute behind the export. All of them are `null` (or `{}`) for an export that predates
+  them. `/v1/meta` returns the same block for the whole export.
 - **Withholding:** a value from a row whose coverage is under 50% is `null`, with `withheld_reason`
   (`"coverage 30% is below 50%"`) on the row; forecasts carry `withheld_reasons` per method.
 - **Validation:** an unknown line, window, date or out-of-range number is **422** with the allowed
   values: `{"error": "validation_error", "detail": [{"loc": ["path", "line"], "message": "...",
   "allowed": ["Red", "Orange", ...]}]}`.
 - **Other errors:** 404 `not_available` (the export lacks a table, with `tables_in_export`), 413
-  (request or URL over 2 KiB), 502 `data_unavailable`, 504 `timeout`.
+  (request or URL over 2 KiB), 502 `data_unavailable`, 504 `timeout`. The 404 and 502 bodies carry
+  `"status": "unavailable"`.
 - **Caching:** `Cache-Control: public, max-age=300` on 200s, `no-store` on errors. CORS only for the
   configured origins. At most 500 rows per response (`provenance.truncated`).
 - **Lines:** Red, Orange, Blue, Green-B, Green-C, Green-D, Green-E, Mattapan.
   **Windows:** `last_24h`, `last_7d` (default `last_24h`; a table with only 24 h returns no rows for 7 d).
+
+## Status
+
+Every 200 carries `status`, one of five values, computed by one rule
+(`src/headway_mcp/freshness.py`) that the site's "stale" label and banner also use (the site reads
+the same thresholds from `web/src/data/freshness-rule.json`, generated from that module, and
+`/v1/meta` publishes them as `freshness_rule`). The age is the pipeline's: now minus the manifest's
+`exported_at`. `data_as_of` is not judged: it is cut 30 minutes before each run, so its age
+normally swings between about 35 and 95 minutes.
+
+| Status | When |
+| --- | --- |
+| `unavailable` | the age cannot be computed (no readable `exported_at`), or the request could not be answered at all (404 `not_available`, 502 `data_unavailable`) |
+| `withheld` | every row of the answer is withheld by the coverage rule (at least one row, `withheld_rows == rows`) |
+| `stale` | the export is more than 180 minutes old |
+| `delayed` | more than 90 and at most 180 minutes old |
+| `fresh` | at most 90 minutes old (the gold freshness SLO of [SLO.md](SLO.md)) |
+
+The first row that applies wins, in that order: `unavailable` over `withheld` over the age states.
+A response with no rows (such as `/v1/meta`) is never `withheld`. On the site, `delayed` and `stale`
+add a label beside "updated N min ago", and `stale` and `unavailable` show the site-wide banner
+("Data status unavailable" when the age is unknown).
 
 ## Endpoints (all `GET`, under `/v1`)
 
@@ -56,7 +91,7 @@ data is already public. Examples use `$API` for the base URL (`terraform output 
 | `/pipeline/checks?hours=` | data-quality checks over the last hours: fail and warn hours per check (see below; 1 to 720 hours, default 24) |
 | `/slo` | service level objectives over 7 and 30 days |
 | `/metrics` | metric definitions with `docs/METRICS.md` anchors |
-| `/meta` | freshness, tables in the export, coverage rules, limits |
+| `/meta` | tables in the export, coverage rules, limits, the status rule (`freshness_rule`) and the export's provenance (`provenance`: run, commit, export time, newest data, metric versions) |
 
 The R4 endpoints (segments, marey, heartbeat, trip-time, trip-time-budget, slow-zones, accessibility, disruptions) answer `404 not_available` until the export holds their tables (`enable_r4`
 on the transform, `docs/DEPLOY.md`). Their `data` is `{line, window?, direction, rows}` (`hours` for

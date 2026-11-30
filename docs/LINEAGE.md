@@ -127,7 +127,7 @@ Every object lives under a city prefix (`boston` below). Keys are UTC.
 | transform | `headway-transform` | `:20` hourly | curated, manifests, quarantine (last `lookback_days`) | gold, MotherDuck |
 
 - **Gold** lives at `s3://headway-public-<account>/public/{prefix}/gold/` as the dbt allowlist
-  tables, `manifest.json` (row counts, `dbt_run_at`, `metrics_as_of`) and `cost_daily.parquet`.
+  tables, `manifest.json` (row counts, column types, `exported_at`, `dbt_run_at`, `metrics_as_of`, `data_as_of`, `run_id`, `git_sha`, `metric_versions`) and `cost_daily.parquet`.
   The Streamlit app reads them through `HEADWAY_DATA_URL`.
 - **Lookback.** Staging models of realtime sources (`trip_updates`, `vehicle_positions`,
   `alerts`, manifests, quarantine) keep rows whose `dt` partition is within `lookback_days` of

@@ -149,6 +149,23 @@ a 03:00 service-day cutoff. A trip stop is one scheduled stop time of one trip i
   quarantined records per reason, so Pipeline health names every reason; `agg_pipeline_health`
   keeps its fixed columns for the three common ones.
 
+### Response status and provenance
+
+The public API gives every response a `status` from the age of the export: **fresh** (at most 90
+minutes since the manifest's `exported_at`, the gold freshness SLO), **delayed** (up to 180),
+**stale** (over 180), **withheld** (every row of the answer is under the coverage rule of
+`config.MIN_COVERAGE_PCT`) and **unavailable** (the age is unknown, or the answer could not be
+produced). Precedence: unavailable, withheld, stale, delayed, fresh. The thresholds live in one
+place, `src/headway_mcp/freshness.py`; the API applies them and the site reads them from a file
+generated from it (`web/src/data/freshness-rule.json`), so the two cannot disagree. Details and
+examples: [API.md](API.md#status).
+
+The export's `manifest.json` records where the numbers came from: `exported_at`, `run_id`,
+`git_sha` (baked into the transform image at build time), `metric_versions` (per exported table,
+for the history-backed aggregates) and `data_as_of`, the newest captured minute behind the export
+(cut at the SLO's `slo_as_of`, 30 minutes before the run, so its age is not a freshness measure).
+The site's "How this was measured" dialog shows them.
+
 ## 5. Reconstructed arrivals (Release 2)
 
 `fct_reconstructed_arrivals`, one row per trip instance, run (`segment`) and stop on the stretch
