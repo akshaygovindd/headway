@@ -198,7 +198,7 @@ Fill this in on a fresh clone (acceptance test A8). Times are wall clock, includ
 | Release | Signed off | Evidence |
 | --- | --- | --- |
 | Release 1 | 2026-11-26 | `make acceptance`: 11 PASS, 0 FAIL, and the A8 walkthrough recorded above (commit `cfb8155`). A2 (72 h, missed under 1 %) is measured in [MEASUREMENTS](MEASUREMENTS.md#72-hour-window-release-1-acceptance-a2). |
-| Release 2 | not yet signed off | `make acceptance-r2` table, MANUAL evidence (see Release 2 sign-off) |
+| Release 2 | 2026-11-29 (about 13:30 local) | `make acceptance-r2`: B1-B12 all PASS (B9 drill recorded, B12 0 of 4,321 minutes missed over 72.0 h with every alarm explained); additional checks X1 and X4 noted below the table ([Release 2 sign-off record](#release-2-sign-off-record-29-nov)). |
 | Release 3 | not yet signed off | `make acceptance-r3` table, MANUAL evidence (see Release 3 sign-off) |
 
 Checked again on 2026-11-27: `make acceptance` at `cfb8155` gives A2 PASS and A9 PASS. A1 read the
@@ -207,6 +207,37 @@ the four polls of a run finish before it writes the manifest; it now reads the l
 minute. At `bbf10bb` A9 failed because the e2e expected tables had not followed the dwell correction
 (38ed4a8); they were updated with the explanation in the commit, and `make e2e` passes again. That
 was a test to fix, not a withdrawal of the sign-off.
+
+### Release 2 sign-off record (29 Nov)
+
+Signed off on 2026-11-29 at about 13:30 local from `make acceptance-r2`: **B1-B12 all PASS.** B9 is
+the feed-down drill, recorded in [RUNBOOK](RUNBOOK.md) with its times. B12 is 0 of 4,321 minutes
+missed over 72.0 h, with every alarm that went to ALARM explained in `KNOWN_CAUSES`.
+
+Additional checks (not sign-off criteria), with causes:
+
+- **X1 transform success: 98.6 % exported**, under the 99 % line, with one known failure: the
+  `headway-transform-errors` slot of 26 Nov 18:00-20:00 UTC, the first run after the Release 2
+  switch-on, where the dbt unit tests failed inside the Lambda (fixed in `728643f`;
+  [INCIDENTS](INCIDENTS.md#dbt-unit-tests-failed-inside-the-lambda-after-the-first-release-2-run)).
+  The slots that exported with a failing data test count as good, as SLO.md defines.
+- **X4 coverage <= 100: countdown coverage above 100 %** in the window and daily marts (the
+  numerator was placed by the predicted hour or date, the denominator by the scheduled one). Fixed
+  in `4825cc5` and `ee94ef7` and live from the image built at `fbbfdbd`; the cause and the 29 Nov
+  rows are in [DATA_QUALITY](DATA_QUALITY.md).
+
+**Deploy incident after the sign-off.** The facts and history version bump deployed that afternoon
+(image `81c15c1`, live 18:38Z) made every transform run hit the 900 s limit until the function was
+rolled back to `324934d` at 19:38Z; public gold was stale from 18:26Z to the first run on the
+rollback. Cause, detection and guard:
+[INCIDENTS](INCIDENTS.md#facts-v3-migration-deadlock-after-the-81c15c1-deploy-29-nov). The
+resolution was the per-table facts plan and the per-day `rebuild_facts`, rehearsed on a read-only
+copy of production, then redeployed at `fbbfdbd`: **`rebuild_facts` v3 wrote 7 days in 159 s**, the
+21:20Z scheduled run loaded them (220 s, gold exported), and **history v4 was written correctly**
+for the closed days (22-28 Nov SLO figures equal the manifests minute for minute). The 21:20Z
+run's one failing test, `capture_slo_matches_manifests`, was a test judging the day in progress on
+minutes after the SLO's `slo_as_of` (fixed in `f4fcdc3`, not yet deployed); no history needed a
+rebuild.
 
 ## Release 2 sign-off
 
