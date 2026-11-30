@@ -14,7 +14,7 @@ const inter = localFont({ src: "../fonts/Inter.woff2", variable: "--font-inter",
 const mono = localFont({ src: "../fonts/JetBrainsMono.woff2", variable: "--font-jbmono", weight: "100 800", display: "swap" });
 
 const DESCRIPTION =
-  "How reliable is the Boston subway over the last 24 hours? Independently computed from MBTA real-time data, with coverage and freshness shown beside every number.";
+  "How reliable is the Boston subway over the last 24 hours? Computed by Headway from MBTA's public real-time feeds, with coverage and freshness shown beside every number.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -27,12 +27,12 @@ export const metadata: Metadata = {
 const NAV = [
   ["/", "Lines"],
   ["/#accuracy", "Accuracy"],
-  ["/incidents", "Incidents"],
   ["/slow-zones", "Slow zones"],
   ["/accessibility", "Elevators"],
-  ["/forecast", "Forecast"],
   ["/pipeline", "Pipeline"],
   ["/how-we-measure", "Methodology"],
+  ["/incidents", "Incidents (experimental)"],
+  ["/forecast", "Forecast (experimental)"],
 ] as const;
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -73,6 +73,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <li><a href={docUrl("docs/API.md")} className="tap">API</a></li>
             <li><Link href="/data" className="tap">Data contracts</Link></li>
             <li><Link href="/about" className="tap">About</Link></li>
+            <li><a href={docUrl("docs/STATUS.md")} className="tap">Status</a></li>
           </ul>
         </footer>
         <PopoverHost />

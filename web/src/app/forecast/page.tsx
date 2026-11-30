@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 import { Metric } from "@/components/trust";
-import { Card, ErrorState, PageHeader, Table, Td } from "@/components/ui";
+import { Card, ErrorState, ExperimentalNote, PageHeader, Table, Td } from "@/components/ui";
 import { getApi } from "@/lib/api";
 import { forecastStatusText, gateProgress, LINES } from "@/lib/map";
 import type { ForecastData } from "@/lib/types";
@@ -27,6 +27,7 @@ export default async function ForecastPage() {
         title="Forecast"
         intro="Next-hour delay by direction, from simple baselines. The learned model is shown only after it passes a training gate."
       />
+      <ExperimentalNote what="The forecast" />
       {live.length ? (
         <p className="mb-6 rounded-lg border border-line bg-card p-4 font-medium" data-testid="gate-text">
           {forecastStatusText(gates, asOf)}

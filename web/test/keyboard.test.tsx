@@ -13,7 +13,8 @@ describe("keyboard-only navigation", () => {
     render(await shell(<p>content</p>));
     const order = [screen.getByRole("link", { name: "Skip to content" }), screen.getByRole("link", { name: "Headway" }), ...nav()];
     expect(order.map((l) => l.textContent)).toEqual([
-      "Skip to content", "Headway", "Lines", "Accuracy", "Incidents", "Slow zones", "Elevators", "Forecast", "Pipeline", "Methodology", "GitHub",
+      "Skip to content", "Headway", "Lines", "Accuracy", "Slow zones", "Elevators", "Pipeline", "Methodology",
+      "Incidents (experimental)", "Forecast (experimental)", "GitHub",
     ]);
     for (const el of order) {
       await user.tab();
@@ -33,7 +34,7 @@ describe("keyboard-only navigation", () => {
   it("activates a nav link with Enter", async () => {
     const user = userEvent.setup();
     render(await shell(<p>content</p>));
-    const link = screen.getByRole("link", { name: "Incidents" });
+    const link = screen.getByRole("link", { name: "Incidents (experimental)" });
     link.focus();
     let clicked = false;
     link.addEventListener("click", (e) => {

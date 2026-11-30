@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 import { CsvButton } from "@/components/CsvButton";
 import { DisruptionChip, Metric, OutageLabel, Withheld } from "@/components/trust";
-import { ErrorState, LineLink, PageHeader } from "@/components/ui";
+import { ErrorState, ExperimentalNote, LineLink, PageHeader } from "@/components/ui";
 import { realIncidents } from "@/lib/site-data";
 import { getApi } from "@/lib/api";
 import type { CsvSpec } from "@/lib/csv";
@@ -90,6 +90,7 @@ export default async function IncidentsPage() {
           </>
         }
       />
+      <ExperimentalNote what="Incident detection" />
       {!r.ok ? (
         <ErrorState failure={r} what="Incidents" />
       ) : list.length === 0 ? (

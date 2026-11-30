@@ -1,7 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ApiFailure } from "@/lib/api";
+import { docUrl } from "@/lib/definitions";
 import { methodologyUrl, pendingStatus } from "@/lib/map";
+
+/** Marks a page whose data comes from a feature that is built and tested but not running in production. */
+export function ExperimentalNote({ what }: { what: string }) {
+  return (
+    <p className="mb-4 max-w-3xl rounded-lg border border-line bg-card p-3 text-sm" data-testid="experimental-note">
+      <strong>Experimental.</strong> {what} is built and tested but not switched on in production, so this page can be
+      empty or out of date. What is verified, and what is not, is in{" "}
+      <a href={docUrl("docs/STATUS.md")}>the status table</a>.
+    </p>
+  );
+}
 
 export function PageHeader({
   title,

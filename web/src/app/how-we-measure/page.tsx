@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 import { Card, ErrorState, PageHeader } from "@/components/ui";
 import { getApi } from "@/lib/api";
+import { docUrl } from "@/lib/definitions";
 import { methodologyUrl } from "@/lib/map";
 import type { MetricDef } from "@/lib/types";
 
@@ -25,6 +26,15 @@ export default async function HowWeMeasure() {
           </p>
           <p className="mt-2 text-sm text-muted">
             Coverage is the share of scheduled trips Headway could observe in the period.
+          </p>
+        </Card>
+        <Card title="What is verified">
+          <p>
+            Each capability has one status level, a last-verified date and a link to its evidence in{" "}
+            <a href={docUrl("docs/STATUS.md")}>the status table</a>. Reliability, accuracy and headway
+            metrics are computed from MBTA&apos;s feeds by Headway; the comparison with MBTA&apos;s own LAMP
+            times is a cross-check against data from the same feed, not ground truth. The forecast and
+            incident pages are experimental and not running in production.
           </p>
         </Card>
         {!r.ok ? (
