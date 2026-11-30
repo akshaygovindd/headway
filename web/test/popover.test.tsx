@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MetricPopover } from "@/components/MetricPopover";
@@ -24,7 +24,7 @@ function Page() {
 }
 
 describe("How this was measured popover", () => {
-  it("opens with Enter, shows the definition, n, coverage, window, exclusions and links", async () => {
+  it("opens with Enter, shows the meaning, n, coverage with its denominator, window, exclusions and links", async () => {
     const user = userEvent.setup();
     render(<Page />);
     const trigger = screen.getByRole("button", { name: "87%" });
@@ -34,7 +34,7 @@ describe("How this was measured popover", () => {
     expect(dialog).toHaveAttribute("open");
     expect(dialog).toHaveTextContent("0.5 to 1.5 times the scheduled gap");
     expect(dialog).toHaveTextContent("412");
-    expect(dialog).toHaveTextContent("77% of scheduled trips observed");
+    expect(dialog).toHaveTextContent("77%. Valid gaps between trains, over the gaps the timetable scheduled");
     expect(dialog).toHaveTextContent("last 24 hours");
     expect(dialog).toHaveTextContent("2 outage hours");
     expect(within(dialog).getByRole("link", { name: /METRICS\.md/ })).toHaveAttribute("href", expect.stringContaining("docs/METRICS.md#8-headway-adherence-release-2"));
@@ -132,5 +132,100 @@ describe("provenance in the popover", () => {
     const p = within(screen.getByRole("dialog")).getByTestId("provenance");
     expect(p).not.toHaveTextContent(/commit|run |metric v/);
     expect(p).toHaveTextContent("exported 12:00 ET");
+  });
+});
+
+
+describe("popover order, coverage denominator and lineage", () => {
+  const prov = {
+    run_id: "0123456789abcdef0123456789abcdef",
+    git_sha: "a6401e9b2c3d4e5f60718293a4b5c6d7e8f90a1b",
+    exported_at: "2026-11-29T17:00:00Z",
+    data_as_of: "2026-11-29T16:30:00Z",
+    metric_versions: { agg_headway_window: 4, fct_headways: 3, fct_reconstructed_arrivals: 3 },
+  };
+  const open = async (k: string, p: typeof prov | null = prov) => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Metric cell={{ value: 87, coverage_pct: 77 }} unit="pct0" info={{ k, line: "Orange", n: 412 }} />
+        <MetricPopover provenance={p ?? undefined} />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "87%" }));
+    return { user, dialog: screen.getByRole("dialog") };
+  };
+
+  it("orders meaning, n, coverage and freshness first; provenance and SQL after them", async () => {
+    const { dialog } = await open("within_band");
+    const text = dialog.textContent ?? "";
+    const at = (s: string) => text.indexOf(s);
+    expect(at("Meaning")).toBeGreaterThan(-1);
+    expect(at("Meaning")).toBeLessThan(at("Observations (n)"));
+    expect(at("Observations (n)")).toBeLessThan(at("Coverage"));
+    expect(at("Coverage")).toBeLessThan(at("Freshness"));
+    expect(at("Freshness")).toBeLessThan(at("Provenance and SQL"));
+    expect(at("Provenance and SQL")).toBeLessThan(at("The SQL"));
+    expect(at("The SQL")).toBeLessThan(at("Where this number comes from"));
+  });
+
+  it("explains each metric's own coverage denominator", async () => {
+    const spacing = (await open("within_band")).dialog;
+    expect(within(spacing).getByTestId("coverage-line")).toHaveTextContent(/over the gaps the timetable scheduled/);
+    cleanup();
+    const onTime = (await open("on_time")).dialog;
+    expect(within(onTime).getByTestId("coverage-line")).toHaveTextContent(/over all scheduled trip stops/);
+    cleanup();
+    const trip = (await open("trip_time")).dialog;
+    expect(within(trip).getByTestId("coverage-line")).toHaveTextContent(/over the scheduled trips/);
+  });
+
+  it("shows freshness from the export time with the shared status", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-29T17:20:00Z"));
+    try {
+      const { dialog } = await open("within_band");
+      expect(within(dialog).getByTestId("freshness-line")).toHaveTextContent(/^updated 20 min ago$/);
+      cleanup();
+      vi.setSystemTime(new Date("2026-11-29T19:00:00Z"));
+      const later = (await open("within_band")).dialog;
+      expect(within(later).getByTestId("freshness-line")).toHaveTextContent("updated 2 h ago (delayed)");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the lineage is collapsed by default and walks the chain from the provenance fields", async () => {
+    const { user, dialog } = await open("within_band");
+    const lineage = within(dialog).getByTestId("lineage");
+    expect(lineage).not.toHaveAttribute("open");
+    await user.click(within(lineage).getByText("Where this number comes from"));
+    expect(lineage).toHaveAttribute("open");
+    const steps = [...lineage.querySelectorAll("li")].map((li) => li.getAttribute("data-step"));
+    expect(steps).toEqual(["mbta", "raw", "curated", "model", "published"]);
+    expect(within(lineage).getByText(/Captured up to 11:30 ET/)).toBeInTheDocument();
+    expect(lineage.querySelector('[data-step="model"]')).toHaveTextContent("agg_headway_window, metric version 4");
+    expect(lineage.querySelector('[data-step="model"]')).toHaveTextContent("fct_headways v3, fct_reconstructed_arrivals v3");
+    const published = lineage.querySelector('[data-step="published"]')!;
+    expect(published).toHaveTextContent("run 01234567 · exported 12:00 ET · data as of 11:30 ET");
+    expect(within(published as HTMLElement).getByRole("link", { name: "a6401e9" })).toHaveAttribute("href", expect.stringMatching(/\/commit\/a6401e9b/));
+  });
+
+  it("says what the export does not record instead of inventing it", async () => {
+    const { dialog } = await open("within_band", null);
+    const lineage = within(dialog).getByTestId("lineage");
+    expect(lineage).toHaveTextContent("Capture window not recorded in this export.");
+    expect(lineage).toHaveTextContent("metric version not recorded");
+    expect(lineage).toHaveTextContent("No run recorded in this export.");
+  });
+
+  it("keeps provenance and SQL closed on a phone and open on a wide screen", async () => {
+    const mm = (wide: boolean) => vi.stubGlobal("matchMedia", (q: string) => ({ matches: wide && q.includes("640"), media: q, addEventListener() {}, removeEventListener() {} }));
+    mm(false);
+    expect((await open("within_band")).dialog.querySelector('[data-testid="provenance-box"]')).not.toHaveAttribute("open");
+    cleanup();
+    mm(true);
+    expect((await open("within_band")).dialog.querySelector('[data-testid="provenance-box"]')).toHaveAttribute("open");
+    vi.unstubAllGlobals();
   });
 });

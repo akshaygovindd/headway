@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import notes from "@/data/metric-notes.json";
 import { commitUrl, definitionFor, docUrl, leftOutText, sqlUrl } from "@/lib/definitions";
+import { ageAt, freshnessStatus, freshnessText } from "@/lib/map";
 import { hhmmET } from "@/lib/time";
 import type { MetaProvenance } from "@/lib/types";
 
@@ -112,27 +113,39 @@ export function MetricPopover({ provenance }: { provenance?: MetaProvenance }) {
             {info.value ? <span className="ml-2 tabular-nums">{info.value}</span> : null}
           </h2>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-muted">Definition</dt>
+            <dt className="text-muted">Meaning</dt>
             <dd>{def.what}</dd>
             <dt className="text-muted">Observations (n)</dt>
             <dd>{info.n ?? "not given for this figure"}</dd>
             <dt className="text-muted">Coverage</dt>
-            <dd>{info.cov ? `${Math.round(Number(info.cov))}% of scheduled trips observed` : "not applicable: this counts Headway's own runs"}</dd>
+            <dd data-testid="coverage-line">
+              {info.cov ? `${Math.round(Number(info.cov))}%. ` : "Not applicable. "}
+              <span className="text-muted">{def.denominator}</span>
+            </dd>
+            <dt className="text-muted">Freshness</dt>
+            <dd data-testid="freshness-line">
+              <FreshnessLine exportedAt={provenance?.exported_at} />
+            </dd>
             <dt className="text-muted">Window</dt>
             <dd>{info.win ? (WINDOWS[info.win] ?? info.win.replace(/^last_(\d+)h$/, "last $1 hours")) : "last 24 hours"}</dd>
             <dt className="text-muted">Left out</dt>
             <dd>{info.ex ?? leftOutText(null)}</dd>
           </dl>
-          <Provenance p={provenance} table={def.table} />
           {note ? (
             <p className="mt-3 rounded border border-[#D5D9E0] bg-[#F4F5F7] p-3 text-sm">
               {note.text} <a href={docUrl(note.href)}>See the measurement</a>
             </p>
           ) : null}
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <a href={docUrl(`docs/METRICS.md#${def.anchor}`)}>Definition in METRICS.md</a>
-            <a href={sqlUrl(def.table)}>The SQL ({def.table})</a>
-          </p>
+          <Details summary="Provenance and SQL" testId="provenance-box" openOnWide>
+            <Provenance p={provenance} table={def.table} />
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <a href={docUrl(`docs/METRICS.md#${def.anchor}`)}>Definition in METRICS.md</a>
+              <a href={sqlUrl(def.table)}>The SQL ({def.table})</a>
+            </p>
+          </Details>
+          <Details summary="Where this number comes from" testId="lineage">
+            <Lineage p={provenance} table={def.table} />
+          </Details>
           <button type="button" data-close className="mt-4 min-h-11 rounded border border-[#10141A] bg-white px-4 text-sm font-semibold" onClick={close}>
             Close
           </button>
@@ -165,5 +178,81 @@ function Provenance({ p, table }: { p: MetaProvenance | undefined; table: string
     <p className="mt-3 text-xs text-muted" data-testid="provenance">
       {parts.flatMap((x, i) => (i === 0 ? [x] : [" · ", x]))}
     </p>
+  );
+}
+
+/** "updated N min ago" and the shared status, worked out when the dialog is open. */
+function FreshnessLine({ exportedAt }: { exportedAt: string | null | undefined }) {
+  const [now] = useState(() => Date.now()); // when the dialog opened
+  const age = ageAt(exportedAt, now);
+  const status = freshnessStatus(age);
+  return (
+    <>
+      {freshnessText(age)}
+      {status === "fresh" ? "" : ` (${status})`}
+    </>
+  );
+}
+
+/** A collapsible block. `openOnWide` opens it on screens at least 640px wide, so phones see it closed. */
+function Details({ summary, testId, openOnWide = false, children }: { summary: string; testId: string; openOnWide?: boolean; children: React.ReactNode }) {
+  // Read once, when the dialog opens (it only renders in the browser, after a click).
+  const [open, setOpen] = useState(
+    () => openOnWide && (typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 640px)").matches),
+  );
+  return (
+    <details className="mt-3 rounded border border-[#D5D9E0] p-3 text-sm" data-testid={testId} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-semibold">{summary}</summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}
+
+/**
+ * The chain from the MBTA feed to this number, from the export's own provenance fields only: what
+ * is known about each step, and "not recorded" where the export carries nothing.
+ */
+function Lineage({ p, table }: { p: MetaProvenance | undefined; table: string }) {
+  const version = p?.metric_versions?.[table];
+  const facts = Object.entries(p?.metric_versions ?? {}).filter(([k]) => /^(fct|int)_/.test(k));
+  const clock = (iso: string | null | undefined) => hhmmET(iso);
+  return (
+    <ol className="grid gap-2" aria-label="Where this number comes from">
+      <li data-step="mbta">
+        <strong>MBTA GTFS-realtime.</strong> Trip updates and alerts once a minute, vehicle positions about three times a minute (public feeds).
+      </li>
+      <li data-step="raw">
+        <strong>Raw S3 (kept unchanged).</strong>{" "}
+        {clock(p?.data_as_of) ? `Captured up to ${clock(p?.data_as_of)} ET.` : "Capture window not recorded in this export."}
+      </li>
+      <li data-step="curated">
+        <strong>Curated.</strong> Each record is validated; the ones that fail are quarantined, never dropped silently, and counted on <a href="/pipeline">Pipeline health</a>.
+      </li>
+      <li data-step="model">
+        <strong>dbt model.</strong> <code>{table}</code>
+        {version != null ? `, metric version ${version}` : ", metric version not recorded"}
+        {facts.length ? (
+          <span className="block text-muted">
+            Built from the closed-day facts {facts.map(([k, v]) => `${k} v${v}`).join(", ")}.
+          </span>
+        ) : null}
+      </li>
+      <li data-step="published">
+        <strong>Published.</strong>{" "}
+        {[
+          p?.run_id ? `run ${p.run_id.slice(0, 8)}` : null,
+          clock(p?.exported_at) ? `exported ${clock(p?.exported_at)} ET` : null,
+          clock(p?.data_as_of) ? `data as of ${clock(p?.data_as_of)} ET` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || "No run recorded in this export."}
+        {p?.git_sha ? (
+          <>
+            {" "}
+            · commit <a href={commitUrl(p.git_sha)}>{p.git_sha.slice(0, 7)}</a>
+          </>
+        ) : null}
+      </li>
+    </ol>
   );
 }
