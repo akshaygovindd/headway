@@ -853,8 +853,7 @@ environment (R2 on, R3 and R4 off, `LOOKBACK_DAYS=7`), `docker --memory=3008m --
 | release-model, again | 123.0 s, 109.3 s, 113.4 s | 1.61 s, 1.99 s, 1.45 s | 1,984-2,032 MB |
 
 **Added time: the gate, 1.5-2.0 s locally (about 5-7 s on Lambda at the usual factor of 3.4); the
-export itself is unchanged (1.2-1.3 s) and the self-copy for `Cache-Control` is gone, so about 4 s
-saved on Lambda are not claimed.** Memory is 66-68% of 3,008 MB against 63-64% before; the gate
+export step (with the `Cache-Control` copy) is unchanged at 1.2-1.3 s.** Memory is 66-68% of 3,008 MB against 63-64% before; the gate
 releases dbt's DuckDB first and runs under its own 700 MB limit. The gate passed every check on all
 five runs against real data (no `release_gate_failed`), including the second and later runs that
 compare with a previous release. The first rehearsal run failed at cold start (`No module named
