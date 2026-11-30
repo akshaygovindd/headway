@@ -101,7 +101,14 @@ describe("other trust components", () => {
       act(() => {
         vi.advanceTimersByTime(60 * 60000);
       });
-      expect(screen.getByTestId("freshness")).toHaveTextContent("updated 1 h ago (stale)");
+      // 72 min is still fresh under the shared rule (up to 90 min); no label.
+      expect(screen.getByTestId("freshness")).toHaveTextContent(/^updated 1 h ago$/);
+      expect(screen.getByTestId("freshness")).toHaveAttribute("data-status", "fresh");
+      act(() => {
+        vi.advanceTimersByTime(60 * 60000);
+      });
+      expect(screen.getByTestId("freshness")).toHaveTextContent("updated 2 h ago (delayed)");
+      expect(screen.getByTestId("freshness")).toHaveAttribute("data-status", "delayed");
       a.unmount();
       // Same markup viewed much later says so: nothing from the build leaks in.
       vi.setSystemTime(new Date("2026-11-24T06:00:00Z"));

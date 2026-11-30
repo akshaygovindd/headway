@@ -20,5 +20,6 @@ export async function AsOf() {
 /** The site-wide stale-data notice, from the same /v1/meta export time as the as-of line. */
 export async function StaleNotice() {
   const meta = await getApi<MetaData>("/meta");
-  return meta.ok ? <StaleBanner exportedAt={meta.body.freshness.exported_at} /> : null;
+  // No answer from /v1/meta: the age cannot be known, which the rule calls unavailable.
+  return <StaleBanner exportedAt={meta.ok ? meta.body.freshness.exported_at : null} />;
 }

@@ -1,6 +1,8 @@
 // Pure mapping and formatting. The rule behind every number on the site: a value renders only
 // with its coverage beside it, and a value from a row under MIN_COVERAGE_PCT never renders.
 
+import rule from "@/data/freshness-rule.json";
+
 export const MIN_COVERAGE_PCT = 50;
 
 export const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL ?? "https://github.com/akshaygovindd/headway";
@@ -126,22 +128,30 @@ export function ageAt(exportedAt: string | null | undefined, nowMs: number): num
   return Number.isFinite(t) ? Math.max(0, (nowMs - t) / 60000) : null;
 }
 
-/** Gold is refreshed about every 15 minutes; older than this the page says it is stale. */
-export const STALE_AFTER_MIN = 60;
+/**
+ * The freshness rule is the API's (headway_mcp/freshness.py), copied here as data by
+ * scripts/export_freshness_rule.py: the site holds no thresholds of its own.
+ */
+export const FRESH_MAX_MIN = rule.fresh_max_minutes;
+export const STALE_AFTER_MIN = rule.stale_after_minutes;
+export type FreshnessState = "fresh" | "delayed" | "stale" | "unavailable";
 
-export function isStale(ageMinutes: number | null | undefined): boolean {
-  return ageMinutes == null || ageMinutes > STALE_AFTER_MIN;
+/** The age states of the shared rule: fresh, delayed, stale; unavailable when the age is unknown. */
+export function freshnessStatus(ageMinutes: number | null | undefined): FreshnessState {
+  if (ageMinutes == null || !Number.isFinite(ageMinutes) || ageMinutes < 0) return "unavailable";
+  if (ageMinutes <= FRESH_MAX_MIN) return "fresh";
+  if (ageMinutes <= STALE_AFTER_MIN) return "delayed";
+  return "stale";
 }
 
-/** Past this age a site-wide banner warns that every figure may be out of date. */
-export const STALE_BANNER_AFTER_MIN = 180;
-
-export function isBannerStale(ageMinutes: number | null | undefined): boolean {
-  return ageMinutes != null && ageMinutes > STALE_BANNER_AFTER_MIN;
+/** Whether the site-wide banner shows: for the statuses the rule lists (stale, unavailable). */
+export function isBannerStatus(status: FreshnessState): boolean {
+  return (rule.banner_statuses as string[]).includes(status);
 }
 
 /** The banner's sentence: how old the data is, and what that means for the numbers. */
-export function staleBannerText(ageMinutes: number, asOfClock: string | null): string {
+export function staleBannerText(ageMinutes: number | null, asOfClock: string | null): string {
+  if (ageMinutes == null) return "Data status unavailable. The site cannot tell how old its figures are, so they may be out of date and are not a live view of the trains.";
   const h = Math.floor(ageMinutes / 60);
   const age = h >= 48 ? `${Math.floor(h / 24)} days` : `${h} hours`;
   return `The data on this site is about ${age} old${asOfClock ? ` (last updated ${asOfClock} ET)` : ""}. Headway's pipeline may be delayed, so the figures below can be out of date and are not a live view of the trains.`;

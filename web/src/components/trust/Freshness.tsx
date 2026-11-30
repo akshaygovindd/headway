@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { ageAt, freshnessText, isStale } from "@/lib/map";
+import { ageAt, freshnessStatus, freshnessText } from "@/lib/map";
 import { hhmmET } from "@/lib/time";
 
 /**
@@ -21,10 +21,10 @@ const serverTick = () => null;
 export function Freshness({ exportedAt }: { exportedAt: string | null | undefined }) {
   const now = useSyncExternalStore(subscribe, clientTick, serverTick);
   const age = now == null ? null : ageAt(exportedAt, now);
-  const stale = now != null && isStale(age);
+  const status = now == null ? null : freshnessStatus(age);
   const at = hhmmET(exportedAt);
   return (
-    <span data-testid="freshness" data-stale={now == null ? undefined : stale} className="text-xs text-muted">
+    <span data-testid="freshness" data-status={status ?? undefined} data-stale={status == null ? undefined : status === "stale"} className="text-xs text-muted">
       {exportedAt ? (
         <time dateTime={exportedAt} suppressHydrationWarning>
           {now == null ? (at ? `exported ${at} ET` : "update time unknown") : freshnessText(age)}
@@ -32,7 +32,7 @@ export function Freshness({ exportedAt }: { exportedAt: string | null | undefine
       ) : (
         "update time unknown"
       )}
-      {stale ? " (stale)" : ""}
+      {status === "delayed" || status === "stale" ? ` (${status})` : ""}
     </span>
   );
 }

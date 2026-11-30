@@ -37,6 +37,8 @@ describe("one shared as-of from /v1/meta", () => {
     render(await shell(<p>x</p>));
     expect(screen.getByTestId("as-of")).toHaveTextContent("Data unavailable right now");
     expect(screen.getByTestId("as-of")).not.toHaveTextContent(/too little|coverage/i);
+    // No meta, no age: the shared rule says unavailable, and the banner says so.
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("Data status unavailable");
   });
 });
 

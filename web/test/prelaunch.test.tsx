@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StaleBanner } from "@/components/trust";
-import { isBannerStale, staleBannerText } from "@/lib/map";
+import { freshnessStatus, isBannerStatus, staleBannerText } from "@/lib/map";
 import { respond } from "../scripts/mock-api.mjs";
 import { shell, stubFixtureApi } from "./helpers";
 
@@ -16,10 +16,17 @@ afterEach(() => {
 });
 
 describe("site-wide stale-data banner", () => {
-  it("shows only past 3 hours, never for an unknown age", () => {
-    expect(isBannerStale(179)).toBe(false);
-    expect(isBannerStale(181)).toBe(true);
-    expect(isBannerStale(null)).toBe(false);
+  it("shows for stale (past 3 hours) and for an unknown age, not for delayed", () => {
+    const shows = (age: number | null) => isBannerStatus(freshnessStatus(age));
+    expect(shows(179)).toBe(false);
+    expect(shows(181)).toBe(true);
+    expect(shows(null)).toBe(true);
+  });
+
+  it("says the status is unavailable when the age is unknown", () => {
+    expect(staleBannerText(null, null)).toMatch(/^Data status unavailable/);
+    render(<StaleBanner exportedAt={null} />);
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("Data status unavailable");
   });
 
   it("says how old the data is and that it is not live", () => {
