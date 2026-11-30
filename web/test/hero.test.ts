@@ -11,7 +11,7 @@ const eight = (over: Record<string, number | null> = {}): HeroLine[] => [
 describe("heroSentence", () => {
   it("states ranges per group and counts what can be measured", () => {
     expect(heroSentence(eight())).toBe(
-      "Right now, 8 of 8 lines can be measured. Heavy-rail trains were evenly spaced 71–87% of the time; Green Line branches and Mattapan were on time 64–81% of the time.",
+      "Over the last 24 hours, 8 of 8 lines can be measured. Heavy-rail trains were evenly spaced 71–87% of the time; Green Line branches and Mattapan were on time 64–81% of the time.",
     );
   });
 
@@ -36,7 +36,7 @@ describe("heroSentence", () => {
 
   it("handles nothing measurable", () => {
     const s = heroSentence(eight().map((l) => ({ ...l, value: null, reason: "not enough data" })));
-    expect(s).toBe("Right now, none of the 8 lines can be measured. Red, Orange, Blue, Green-B, Green-C, Green-D, Green-E and Mattapan withheld (not enough data).");
+    expect(s).toBe("Over the last 24 hours, none of the 8 lines can be measured. Red, Orange, Blue, Green-B, Green-C, Green-D, Green-E and Mattapan withheld (not enough data).");
     expect(s).not.toMatch(/\d%/);
   });
 
@@ -61,5 +61,24 @@ describe("heroSentence: missing data is not withheld", () => {
     expect(s).toContain("Red withheld (35% coverage, under the 50% minimum)");
     expect(s).toContain("Data unavailable right now for Blue");
     expect(s).not.toMatch(/Blue withheld|too little coverage/);
+  });
+});
+
+describe("heroSentence quality rules", () => {
+  it("covers the last 24 hours, never 'right now'", () => {
+    expect(heroSentence(eight())).toMatch(/^Over the last 24 hours, /);
+    expect(heroSentence(eight())).not.toMatch(/right now,/i);
+  });
+
+  it("uses only figures that pass: a withheld line and an implausible value stay out of the ranges", () => {
+    const s = heroSentence([
+      L("Red", "heavy", null, "35% coverage"),
+      L("Orange", "heavy", 140), // not a percentage: never reported
+      L("Blue", "heavy", 80),
+      L("Mattapan", "light", 60),
+    ]);
+    expect(s).toContain("2 of 4 lines can be measured");
+    expect(s).toContain("evenly spaced 80%");
+    expect(s).not.toContain("140");
   });
 });

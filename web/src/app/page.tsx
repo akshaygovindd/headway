@@ -17,7 +17,7 @@ import { hhmmET } from "@/lib/time";
 export const revalidate = 300;
 export const metadata = pageMeta(
   HOME_TITLE,
-  "How reliable is the Boston subway right now? Open measurements with their coverage and freshness shown beside every number.",
+  "How reliable is the Boston subway over the last 24 hours? Independently computed from MBTA real-time data, with coverage and freshness shown beside every number.",
   "/",
 );
 

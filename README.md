@@ -66,7 +66,7 @@ Every figure links to the section that records its date and method.
 | Invariant tests | found 2 bugs on production data (headway coverage above 100 %, a median above its own p95) | [DATA_QUALITY](docs/DATA_QUALITY.md#bugs-these-tests-found-on-production-data) |
 
 The LAMP comparison is a cross-check against MBTA's own times from the same feed, not ground truth.
-The dwell correction was fitted on 22 to 24 Nov only and scored on 25 and 26 Nov; data sampled about every 15 s (three polls a minute) is
+The dwell correction was fitted on 22 to 24 Nov only and scored on 25 and 26 Nov; data sampled about three times a minute (intervals of 12, 15 and 33 s, [ADR-014](docs/ARCHITECTURE_DECISIONS.md#adr-014-vehicle-positions-polled-up-to-four-times-a-minute)) is
 left uncorrected until it has enough days ([ADR-026](docs/ARCHITECTURE_DECISIONS.md#adr-026-dwell-correction-of-bracketed-arrivals-from-our-own-data)).
 A hand check of 30 trip stops gave a median difference of 16.0 s ([MEASUREMENTS](docs/MEASUREMENTS.md#arrival-reconstruction)).
 

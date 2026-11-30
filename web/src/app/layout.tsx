@@ -14,7 +14,7 @@ const inter = localFont({ src: "../fonts/Inter.woff2", variable: "--font-inter",
 const mono = localFont({ src: "../fonts/JetBrainsMono.woff2", variable: "--font-jbmono", weight: "100 800", display: "swap" });
 
 const DESCRIPTION =
-  "How reliable is the Boston subway right now? Open measurements with their coverage and freshness shown beside every number.";
+  "How reliable is the Boston subway over the last 24 hours? Independently computed from MBTA real-time data, with coverage and freshness shown beside every number.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),

@@ -21,7 +21,7 @@ describe("home page", () => {
     await home();
     expect(screen.getByTestId("eyebrow")).toHaveTextContent(`Boston subway · last 24 hours · as of ${asOf()}`);
     const hero = screen.getByTestId("hero").textContent ?? "";
-    expect(hero).toMatch(/^Right now, 7 of 8 lines can be measured\. Heavy-rail trains were evenly spaced \d+–\d+% of the time; Green Line branches and Mattapan were on time \d+–\d+% of the time\./);
+    expect(hero).toMatch(/^Over the last 24 hours, 7 of 8 lines can be measured\. Heavy-rail trains were evenly spaced \d+–\d+% of the time; Green Line branches and Mattapan were on time \d+–\d+% of the time\./);
     expect(hero).toMatch(/Red withheld \(35% coverage during a service disruption\)\.$/);
     expect(screen.getByRole("heading", { level: 1 })).toBe(screen.getByTestId("hero"));
   });

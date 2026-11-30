@@ -1,4 +1,7 @@
 // The generated sentence at the top of the home page. Pure and unit tested.
+// Only figures that pass the quality rules enter it: a value is used when the page may show it (its
+// coverage is at least MIN_COVERAGE_PCT, see map.shown) and is a plausible percentage (0-100); the
+// rest are named as withheld. It covers the last 24 hours, the window of the figures it is built from.
 // It reports ranges for groups that can be measured and names the lines that cannot. It never
 // orders lines against each other: a line with thin coverage is not compared with one without.
 
@@ -28,7 +31,7 @@ function nameList(names: string[]): string {
 
 export function heroSentence(lines: HeroLine[]): string {
   const total = lines.length;
-  const ok = lines.filter((l) => l.value != null && Number.isFinite(l.value));
+  const ok = lines.filter((l) => l.value != null && Number.isFinite(l.value) && l.value >= 0 && l.value <= 100);
   const withheld = lines.filter((l) => !ok.includes(l));
   const heavy = ok.filter((l) => l.kind === "heavy").map((l) => l.value as number);
   const light = ok.filter((l) => l.kind === "light").map((l) => l.value as number);
@@ -36,9 +39,9 @@ export function heroSentence(lines: HeroLine[]): string {
   const parts: string[] = [];
   if (total === 0) return "No lines are reported yet.";
   if (ok.length === 0) {
-    parts.push(`Right now, none of the ${total} lines can be measured.`);
+    parts.push(`Over the last 24 hours, none of the ${total} lines can be measured.`);
   } else {
-    parts.push(`Right now, ${ok.length} of ${total} lines can be measured.`);
+    parts.push(`Over the last 24 hours, ${ok.length} of ${total} lines can be measured.`);
     const clauses: string[] = [];
     if (heavy.length) clauses.push(`Heavy-rail trains were evenly spaced ${range(heavy)} of the time`);
     if (light.length) {

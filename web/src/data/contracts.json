@@ -2146,7 +2146,7 @@
     },
     {
       "name": "agg_pipeline_health",
-      "description": "One row per ingest run: per-feed capture status, size and duplication, vehicle count and quarantine counts by reason. A feed's status is that of its poll-0 fetch for the minute; the extra 15 s vehicle polls are counted apart in vehicle_polls_ok and vehicle_polls_error. Records filtered out of scope are not persisted by curation and so are not reported.",
+      "description": "One row per ingest run: per-feed capture status, size and duplication, vehicle count and quarantine counts by reason. A feed's status is that of its poll-0 fetch for the minute; the extra vehicle polls (about three effective a minute, ADR-014) are counted apart in vehicle_polls_ok and vehicle_polls_error. Records filtered out of scope are not persisted by curation and so are not reported.",
       "grain": "run_id",
       "endpoints": [
         "/v1/pipeline/health"
@@ -2173,13 +2173,13 @@
           "name": "n_captures",
           "type": "integer",
           "nullable": false,
-          "description": "Polls recorded for the run: one per feed at poll 0, plus up to three 15 s vehicle polls. Polls that returned the same payload within a second share a capture_id and are still counted once each."
+          "description": "Polls recorded for the run: one per feed at poll 0, plus up to three vehicle polls (about three effective polls a minute in all, ADR-014). Polls that returned the same payload within a second share a capture_id and are still counted once each."
         },
         {
           "name": "vehicle_polls_ok",
           "type": "integer",
           "nullable": false,
-          "description": "Successful vehicle_positions polls in the run (1 before 15 s sampling, up to 4 after), counted per poll."
+          "description": "Successful vehicle_positions polls in the run (1 before the extra polls, up to 4 slots after; about three effective a minute, ADR-014), counted per poll."
         },
         {
           "name": "vehicle_polls_error",
