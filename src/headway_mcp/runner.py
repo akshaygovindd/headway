@@ -59,6 +59,39 @@ def read_json(base: str, rel: str) -> dict[str, Any]:
     return doc
 
 
+def _missing(exc: BaseException) -> bool:
+    """A 404 over HTTPS or an absent file: the object does not exist (not a network failure)."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code in (403, 404)
+    reason = getattr(exc, "reason", None)
+    return isinstance(exc, FileNotFoundError) or isinstance(reason, FileNotFoundError)
+
+
+def read_pointer(base: str) -> dict[str, Any] | None:
+    """gold/current.json (ADR-027), or None while the data root still has the old layout.
+
+    Only a missing object means the old layout; any other failure raises DataError, so a network
+    blip is never read as "no pointer" and answered from stale files.
+    """
+    url = f"{base}/gold/current.json"
+    try:
+        with urllib.request.urlopen(url, timeout=config.HTTP_TIMEOUT_S) as resp:  # noqa: S310
+            doc = json.loads(resp.read())
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        if _missing(exc):
+            return None
+        raise DataError(f"cannot read gold/current.json: {type(exc).__name__}") from exc
+    if not isinstance(doc, dict) or not isinstance(doc.get("prefix"), str):
+        raise DataError("gold/current.json is not a release pointer")
+    return doc
+
+
+def gold_dir(base: str) -> str:
+    """Where this moment's gold lives under the data root: ``gold/releases/<id>`` or ``gold``."""
+    pointer = read_pointer(base)
+    return f"gold/{pointer['prefix']}" if pointer else "gold"
+
+
 def exists(base: str, rel: str) -> bool:
     """Whether the object exists (a HEAD request, or a file check)."""
     if base.startswith("file://"):

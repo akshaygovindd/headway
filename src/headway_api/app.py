@@ -48,10 +48,10 @@ def _freshness(q: queries.Query) -> dict[str, Any]:
             "age_minutes": freshness.age_minutes(m.get("exported_at"))}  # fmt: skip
 
 
-def _manifest_provenance(m: dict[str, Any]) -> dict[str, Any]:
-    """Where the numbers come from: the run and commit that exported them (null in an export that
-    predates these fields)."""
-    return {"run_id": m.get("run_id"), "git_sha": m.get("git_sha"),
+def _manifest_provenance(m: dict[str, Any], release_id: str | None = None) -> dict[str, Any]:
+    """Where the numbers come from: the release (the pointer's), and the run and commit that
+    exported them (null in an export that predates these fields)."""
+    return {"release_id": release_id, "run_id": m.get("run_id"), "git_sha": m.get("git_sha"),
             "exported_at": m.get("exported_at"), "data_as_of": m.get("data_as_of")}  # fmt: skip
 
 
@@ -79,7 +79,7 @@ def _envelope(q: queries.Query, res: Result, settings: Settings) -> Envelope:
         ),
         freshness=fresh,
         provenance={
-            **_manifest_provenance(q.snap.manifest),
+            **_manifest_provenance(q.snap.manifest, q.snap.release_id),
             "metric_versions": {t: versions[t] for t in res.tables if t in versions},
             "tables": res.tables,
             "definition": res.definition,
@@ -356,7 +356,7 @@ def create_app(settings: Settings | None = None, source: GoldSource | None = Non
                 "metrics_md": METRICS_DOC,
                 "freshness_rule": freshness.rule(),
                 "provenance": {
-                    **_manifest_provenance(q.snap.manifest),
+                    **_manifest_provenance(q.snap.manifest, q.snap.release_id),
                     "metric_versions": q.snap.manifest.get("metric_versions") or {},
                 },
             }  # fmt: skip

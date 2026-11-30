@@ -53,7 +53,6 @@ def test_every_alarm_has_exactly_one_section_named_after_it() -> None:
         "headway-feed-errors", "headway-gold-stale", "headway-missed-minutes",
         "headway-arrival-coverage-low", "headway-data-tests-failed", "headway-train-errors",
         "headway-release-blocked",
-        "headway-release-blocked",
     }  # fmt: skip
     assert {slug(f"Alarm: {n}") for n in names} <= known
     resolved = {

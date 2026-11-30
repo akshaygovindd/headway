@@ -62,13 +62,19 @@ def fetch(url: str) -> bytes | None:
         raise
 
 
+def gold_root(base: str) -> str:
+    """The current gold release (gold/current.json, ADR-027), else ``<base>/gold``."""
+    body = fetch(f"{base}/gold/current.json")
+    return f"{base}/gold/{json.loads(body)['prefix']}" if body else f"{base}/gold"
+
+
 def load_table(base: str, name: str) -> list[Row] | None:
-    body = fetch(f"{base}/gold/{name}.parquet")
+    body = fetch(f"{gold_root(base)}/{name}.parquet")
     return None if body is None else pq.read_table(io.BytesIO(body)).to_pylist()
 
 
 def load_manifest(base: str) -> Row:
-    body = fetch(f"{base}/gold/manifest.json")
+    body = fetch(f"{gold_root(base)}/manifest.json")
     return json.loads(body) if body else {}
 
 

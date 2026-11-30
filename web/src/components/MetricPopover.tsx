@@ -169,7 +169,8 @@ function Provenance({ p, table }: { p: MetaProvenance | undefined; table: string
       </span>,
     );
   }
-  if (p.run_id) parts.push(<span key="run">run {p.run_id.slice(0, 8)}</span>);
+  if (p.release_id) parts.push(<span key="run">release {p.release_id.slice(0, 8)}</span>);
+  else if (p.run_id) parts.push(<span key="run">run {p.run_id.slice(0, 8)}</span>);
   if (version != null) parts.push(<span key="v">metric v{version}</span>);
   if (exported) parts.push(<span key="ex">exported {exported} ET</span>);
   if (newest) parts.push(<span key="d">newest data {newest} ET</span>);
@@ -240,7 +241,11 @@ function Lineage({ p, table }: { p: MetaProvenance | undefined; table: string })
       <li data-step="published">
         <strong>Published.</strong>{" "}
         {[
-          p?.run_id ? `run ${p.run_id.slice(0, 8)}` : null,
+          p?.release_id
+            ? `release ${p.release_id.slice(0, 8)}`
+            : p?.run_id
+              ? `run ${p.run_id.slice(0, 8)}`
+              : null,
           clock(p?.exported_at) ? `exported ${clock(p?.exported_at)} ET` : null,
           clock(p?.data_as_of) ? `data as of ${clock(p?.data_as_of)} ET` : null,
         ]

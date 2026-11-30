@@ -126,3 +126,44 @@ def test_load_from_file_url(tmp_path: Path) -> None:
         data.load_table(base, "secrets")
     with pytest.raises(data.DataUnavailableError):
         data.load_table(base, "dim_route")
+
+
+def _write_release(root: Path, release_id: str, marker: float) -> None:
+    gold = root / "gold" / "releases" / release_id
+    gold.mkdir(parents=True)
+    pd.DataFrame({"route_id": ["Red"], "marker": [marker]}).to_parquet(gold / "dim_route.parquet")
+    (gold / "manifest.json").write_text(json.dumps({"exported_at": "2026-11-30T00:00:00Z"}))
+
+
+def _point(root: Path, release_id: str) -> None:
+    pointer = {"release_id": release_id, "prefix": f"releases/{release_id}"}
+    (root / "gold" / "current.json").write_text(json.dumps(pointer))
+
+
+def test_streamlit_reads_the_release_the_pointer_names_and_shows_its_id(tmp_path: Path) -> None:
+    _write_release(tmp_path, "r1", 1.0)
+    _write_release(tmp_path, "r2", 2.0)
+    base = f"file://{tmp_path}"
+    _point(tmp_path, "r1")
+    assert data.load_table(base, "dim_route")["marker"].tolist() == [1.0]
+    assert data.load_manifest(base)["release_id"] == "r1"
+    _point(tmp_path, "r2")  # a rollback or a new release is one pointer write
+    assert data.load_table(base, "dim_route")["marker"].tolist() == [2.0]
+    _point(tmp_path, "r1")
+    assert data.load_manifest(base)["release_id"] == "r1"
+
+
+def test_streamlit_falls_back_to_the_old_layout_without_a_pointer(tmp_path: Path) -> None:
+    (tmp_path / "gold").mkdir()
+    pd.DataFrame({"route_id": ["Red"]}).to_parquet(tmp_path / "gold" / "dim_route.parquet")
+    (tmp_path / "gold" / "manifest.json").write_text("{}")
+    base = f"file://{tmp_path}"
+    assert len(data.load_table(base, "dim_route")) == 1
+    assert data.load_manifest(base)["release_id"] is None
+
+
+def test_streamlit_does_not_fall_back_when_the_pointer_is_unreadable(tmp_path: Path) -> None:
+    (tmp_path / "gold").mkdir()
+    (tmp_path / "gold" / "current.json").write_text("{not json")
+    with pytest.raises(data.DataUnavailableError):
+        data.gold_root(f"file://{tmp_path}")

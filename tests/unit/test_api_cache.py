@@ -127,3 +127,89 @@ def test_manifest_unreadable_on_first_use_is_an_error(tmp_path: Path) -> None:
     src = GoldSource(f"file://{tmp_path}/none", str(tmp_path / "c"), API_TABLES)
     with pytest.raises(runner.DataError):
         src.snapshot()
+
+
+# ---------------------------------------------------------------- release layout (ADR-027)
+
+
+def _stage_release(pub: Path, release_id: str, scratch: Path, **kw: object) -> None:
+    """Build a gold export and move it under gold/releases/<id>/ (the transform's layout)."""
+    api_gold.build(scratch, **kw)  # type: ignore[arg-type]
+    target = pub / "gold" / "releases" / release_id
+    target.parent.mkdir(parents=True, exist_ok=True)
+    (scratch / "gold").rename(target)
+
+
+def _storage(pub: Path) -> object:
+    from headway.storage import LocalStorage
+
+    return LocalStorage(pub)
+
+
+def _median(client: TestClient) -> tuple[float, str | None]:
+    body = client.get("/v1/lines/Red/reliability").json()
+    row = body["data"]["predicted_deviation"]["rows"][0]
+    return row["median_predicted_deviation_s"], body["provenance"]["release_id"]
+
+
+def test_the_api_reads_the_release_the_pointer_names_and_shows_its_id(tmp_path: Path) -> None:
+    from headway import release
+
+    pub = tmp_path / "pub"
+    _stage_release(pub, "r1", tmp_path / "s1")
+    _stage_release(pub, "r2", tmp_path / "s2", exported_at="2026-11-23T01:00:00Z", shift=15.0)
+    st = _storage(pub)
+    release.switch_to(st, "gold", "r1")  # type: ignore[arg-type]
+    url = f"file://{pub}"
+    clock = Clock()
+    client = TestClient(
+        create_app(
+            Settings(data_url=url, cache_dir=str(tmp_path / "cache")), source(url, tmp_path, clock)
+        )
+    )
+    assert _median(client) == (60.0, "r1")  # r2 is staged but not live
+
+    release.switch_to(st, "gold", "r2")  # type: ignore[arg-type]
+    clock.t += 61
+    assert _median(client) == (75.0, "r2")
+
+
+def test_rollback_restores_the_known_good_release_for_the_api(tmp_path: Path) -> None:
+    from headway import release
+
+    pub = tmp_path / "pub"
+    _stage_release(pub, "good", tmp_path / "s1")
+    _stage_release(pub, "bad", tmp_path / "s2", exported_at="2026-11-23T01:00:00Z", shift=500.0)
+    st = _storage(pub)
+    release.switch_to(st, "gold", "good")  # type: ignore[arg-type]
+    release.switch_to(st, "gold", "bad")  # type: ignore[arg-type]
+    url = f"file://{pub}"
+    clock = Clock()
+    client = TestClient(
+        create_app(
+            Settings(data_url=url, cache_dir=str(tmp_path / "cache")), source(url, tmp_path, clock)
+        )
+    )
+    assert _median(client) == (560.0, "bad")
+    release.rollback(st, "gold")  # type: ignore[arg-type]
+    clock.t += 61
+    assert _median(client) == (60.0, "good")
+
+
+def test_a_data_root_without_a_pointer_still_serves_the_old_layout(
+    remote: tuple[str, Path], tmp_path: Path
+) -> None:
+    url, _ = remote
+    snap = source(url, tmp_path, Clock()).snapshot()
+    assert snap.release_id is None and snap.gold == "gold"
+
+
+def test_an_unreadable_pointer_is_an_error_not_the_old_layout(tmp_path: Path) -> None:
+    from headway_mcp import runner
+
+    pub = tmp_path / "pub"
+    api_gold.build(pub)
+    (pub / "gold" / "current.json").write_text("not json")
+    src = GoldSource(f"file://{pub}", None, API_TABLES)
+    with pytest.raises(runner.DataError):
+        src.snapshot()

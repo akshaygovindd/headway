@@ -21,6 +21,7 @@ export type Freshness = {
 
 export type Provenance = {
   run_id?: string | null;
+  release_id?: string | null;
   git_sha?: string | null;
   exported_at?: string | null;
   data_as_of?: string | null;
@@ -273,6 +274,7 @@ export type HeartbeatData = { hours: number; rows: HeartbeatRow[] };
 
 /** Where the numbers come from: the run and commit that exported them (null before those fields). */
 export type MetaProvenance = {
+  release_id?: string | null;
   run_id: string | null;
   git_sha: string | null;
   exported_at: string | null;

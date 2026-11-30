@@ -55,8 +55,24 @@ def fetch(url: str) -> bytes:
         return bytes(resp.read())
 
 
+def gold_root(base: str) -> str:
+    """The current gold release (gold/current.json, ADR-027), else ``<base>/gold``."""
+    try:
+        return f"{base}/gold/{json.loads(fetch(f'{base}/gold/current.json'))['prefix']}"
+    except urllib.error.HTTPError as exc:
+        if exc.code not in (403, 404):
+            raise
+    except (FileNotFoundError, urllib.error.URLError) as exc:
+        if not (
+            isinstance(exc, FileNotFoundError)
+            or isinstance(getattr(exc, "reason", None), FileNotFoundError)
+        ):
+            raise
+    return f"{base}/gold"
+
+
 def gold(name: str) -> dict[str, list[Any]]:
-    data = fetch(f"{base_url()}/gold/{name}.parquet")
+    data = fetch(f"{gold_root(base_url())}/{name}.parquet")
     return pq.read_table(io.BytesIO(data)).to_pydict()  # type: ignore[no-any-return]
 
 
@@ -308,7 +324,7 @@ def measure_latency() -> str | None:
     curate run says nothing about the schedule, so it is not recorded.
     """
     try:
-        exported = json.loads(fetch(f"{base_url()}/gold/manifest.json"))["exported_at"]
+        exported = json.loads(fetch(f"{gold_root(base_url())}/manifest.json"))["exported_at"]
         newest = max(t for t in gold("agg_pipeline_health")["scheduled_at"] if t)
     except (OSError, KeyError, ValueError):
         return None

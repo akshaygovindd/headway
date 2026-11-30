@@ -28,6 +28,8 @@ from headway_mcp.catalog import (
 )
 
 Result = dict[str, Any]
+GOLD_DIR_TTL_S = 20.0
+
 TOOL_NAMES = (
     "get_line_reliability",
     "compare_lines",
@@ -88,11 +90,24 @@ class Tools:
 
     def __init__(self, data_url: str | None = None) -> None:
         self.base = config.base_url(data_url)
+        self._gold: str | None = None
+        self._gold_at = 0.0
 
     # --- shared ----------------------------------------------------------------------------
 
+    def gold_path(self, table: str) -> str:
+        return runner.path_of(self.base, f"{self.gold}/{table}.parquet")
+
+    @property
+    def gold(self) -> str:
+        """The current release's directory (the pointer is read at most every 20 s)."""
+        now = time.monotonic()
+        if self._gold is None or now - self._gold_at > GOLD_DIR_TTL_S:
+            self._gold, self._gold_at = runner.gold_dir(self.base), now
+        return self._gold
+
     def _manifest(self) -> dict[str, Any]:
-        return runner.read_json(self.base, "gold/manifest.json")
+        return runner.read_json(self.base, f"{self.gold}/manifest.json")
 
     def available_metrics(self, manifest: dict[str, Any]) -> list[str]:
         tables = set(manifest.get("row_counts", {}))
@@ -204,7 +219,7 @@ class Tools:
             sql = (
                 f"select line, window_label as window, {value} as {metric.name}{cov_col}, "
                 f"{s.n_column} as n_observations "
-                f"from read_parquet('{runner.path_of(self.base, f'gold/{s.table}.parquet')}') "
+                f"from read_parquet('{self.gold_path(s.table)}') "
                 f"where window_label = '{window}' and line in ({_sql_list(lines)}) "
                 f"order by line limit {config.MAX_ROWS + 1}"
             )
@@ -305,7 +320,7 @@ class Tools:
                 "select strftime(cast(service_date as date), '%Y-%m-%d') as date, effect, scope, "
                 "is_service_disruption, max(n_active_alerts) as max_active_alerts, "
                 "count(distinct hour_local) as hours_active "
-                f"from read_parquet('{runner.path_of(self.base, f'gold/{table}.parquet')}') "
+                f"from read_parquet('{self.gold_path(table)}') "
                 f"where line = '{line}' and cast(service_date as date) "
                 f"between '{start}' and '{end}' group by 1, 2, 3, 4 "
                 f"order by 1, 2, 3 limit {config.MAX_ROWS + 1}"
@@ -337,7 +352,7 @@ class Tools:
                 "sum(duplicate_delivery_count) as duplicate_deliveries, "
                 "sum(quarantine_total) as quarantined_records, "
                 "count(*) filter (where trip_updates_status <> 'ok') as trip_update_failures "
-                f"from read_parquet('{runner.path_of(self.base, f'gold/{table}.parquet')}') "
+                f"from read_parquet('{self.gold_path(table)}') "
                 f"where {local} between '{start}' and '{end}' group by 1 "
                 f"order by 1 limit {config.MAX_ROWS + 1}"
             )
@@ -359,7 +374,7 @@ class Tools:
 
     def _trend_source(self, s: Source, start: date, end: date) -> tuple[str, list[str]]:
         """The table to read: the gold file, plus history days of the range when they exist."""
-        gold = f"read_parquet('{runner.path_of(self.base, f'gold/{s.table}.parquet')}')"
+        gold = f"read_parquet('{self.gold_path(s.table)}')"
         if s.history_family is None:
             return gold, [s.table]
         version = HISTORY_VERSIONS[s.history_family]

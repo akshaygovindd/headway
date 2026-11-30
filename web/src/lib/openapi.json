@@ -2115,6 +2115,18 @@
       "title": "Metric Versions",
       "type": "object"
      },
+     "release_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Release Id"
+     },
      "run_id": {
       "anyOf": [
        {
@@ -2380,6 +2392,18 @@
      "metrics_md": {
       "title": "Metrics Md",
       "type": "string"
+     },
+     "release_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Release Id"
      },
      "row_limit": {
       "title": "Row Limit",

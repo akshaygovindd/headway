@@ -66,6 +66,7 @@
      "fct_stop_predictions": 1,
      "int_vehicle_stop_events": 1
     },
+    "release_id": null,
     "run_id": null
    },
    "tables_in_export": [
@@ -110,6 +111,7 @@
    "git_sha": null,
    "metric_versions": {},
    "metrics_md": "docs/METRICS.md#",
+   "release_id": null,
    "row_limit": 500,
    "run_id": null,
    "served_from": "remote",

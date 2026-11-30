@@ -15,7 +15,7 @@ import threading
 import time
 import urllib.request
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from headway_mcp import config, runner
@@ -29,6 +29,8 @@ class Snapshot:
     remote: str  # the public data root (shown in provenance)
     manifest: dict[str, Any]
     served_from: str  # "cache" or "remote"
+    gold: str = "gold"  # the release's directory under `remote` (the local copy is always "gold")
+    release_id: str | None = None  # None while the data root has the old layout
 
 
 class GoldSource:
@@ -47,6 +49,7 @@ class GoldSource:
         self._checked = 0.0
         self._local: str | None = None
         self._local_exported: str | None = None
+        self._gold = "gold"
 
     def snapshot(self) -> Snapshot:
         with self._lock:
@@ -54,24 +57,29 @@ class GoldSource:
             if self._snap is not None and now - self._checked < self.recheck_s:
                 return self._snap
             try:
-                manifest = runner.read_json(self.remote, "gold/manifest.json")
+                # the pointer is read once: the manifest and every table come from that release
+                pointer = runner.read_pointer(self.remote)
+                gold = f"gold/{pointer['prefix']}" if pointer else "gold"
+                release_id = str(pointer["release_id"]) if pointer else None
+                manifest = runner.read_json(self.remote, f"{gold}/manifest.json")
             except runner.DataError:
                 if self._snap is not None:
                     self._checked = now  # keep serving the last known export, retry later
                     return self._snap
                 raise
             self._checked = now
-            exported = str(manifest.get("exported_at"))
+            exported = release_id or str(manifest.get("exported_at"))
             local = self._local if self._local_exported == exported else None
             if local is None and self.cache_dir:
                 try:
+                    self._gold = gold
                     local = self._download(manifest, exported)
                 except Exception as exc:  # noqa: BLE001 (any failure falls back to HTTPS)
                     log.warning("gold cache download failed: %s", type(exc).__name__)
                     local = None
                 self._local, self._local_exported = local, exported if local else None
             self._snap = Snapshot(local or self.remote, self.remote, manifest,
-                                  "cache" if local else "remote")  # fmt: skip
+                                  "cache" if local else "remote", gold, release_id)  # fmt: skip
             return self._snap
 
     def fallback(self) -> None:
@@ -81,9 +89,10 @@ class GoldSource:
                 shutil.rmtree(self._local[len("file://") :], ignore_errors=True)
             self._local = self._local_exported = None
             if self._snap is not None:
-                self._snap = Snapshot(self.remote, self.remote, self._snap.manifest, "remote")
+                self._snap = replace(self._snap, base=self.remote, served_from="remote")
 
     def _download(self, manifest: dict[str, Any], exported: str) -> str:
+        gold = self._gold
         assert self.cache_dir
         key = re.sub(r"[^0-9A-Za-z_-]", "", exported) or "export"
         final = os.path.join(self.cache_dir, key)
@@ -98,7 +107,7 @@ class GoldSource:
             for table in self.tables:
                 if table not in present:
                     continue
-                url = f"{self.remote}/gold/{table}.parquet"
+                url = f"{self.remote}/{gold}/{table}.parquet"
                 with (
                     urllib.request.urlopen(url, timeout=config.HTTP_TIMEOUT_S * 3) as resp,  # noqa: S310
                     open(os.path.join(tmp, "gold", f"{table}.parquet"), "wb") as out,

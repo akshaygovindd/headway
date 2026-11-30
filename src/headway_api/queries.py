@@ -200,7 +200,8 @@ class Query:
     # --- plumbing -------------------------------------------------------------------------
 
     def path(self, base: str, table: str) -> str:
-        return runner.path_of(base, f"gold/{table}.parquet")
+        gold = self.snap.gold if base == self.snap.remote else "gold"
+        return runner.path_of(base, f"{gold}/{table}.parquet")
 
     def need(self, *tables: str) -> None:
         missing = [t for t in tables if t not in self.tables]

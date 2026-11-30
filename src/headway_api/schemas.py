@@ -39,6 +39,7 @@ class Freshness(Row):
 
 
 class Provenance(Row):
+    release_id: str | None = None
     run_id: str | None = None
     git_sha: str | None = None
     exported_at: str | None = None
@@ -324,6 +325,7 @@ class FreshnessRule(Row):
 
 
 class MetaProvenance(Row):
+    release_id: str | None = None
     run_id: str | None
     git_sha: str | None
     exported_at: str | None

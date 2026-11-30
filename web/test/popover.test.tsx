@@ -120,6 +120,20 @@ describe("provenance in the popover", () => {
     expect(within(p).getByRole("link", { name: "a6401e9" })).toHaveAttribute("href", expect.stringMatching(/\/commit\/a6401e9b2c3d4e5f60718293a4b5c6d7e8f90a1b$/));
   });
 
+  it("names the release when the API reports one", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Metric cell={{ value: 87, coverage_pct: 77 }} unit="pct0" info={{ k: "within_band", line: "Blue" }} />
+        <MetricPopover provenance={{ ...prov, release_id: "fedcba9876543210fedcba9876543210" }} />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "87%" }));
+    const p = within(screen.getByRole("dialog")).getByTestId("provenance");
+    expect(p).toHaveTextContent("release fedcba98");
+    expect(p).not.toHaveTextContent("run 01234567");
+  });
+
   it("leaves out what the export does not carry", async () => {
     const user = userEvent.setup();
     render(

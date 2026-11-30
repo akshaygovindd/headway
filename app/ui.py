@@ -74,6 +74,8 @@ def show_as_of_and_freshness(
     metrics_as_of = manifest.get("metrics_as_of")
     st.markdown(f"**Metrics as of:** {format_local(metrics_as_of) if metrics_as_of else 'unknown'}")
     st.markdown(f"**Feed freshness:** {freshness_text(manifest, snapshot)}")
+    if manifest.get("release_id"):
+        st.caption(f"Data release `{manifest['release_id']}`")
 
 
 def badge_markdown(badge: CoverageBadge) -> str:

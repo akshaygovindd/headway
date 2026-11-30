@@ -3,7 +3,8 @@
 The URL comes from the HEADWAY_DATA_URL environment variable, then the Streamlit secret of the
 same name, then the public default below. Only public HTTPS objects are read; no credentials.
 
-Layout under the base URL: gold/<table>.parquet, gold/manifest.json,
+Layout under the base URL: gold/current.json (names the release), gold/releases/<id>/<table>.parquet
+and manifest.json (the old layout gold/<table>.parquet is read when there is no pointer),
 live/vehicles_latest.json. Caching is left to the callers (the Streamlit pages).
 """
 
@@ -109,10 +110,37 @@ def read_json(url: str) -> dict[str, Any]:
     return doc
 
 
+def gold_root(base: str) -> str:
+    """The URL of the current gold release (ADR-027), or ``<base>/gold`` before the first one.
+
+    Only a missing ``current.json`` means the old layout; any other failure is raised, so a network
+    blip never silently serves the old files.
+    """
+    try:
+        pointer = read_json(f"{base}/gold/current.json")
+    except DataUnavailableError as exc:
+        if _is_missing(exc):
+            return f"{base}/gold"
+        raise
+    prefix = pointer.get("prefix")
+    if not isinstance(prefix, str):
+        raise DataUnavailableError(f"{base}/gold/current.json is not a release pointer")
+    return f"{base}/gold/{prefix}"
+
+
+def _is_missing(exc: DataUnavailableError) -> bool:
+    cause = exc.__cause__
+    if isinstance(cause, urllib.error.HTTPError):
+        return cause.code in (403, 404)
+    return isinstance(cause, FileNotFoundError) or isinstance(
+        getattr(cause, "reason", None), FileNotFoundError
+    )
+
+
 def load_table(base: str, name: str) -> pd.DataFrame:
     if name not in GOLD_TABLES and name not in R2_TABLES and name not in R3_TABLES:
         raise ValueError(f"not a gold table: {name}")
-    return pd.read_parquet(io.BytesIO(read_bytes(f"{base}/gold/{name}.parquet")))
+    return pd.read_parquet(io.BytesIO(read_bytes(f"{gold_root(base)}/{name}.parquet")))
 
 
 def load_optional_table(base: str, name: str) -> pd.DataFrame | None:
@@ -124,7 +152,11 @@ def load_optional_table(base: str, name: str) -> pd.DataFrame | None:
 
 
 def load_manifest(base: str) -> dict[str, Any]:
-    return read_json(f"{base}/gold/manifest.json")
+    """The manifest of the current release, with that release's id added as ``release_id``."""
+    root = gold_root(base)
+    manifest = read_json(f"{root}/manifest.json")
+    release_id = root.rsplit("/", 1)[-1] if "/releases/" in root else None
+    return {**manifest, "release_id": release_id}
 
 
 def load_snapshot(base: str) -> dict[str, Any]:
@@ -134,6 +166,6 @@ def load_snapshot(base: str) -> dict[str, Any]:
 def load_analyst_examples(base: str) -> dict[str, Any] | None:
     """gold/analyst_examples.json (precomputed answers), or None when the export has none."""
     try:
-        return read_json(f"{base}/gold/analyst_examples.json")
+        return read_json(f"{gold_root(base)}/analyst_examples.json")
     except DataUnavailableError:
         return None

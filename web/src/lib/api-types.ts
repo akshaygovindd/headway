@@ -1014,6 +1014,11 @@ export interface components {
             metric_versions: {
                 [key: string]: number;
             };
+            /**
+             * Release Id
+             * @default null
+             */
+            release_id?: string | null;
             /** Run Id */
             run_id: string | null;
         } & {
@@ -1109,6 +1114,11 @@ export interface components {
             };
             /** Metrics Md */
             metrics_md: string;
+            /**
+             * Release Id
+             * @default null
+             */
+            release_id?: string | null;
             /** Row Limit */
             row_limit: number;
             /**

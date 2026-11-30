@@ -3,10 +3,12 @@
 import json
 import logging
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+import api_gold
 from conftest import DAY
 from headway_mcp import config, runner
 from headway_mcp.catalog import METRICS
@@ -132,3 +134,24 @@ def test_only_five_tools_over_mcp(tools: Tools) -> None:
 def test_catalog_metrics_have_units_in_their_names() -> None:
     for name in METRICS:
         assert name.endswith(("_s", "_pct")), name
+
+
+def test_tools_follow_the_release_pointer_and_fall_back_to_the_old_layout(tmp_path: Path) -> None:
+    import shutil
+
+    old = tmp_path / "pub"
+    api_gold.build(old)
+    assert runner.gold_dir(f"file://{old}") == "gold"  # no pointer: the old layout
+
+    new = tmp_path / "pub2"
+    api_gold.build(tmp_path / "stage")
+    shutil.copytree(tmp_path / "stage" / "gold", new / "gold" / "releases" / "r1")
+    (new / "gold" / "current.json").write_text(
+        json.dumps({"release_id": "r1", "prefix": "releases/r1"})
+    )
+    assert runner.gold_dir(f"file://{new}") == "gold/releases/r1"
+    manifest = Tools(f"file://{new}")._manifest()  # noqa: SLF001
+    assert manifest["row_counts"]
+    (new / "gold" / "current.json").write_text("garbage")
+    with pytest.raises(runner.DataError):
+        runner.gold_dir(f"file://{new}")
