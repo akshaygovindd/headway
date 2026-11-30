@@ -119,6 +119,25 @@ resource "aws_cloudwatch_metric_alarm" "data_tests_failed" {
   alarm_actions       = [aws_sns_topic.alerts.arn]
 }
 
+# The release gate (ADR-027) rejected a staged gold release in enforce mode: the previous release
+# stays live and MotherDuck keeps serving it. Emitted by the transform for every scheduled run
+# (0 when clean, so the alarm clears). In report mode the gate only emits ReleaseWouldBlock, which
+# has no alarm: read it in the run summary while the bounds are tuned.
+resource "aws_cloudwatch_metric_alarm" "release_blocked" {
+  alarm_name          = "headway-release-blocked"
+  alarm_description   = "The release gate rejected a gold release; the previous release is still live. Runbook: https://github.com/akshaygovindd/headway/blob/main/docs/RUNBOOK.md#alarm-headway-release-blocked"
+  namespace           = "Headway"
+  metric_name         = "ReleaseBlocked"
+  statistic           = "Maximum"
+  period              = 3600
+  evaluation_periods  = 1
+  datapoints_to_alarm = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+}
+
 # Fires well before the 900 s Lambda timeout (a timed-out run emits nothing, and transform_errors
 # catches that). The metric is the run's own wall time (EMF, emitted by the transform for every
 # scheduled run, failed ones included); two runs in a row above 600 s means the window is outgrowing

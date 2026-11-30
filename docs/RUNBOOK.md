@@ -226,6 +226,34 @@ Past incidents and their root causes are in [INCIDENTS.md](INCIDENTS.md); design
   alarm clears after the next hour. A fix to a closed-day fact needs a `fct_*` version bump and a
   `rebuild_facts` backfill ([Closed-day facts](#closed-day-facts)).
 
+### Alarm: headway-release-blocked
+
+- **Meaning:** the release gate ([ADR-027](ARCHITECTURE_DECISIONS.md)) rejected the gold release
+  this run exported, in `enforce` mode (`ReleaseBlocked` of at least 1). The pointer
+  `gold/current.json` did not move, so the site, API and Streamlit still serve the previous good
+  release, and MotherDuck was not republished. The rejected release stays under
+  `gold/releases/<run_id>/` for inspection. In `report` mode the gate only emits
+  `ReleaseWouldBlock` (no alarm) and still switches; read `release_gate_failed` in the summary.
+- **First 3 commands:**
+  ```sh
+  aws logs tail /aws/lambda/headway-transform --since 3h --filter-pattern 'release_gate_failed' | tail -1
+  uv run python -m headway.release status
+  aws s3 cp s3://headway-public-<account>/public/boston/gold/releases/<run_id>/manifest.json - | head -c 400
+  ```
+  `release_gate_failed` lists each failing check as `name: detail` (for example
+  `row_count:dim_stop: 0 rows vs 412 in the previous release (allowed 0.9-1.1x)`).
+  `gate_error:` means the gate itself could not run (read the traceback above the summary).
+- **Likely causes:** a real model or data bug (a share above 100, duplicated grain, an empty table);
+  stale capture (`freshness`); a bound that is too tight for a legitimate change (a new line, a
+  static GTFS update, a service pattern change).
+- **Fix:** a data bug: fix the model, add a regression fixture, redeploy the transform image; the
+  next run exports a new release. A bound that is wrong: change it in
+  `dbt/headway_transform/validate.py` (documented in [DATA_QUALITY](DATA_QUALITY.md)), redeploy. To
+  keep publishing while you investigate, set `release_gate_mode = "report"` and apply.
+- **Recovery:** the next run that passes switches the pointer and emits `ReleaseBlocked` 0; the
+  alarm clears after the next hour. Readers were never on the bad release, so nothing needs
+  rolling back.
+
 ### Alarm: headway-transform-duration-high
 
 - **Meaning:** two transform runs in a row took more than 600 s (`TransformDurationSeconds`, the
@@ -419,6 +447,38 @@ aws budgets describe-budget --account-id $(aws sts get-caller-identity --query A
 growing log group, or a drill left on. **Fix:** remove the cause; if it is the design, raise
 `budget_limit_usd` with a note in [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md).
 **Recovery:** the forecast drops under USD 15 after a few days at the lower rate.
+
+## Gold releases
+
+Gold is published as immutable releases (`gold/releases/<run_id>/`) behind one pointer,
+`gold/current.json`, which the API, site and Streamlit read ([ADR-027](ARCHITECTURE_DECISIONS.md)).
+
+### Rollback: switch the pointer to the previous release
+
+Use this when a release that passed the gate is wrong (or `report` mode let a bad one through). One
+command, no data is copied or deleted:
+
+```sh
+HEADWAY_PUBLIC_BUCKET=headway-public-<account> make rollback-gold            # previous good release
+HEADWAY_PUBLIC_BUCKET=headway-public-<account> make rollback-gold RELEASE=<run_id>   # a named one
+```
+
+It prints `gold now serves release <id>`. Readers pick it up within the pointer's 30 s cache plus
+their own refresh (the API checks every 60 s). The release rolled back from is recorded as
+`retired` in the pointer so retention never counts it as a predecessor. Roll back the MotherDuck
+copy by hand if it matters (`headway.release` does not touch it); the next successful run
+republishes it. Check with `uv run python -m headway.release status` and the `release_id` in
+`/v1/meta`. The next transform run exports a new release on top as usual: rolling back does not stop
+the schedule, so if the bug is in the model, fix it first or set `release_gate_mode = "enforce"`.
+
+### Release retention
+
+The transform keeps the live release and its five predecessors. A release that leaves that window
+is tagged `headway-retention=expired` (the role can tag, not delete); a bucket lifecycle rule
+expires tagged objects 7 days later. The tag is cleared again if a rollback makes the release
+protected. To see what is tagged: `aws s3api get-object-tagging --bucket headway-public-<account>
+--key public/boston/gold/releases/<run_id>/manifest.json`. To stop an expiry, remove the tag the same
+way (`put-object-tagging` with an empty TagSet). Nothing else deletes releases.
 
 ## Simulations
 

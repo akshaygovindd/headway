@@ -31,7 +31,7 @@ def alarms() -> list[tuple[str, str]]:
     found = re.findall(
         r'alarm_name\s*=\s*"([^"]+)".*?alarm_description\s*=\s*"([^"]+)"', text, re.S
     )
-    assert len(found) == 14
+    assert len(found) == 15
     return found
 
 
@@ -52,6 +52,8 @@ def test_every_alarm_has_exactly_one_section_named_after_it() -> None:
         "headway-transform-memory-high", "headway-transform-duration-high",
         "headway-feed-errors", "headway-gold-stale", "headway-missed-minutes",
         "headway-arrival-coverage-low", "headway-data-tests-failed", "headway-train-errors",
+        "headway-release-blocked",
+        "headway-release-blocked",
     }  # fmt: skip
     assert {slug(f"Alarm: {n}") for n in names} <= known
     resolved = {

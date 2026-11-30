@@ -88,6 +88,31 @@ data "aws_iam_policy_document" "public_read" {
   }
 }
 
+# Gold releases (ADR-027). The transform role has no delete permission: it tags a release that has
+# left the retention window (the live release and its predecessors are never tagged) and this rule
+# expires only objects carrying that tag, a week later so a mistaken tag can be undone.
+resource "aws_s3_bucket_lifecycle_configuration" "public" {
+  bucket = aws_s3_bucket.public.id
+
+  rule {
+    id     = "expire-tagged-gold-releases"
+    status = "Enabled"
+
+    filter {
+      and {
+        prefix = "${local.gold_prefix}/releases/"
+        tags = {
+          "headway-retention" = "expired"
+        }
+      }
+    }
+
+    expiration {
+      days = 7
+    }
+  }
+}
+
 resource "aws_s3_bucket_policy" "public" {
   bucket = aws_s3_bucket.public.id
   policy = data.aws_iam_policy_document.public_read.json

@@ -160,3 +160,14 @@ variable "api_throttle_burst" {
   type        = number
   default     = 20
 }
+
+variable "release_gate_mode" {
+  description = "Release gate mode for the transform: report (validate, record, still switch the pointer) or enforce (a failing release is not switched). Start with report; see docs/DEPLOY.md."
+  type        = string
+  default     = "report"
+
+  validation {
+    condition     = contains(["report", "enforce"], var.release_gate_mode)
+    error_message = "release_gate_mode must be report or enforce."
+  }
+}

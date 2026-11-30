@@ -1,7 +1,7 @@
 # Packages provided by the Lambda Python runtime; excluded from the zip.
 LAMBDA_EXCLUDE := boto3 botocore s3transfer jmespath python-dateutil six urllib3 pyarrow
 
-.PHONY: prepush images-list push-images-list api-dev web-dev api-smoke ml-test backtest dbt-deps slo-report demo-r2 acceptance acceptance-r2 validate check lambda-zip tf-validate dbt e2e app-test demo-data demo images-build images-push transform-smoke transform-smoke-r4 curate-smoke train-smoke ingest-smoke images-smoke deploy seed evals alert-classifier acceptance-r3 alert-handcheck
+.PHONY: rollback-gold prepush images-list push-images-list api-dev web-dev api-smoke ml-test backtest dbt-deps slo-report demo-r2 acceptance acceptance-r2 validate check lambda-zip tf-validate dbt e2e app-test demo-data demo images-build images-push transform-smoke transform-smoke-r4 curate-smoke train-smoke ingest-smoke images-smoke deploy seed evals alert-classifier acceptance-r3 alert-handcheck
 
 DEMO_DIR := .local/demo
 DEMO_DATA_URL := file://$(abspath $(DEMO_DIR))/public/boston
@@ -118,6 +118,11 @@ demo: demo-data
 
 # Write docs/SLO_REPORT.md from the published SLO tables over HTTPS (HEADWAY_DATA_URL, else the
 # public bucket); no credentials.
+# Point gold back at the previous good release (docs/RUNBOOK.md, Gold releases). Needs
+# HEADWAY_PUBLIC_BUCKET and AWS credentials; RELEASE=<run_id> names a specific release.
+rollback-gold:
+	uv run python -m headway.release rollback $(if $(RELEASE),--to $(RELEASE))
+
 slo-report:
 	uv run python scripts/slo_report.py
 

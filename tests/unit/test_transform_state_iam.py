@@ -6,7 +6,8 @@ from pathlib import Path
 
 from headway_transform import observability, state
 
-PIPELINE = (Path(__file__).resolve().parents[2] / "infra" / "main" / "pipeline.tf").read_text()
+PIPELINE_DIR = Path(__file__).resolve().parents[2] / "infra" / "main"
+PIPELINE = (PIPELINE_DIR / "pipeline.tf").read_text()
 
 
 def _transform_policy() -> str:
@@ -87,3 +88,14 @@ def test_the_daily_report_can_be_written_and_checked_at_its_one_key() -> None:
         "put_object",
         "head_object",
     }
+
+
+def test_the_transform_can_tag_releases_but_never_delete_gold() -> None:
+    tag = _statement("TagOldReleases")
+    assert '"s3:PutObjectTagging"' in tag and "gold_prefix}/releases/*" in tag
+    body = _transform_policy()
+    gold = body[body.index('sid = "ReadAndWriteGold"') :].split("\n  }\n", 1)[0]
+    assert "DeleteObject" not in gold and "DeleteObject" not in tag  # expiry is the lifecycle rule
+    storage = (PIPELINE_DIR / "storage.tf").read_text()
+    assert '"headway-retention" = "expired"' in storage
+    assert 'prefix = "${local.gold_prefix}/releases/"' in storage

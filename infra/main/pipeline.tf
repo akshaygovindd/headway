@@ -238,6 +238,14 @@ data "aws_iam_policy_document" "transform" {
     resources = ["${aws_s3_bucket.public.arn}/${local.gold_prefix}/*"]
   }
 
+  # Release retention (ADR-027): releases that leave the window are tagged, never deleted. The
+  # lifecycle rule on the public bucket expires only objects carrying the tag.
+  statement {
+    sid       = "TagOldReleases"
+    actions   = ["s3:PutObjectTagging"]
+    resources = ["${aws_s3_bucket.public.arn}/${local.gold_prefix}/releases/*"]
+  }
+
   # Release 2 history (ADR-015): immutable daily aggregates, created once each with a conditional
   # put. No delete and no overwrite permission beyond what a conditional create needs.
   statement {
@@ -385,6 +393,9 @@ resource "aws_lambda_function" "transform" {
       # Release 4 dbt models (tag r4: segment health, Marey, heartbeat) are skipped unless "true";
       # they need enable_r2
       HEADWAY_ENABLE_R4 = tostring(var.enable_r4 && var.enable_r2)
+      # The release gate (ADR-027): "report" records would-block checks and still switches the
+      # pointer, "enforce" keeps the previous release live. Flip after a day of clean report runs.
+      HEADWAY_RELEASE_GATE = var.release_gate_mode
     }
   }
 
