@@ -11,8 +11,9 @@ An export written before the provenance fields (Release 2 and earlier) lacks ``d
 ``metric_versions``; both are derived from the snapshot's own data and code, never invented:
 ``data_as_of`` is the newest ``scheduled_at`` of ``agg_pipeline_health`` (the newest captured
 minute) and ``metric_versions`` is ``history.table_versions()`` plus the closed-day
-``FACT_VERSIONS``. ``run_id`` and ``git_sha`` are unknown for such an export and stay null (the web's synthetic fixtures cover the
-populated case). ``--enrich`` applies this to the committed snapshot in place.
+``FACT_VERSIONS``. ``run_id`` and ``git_sha`` are unknown for such an export and stay null (the
+web's synthetic fixtures cover the populated case). ``--enrich`` applies this to the committed
+snapshot in place.
 """
 
 import json
