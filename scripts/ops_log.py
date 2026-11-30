@@ -39,7 +39,8 @@ KNOWN_EVENTS = (
 )
 SLOT_NOTE = (
     "A run that times out writes no record, and the records begin on their first day, so the "
-    "SLO's missed slots can exceed the failed runs listed here; one slot can hold several failed runs."
+    "SLO's missed slots can exceed the failed runs listed here; one slot can hold several "
+    "failed runs."
 )
 
 

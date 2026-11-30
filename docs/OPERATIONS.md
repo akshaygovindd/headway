@@ -43,7 +43,7 @@ Window: service days 2026-11-24 to 2026-11-30. An hour counts when the newest ex
 | 2026-11-29 | 23 / 24 | 95.83 % |
 | 2026-11-30 | 10 / 10 | 100.00 % |
 
-At generation (2026-11-30 18:50Z) the newest export was 2026-11-30T18:27:07Z, 23 minutes old. The manifest keeps only its latest export time, so there is no history of this figure beyond the hourly counts above.
+At generation (2026-11-30 18:50Z) the newest export was 2026-11-30T18:27:07Z, 24 minutes old. The manifest keeps only its latest export time, so there is no history of this figure beyond the hourly counts above.
 
 ## Transform runs
 
