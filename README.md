@@ -2,33 +2,55 @@
 
 **Can you trust a real-time transit metric? Every Headway number shows how much data stands behind it.**
 
-Headway is a data platform for MBTA subway reliability, running continuously on AWS since 22 Nov 2026
-([MEASUREMENTS](docs/MEASUREMENTS.md#reliability-of-ingest)). It keeps every raw capture, validates and curates
-it, builds reliability metrics with dbt on DuckDB, and publishes each number with its coverage and freshness.
+Headway is a data platform for MBTA subway reliability, running on AWS since 22 Nov 2026. It
+captures MBTA's public real-time feeds, keeps every raw object, validates and curates it, builds
+reliability metrics with dbt on DuckDB, and publishes each number with its coverage and freshness.
+These are Headway's own calculations from MBTA's feeds, not official MBTA metrics.
+
+**What is verified, and what is not, is in [docs/STATUS.md](docs/STATUS.md)**: one row per capability
+with a single level (built and tested locally, tested on production data, deployed, running in
+production, validated over a window), the date it was last verified, and the evidence. Neither the
+site nor the API is deployed. The operational record is [docs/OPERATIONS.md](docs/OPERATIONS.md)
+(generated from published data).
 
 ## Live
 
 | | Link |
 | --- | --- |
-| Site | _to be added at go-live_ |
-| API | _to be added at go-live_ |
-| Streamlit app (Release 1) | https://headway-mbta.streamlit.app |
+| Site | _not deployed_ |
+| API | _not deployed_ |
+| Streamlit app (Release 1 pages) | https://headway-mbta.streamlit.app |
 
-Neither the site nor the API is deployed yet ([Status](#status)).
+## The engineering core
 
-## What it does
-
-- **Captures every minute and keeps everything.** Trip updates and alerts once a minute, vehicle positions about three times a minute (median interval 15 s, one 33 s gap each minute; see ADR-014), raw objects never modified, one manifest per minute ([ADR-014](docs/ARCHITECTURE_DECISIONS.md#adr-014-vehicle-positions-polled-up-to-four-times-a-minute)).
-- **Validates before it counts.** Pydantic contracts at curation; rejected rows go to a quarantine with the reason; duplicate deliveries are flagged, never dropped ([lineage](docs/LINEAGE.md)).
-- **Builds metrics with dbt on DuckDB.** Schedule deviation, prediction revision, reconstructed arrivals, headway adherence and more, defined in [METRICS](docs/METRICS.md); facts of closed days are computed once and reused ([ADR-024](docs/ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap)).
-- **Shows its own health.** Coverage and freshness beside every number, and a data outage is kept apart from a disruption on the line ([Trust rules](#trust-rules)).
-- **Serves the results.** Public gold Parquet, a read-only metric API and a Next.js site (built, not deployed), a Streamlit app, and a question-answering analyst limited to read-only tools over gold ([ADR-020](docs/ARCHITECTURE_DECISIONS.md#adr-020-analyst-data-access-through-the-public-gold-tables)).
+- **Ingest that keeps everything.** Trip updates and alerts once a minute; vehicle positions polled
+  four times a minute, of which about 3.2 carry a new payload (measured 29 Nov, below). Raw objects
+  are never modified; one manifest per minute; duplicate scheduler deliveries are flagged, never
+  dropped ([ADR-013](docs/ARCHITECTURE_DECISIONS.md#adr-013-duplicate-deliveries-are-flagged-never-dropped)).
+- **Contracts and quarantine.** Pydantic contracts at curation; rejected rows go to a quarantine with
+  the reason ([lineage](docs/LINEAGE.md)).
+- **Modelling in dbt on DuckDB.** Schedule deviation, reconstructed arrivals, headway adherence and
+  more, defined in [METRICS](docs/METRICS.md), with coverage and a data-outage flag kept apart from
+  a disruption on the line ([ADR-006](docs/ARCHITECTURE_DECISIONS.md#adr-006-data-outage-versus-transit-disruption)).
+- **Data quality as tests that ran on production.** Invariants found bugs on production data and each
+  has a regression fixture ([DATA_QUALITY](docs/DATA_QUALITY.md#bugs-these-tests-found-on-production-data),
+  [regression catalogue](tests/regressions/README.md)).
+- **Incremental rebuilds.** Facts of closed days are computed once, versioned and reused; history is
+  immutable per metric family ([ADR-024](docs/ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap),
+  [ADR-015](docs/ARCHITECTURE_DECISIONS.md#adr-015-immutable-history-of-daily-aggregates-versioned-per-metric-family)).
+- **Releases.** Gold is meant to be published as validated, immutable releases behind a pointer with
+  a one-command rollback ([ADR-027](docs/ARCHITECTURE_DECISIONS.md#adr-027-gold-is-published-as-validated-immutable-releases-behind-a-pointer));
+  rehearsed on a copy of production, not deployed ([STATUS](docs/STATUS.md)).
+- **Incidents and drills.** Every incident has a root cause, fix and guard ([INCIDENTS](docs/INCIDENTS.md));
+  six replay simulations and two live failure drills; an alarm and a runbook entry per failure.
+- **Serving.** Public gold Parquet (running), a read-only metric API and a Next.js site (built, not
+  deployed), and a Streamlit app.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    MBTA[MBTA feeds] --> ING["Ingest<br/>every minute,<br/>vehicles ~3 times a minute"]
+    MBTA[MBTA feeds] --> ING["Ingest<br/>every minute,<br/>vehicles 4 polls a minute"]
     ING --> RAW[("S3 raw captures<br/>and manifests")]
     RAW --> CUR{{"Curate<br/>contracts, quarantine"}}
     CUR --> PQ[(curated Parquet)]
@@ -50,25 +72,51 @@ More detail, with a stage table and the monitoring: [docs/architecture.md](docs/
 
 ## Measured results
 
-Every figure links to the section that records its date and method.
+Every figure links to the section that records its date and method. Durations name the date, the
+run type and the image when it was recorded (`image not recorded` where it was not).
+
+### Capture
 
 | Measure | Result | Source |
 | --- | --- | --- |
-| Ingest completeness, 72 h | 0 of 4,321 minutes missed (0.00 %), checked 27 Nov | [MEASUREMENTS](docs/MEASUREMENTS.md#72-hour-window-release-1-acceptance-a2) |
-| Ingest completeness, first 26 h | 1 of 1,562 expected runs missed (0.06 %); delay from scheduled minute to fetch median 17.6 s | [MEASUREMENTS](docs/MEASUREMENTS.md#reliability-of-ingest) |
-| Volume | 4,320 captures a day at one poll a minute; about 2.0 million trip-update rows a day | [MEASUREMENTS](docs/MEASUREMENTS.md#volume) |
-| Transform, first Lambda runs | timed out at 600 s, then 46 to 54 s per run | [MEASUREMENTS](docs/MEASUREMENTS.md#transform-runtime) |
-| Transform with arrival facts on, production | 453 s (26 Nov), then 161 to 276 s over the next 26 runs (172 s on the first), one 402 s run during a rebuild; memory 62 to 65 % | [MEASUREMENTS](docs/MEASUREMENTS.md#production-runs-after-the-incremental-closed-day-facts-2026-11-26-2000-utc-to-2026-11-27-2025-utc) |
-| Full rebuild against incremental, local | 182.8 s against 102.4 s (steady state), same output | [MEASUREMENTS](docs/MEASUREMENTS.md#full-rebuild-versus-incremental-closed-days) |
-| S3 requests, manifest curation | 116,845 down to 143 in the benchmark (348 s down to 7.6 s) | [MEASUREMENTS](docs/MEASUREMENTS.md#transform-runtime) |
-| Cost per 1,000 captures | $0.0199 on 26 Nov (day total $0.1022); an early, partial day, billed from Cost Explorer, S3 dominates | [MEASUREMENTS](docs/MEASUREMENTS.md#latency-and-cost) |
-| Reconstructed arrivals against MBTA LAMP | 97.9 % of 165,684 rows matched; held-out days, bracketed stops: median absolute difference 15.8 s down to 7.0 s, within 30 s 82.5 % up to 90.3 % | [VALIDATION](docs/VALIDATION.md) |
-| Invariant tests | found 2 bugs on production data (headway coverage above 100 %, a median above its own p95) | [DATA_QUALITY](docs/DATA_QUALITY.md#bugs-these-tests-found-on-production-data) |
+| Missed runs, first 26 h (22 Nov 16:35Z to 23 Nov 18:36Z) | 1 of 1,562 expected minutes (0.06 %); delay from scheduled minute to fetch median 17.6 s | [MEASUREMENTS](docs/MEASUREMENTS.md#reliability-of-ingest) |
+| Missed runs, 72 h | 0 of 4,321 slots without a run row, window 24 Nov 21:00Z to 27 Nov 21:00Z (4,321 = 72 h of minutes, both ends counted). A slot counts as seen when a run row exists, so a failed feed fetch does not count against it | [MEASUREMENTS](docs/MEASUREMENTS.md#72-hour-window-release-1-acceptance-a2) |
+| Capture completeness, 22-30 Nov | 11,580 of 11,596 minutes (99.86 %): the stricter measure, poll 0 of all three feeds `ok`; the 15 missed on 29 Nov are the feed-down drill | [OPERATIONS](docs/OPERATIONS.md#capture-completeness) |
+| Vehicle polls, 29 Nov (production) | 4.00 polls a minute, 3.18 distinct payloads a minute, 27 % of consecutive in-minute polls identical; median 15 s and p90 32 s between distinct payloads. The spacing guard that would give 3.00 a minute is in the repository, not deployed | [MEASUREMENTS](docs/MEASUREMENTS.md#re-measured-on-production-29-nov-2026-utc-after-the-28-nov-guard-commit-2026-11-30) |
+| Volume | 4,320 captures a day at one vehicle poll a minute (23-25 Nov); 8,639 at four (28-29 Nov); about 2.0 million trip-update rows a day | [MEASUREMENTS](docs/MEASUREMENTS.md#volume) |
 
-The LAMP comparison is a cross-check against MBTA's own times from the same feed, not ground truth.
-The dwell correction was fitted on 22 to 24 Nov only and scored on 25 and 26 Nov; data sampled about three times a minute (intervals of 12, 15 and 33 s, [ADR-014](docs/ARCHITECTURE_DECISIONS.md#adr-014-vehicle-positions-polled-up-to-four-times-a-minute)) is
-left uncorrected until it has enough days ([ADR-026](docs/ARCHITECTURE_DECISIONS.md#adr-026-dwell-correction-of-bracketed-arrivals-from-our-own-data)).
-A hand check of 30 trip stops gave a median difference of 16.0 s ([MEASUREMENTS](docs/MEASUREMENTS.md#arrival-reconstruction)).
+### Transform durations
+
+| Measure | Result | Source |
+| --- | --- | --- |
+| First Lambda runs, 23 Nov, manual | timed out at the 600 s limit, then 46 s and 54 s (manual invocations; image not recorded) | [MEASUREMENTS](docs/MEASUREMENTS.md#transform-runtime) |
+| First scheduled run, 24 Nov 16:20Z slot | 137 s (image not recorded) | [MEASUREMENTS](docs/MEASUREMENTS.md#transform-run-on-2026-11-24-1620-utc-slot) |
+| First run with Release 2 on, 26 Nov 17:49Z, manual | 453 s (image not recorded) | [MEASUREMENTS](docs/MEASUREMENTS.md#production-run-of-2026-11-26-watch-item) |
+| Scheduled runs by day, 24-30 Nov | p50 124 s (24 Nov) to 356 s (30 Nov), max 453 s (26 Nov); a 900 s timeout in three runs on 29 Nov 18:42-19:20Z (image 81c15c1, the facts v3 deadlock, rolled back 19:38Z) | [OPERATIONS](docs/OPERATIONS.md#transform-runs), [INCIDENTS](docs/INCIDENTS.md) |
+| Rebuild versus incremental, local | 182.8 s against 102.4 s (steady state), same output; laptop, 26 Nov, synthetic 7-day window, `--memory=3008m` | [MEASUREMENTS](docs/MEASUREMENTS.md#full-rebuild-versus-incremental-closed-days) |
+| S3 requests, manifest curation, local benchmark | 116,845 down to 143 (348 s down to 7.6 s), 23 Nov | [MEASUREMENTS](docs/MEASUREMENTS.md#transform-runtime) |
+
+### Cost
+
+Measured AWS spend (Cost Explorer for the `project=headway` tag, via `cost_daily`): $0.07 to $0.21
+a day on 23-29 Nov, $0.0167 to $0.0213 per 1,000 captures on 24-29 Nov ($0.0496 on 23 Nov), with four
+vehicle polls from 26 Nov. **Estimates, not measurements:** the ADR-014 forecast of $6-8 a month more
+for four polls, MotherDuck (free tier assumed, no usage read), Vercel (nothing deployed) and the
+optional LLM (cents a day at most, never run with a key). Dates and basis:
+[MEASUREMENTS](docs/MEASUREMENTS.md#cost-measured-aws-spend-and-what-is-only-an-estimate).
+
+### Validation against MBTA LAMP
+
+LAMP is MBTA's own performance data, derived from the same real-time vehicle feed: a cross-check by
+a separate implementation, not ground truth. Two separate questions:
+
+| Question | Result | Population |
+| --- | --- | --- |
+| **Match rate:** how many of our reconstructed rows have a LAMP row for the same trip and stop? | 97.9 % of 165,684 rows | Service dates 22-26 Nov, all rows |
+| **Agreement:** how close are the matched times? | All matched rows: median absolute difference 22.0 s, within 30 s 69.2 %. Held-out days (25-26 Nov), bracketed stops at one-minute sampling only, after a dwell correction fitted on 22-24 Nov: median 15.8 s down to 7.0 s, within 30 s 82.5 % up to 90.3 % | [VALIDATION](docs/VALIDATION.md#results-after-the-correction) |
+
+A hand check of 30 trip stops gave a median difference of 16.0 s
+([MEASUREMENTS](docs/MEASUREMENTS.md#arrival-reconstruction)).
 
 ## Trust rules
 
@@ -76,45 +124,36 @@ A hand check of 30 trip stops gave a median difference of 16.0 s ([MEASUREMENTS]
 - **Withholding.** A value with coverage under 50 % is withheld everywhere, and lines are ranked only where coverage is comparable ([ADR-006](docs/ARCHITECTURE_DECISIONS.md#adr-006-data-outage-versus-transit-disruption)). Only high and medium confidence arrivals feed metrics ([ADR-016](docs/ARCHITECTURE_DECISIONS.md#adr-016-confidence-levels-only-high-and-medium-arrivals-feed-metrics)).
 - **Outage versus disruption.** Metrics cover only hours the pipeline was observing; missed runs, failed fetches and quarantine are reported on their own, so a gap in the data is not read as a problem on the line.
 
-These are Headway's approximations, not official MBTA metrics.
+## Acceptance
 
-## Engineering highlights
+Reported per criterion; additional checks are separate and are not counted among them.
 
-Decisions ([all of them](docs/ARCHITECTURE_DECISIONS.md)):
+| Release | Criteria | Result | Source |
+| --- | --- | --- | --- |
+| 1 | A1-A12 (`make acceptance`) | 11 PASS, 1 MANUAL (A8, the deploy walkthrough, recorded by hand), 0 FAIL; signed off 26 Nov | [DEPLOY](docs/DEPLOY.md#release-sign-offs) |
+| 2 | B1-B12 (`make acceptance-r2`) | 12 PASS, signed off 29 Nov. Additional checks X1-X5 are not criteria: X1 (transform success at least 99 %) was 98.6 % at sign-off | [DEPLOY](docs/DEPLOY.md#release-2-sign-off-record-29-nov) |
+| 3 | C1-C13 (`make acceptance-r3`) | not signed off; Release 3 is not switched on | [DEPLOY](docs/DEPLOY.md#release-sign-offs) |
+| 4 | none defined | go-live checklist only; not deployed | [DEPLOY](docs/DEPLOY.md#release-4-switch-public-metric-api-off-by-default) |
 
-- [ADR-001](docs/ARCHITECTURE_DECISIONS.md#adr-001-lambda--eventbridge-instead-of-kafka): scheduled Lambdas instead of Kafka.
-- [ADR-006](docs/ARCHITECTURE_DECISIONS.md#adr-006-data-outage-versus-transit-disruption): a data outage is not a transit disruption.
-- [ADR-012](docs/ARCHITECTURE_DECISIONS.md#adr-012-dbt-compute-in-lambda-duckdb-motherduck-gold-only-duckdb-156-pin): dbt in Lambda on DuckDB; MotherDuck stores only gold.
-- [ADR-013](docs/ARCHITECTURE_DECISIONS.md#adr-013-duplicate-deliveries-are-flagged-never-dropped): duplicate deliveries are flagged, never dropped.
-- [ADR-015](docs/ARCHITECTURE_DECISIONS.md#adr-015-immutable-history-of-daily-aggregates-versioned-per-metric-family): immutable daily history, versioned per metric family.
-- [ADR-024](docs/ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap): work bounded to a fixed memory budget.
-- [ADR-026](docs/ARCHITECTURE_DECISIONS.md#adr-026-dwell-correction-of-bracketed-arrivals-from-our-own-data): a bias found against LAMP, corrected from our own data, scored on held-out days.
+Known open items on 30 Nov: the dbt test `capture_slo_matches_manifests` has failed on every run
+since 29 Nov 21:23Z (fix in the repository, not deployed; gold is still exported); the
+alert-versus-reality hand check is pending.
 
-Incidents (all of them in [INCIDENTS](docs/INCIDENTS.md), each with root cause, fix and guard):
+## Experimental
 
-- [Duplicate deliveries](docs/INCIDENTS.md#duplicate-deliveries): at-least-once scheduling delivered one minute four times; fixed with a conditional manifest write.
-- [Transform scaling over S3 views](docs/INCIDENTS.md#transform-scaling-over-s3-views-and-overlapping-runs): 116,845 requests per benchmark down to 143, plus a run lock.
-- [Transform duration at half the Lambda limit](docs/INCIDENTS.md#transform-duration-at-half-the-lambda-limit-caught-by-monitoring): a near miss found in the logs, fixed with persisted closed-day facts and a duration alarm.
+Built and tested, **not switched on in production** (Release 3 is off), and not needed by anything
+above. Status per item in [docs/STATUS.md](docs/STATUS.md#experimental).
 
-Operations: alarms to an SNS topic, a [RUNBOOK](docs/RUNBOOK.md) entry per alarm, six replay simulations in `tests/simulations/` and two live failure drills.
-
-## Status
-
-As of 27 Nov 2026.
-
-| Release | Status | Source |
-| --- | --- | --- |
-| 1: capture, curate, four metrics, Streamlit app, pipeline health | Signed off 26 Nov 2026: `make acceptance` 11 PASS, 0 FAIL, deploy walkthrough recorded | [DEPLOY](docs/DEPLOY.md#release-sign-offs) |
-| 2: reconstructed arrivals, accuracy, headway adherence, immutable history, SLOs | Live, running continuously on AWS | [MEASUREMENTS](docs/MEASUREMENTS.md#transform-duration-with-closed-day-facts) |
-| 3: forecasts, weather comparison, analyst | Built and tested; not switched on in AWS. Switch-on steps are in the deploy runbook. The forecast comparison waits for the 21-day training gate: no line has passed it | [ADR-019](docs/ARCHITECTURE_DECISIONS.md#adr-019-forecasting-design-target-horizons-leakage-rule-gate-baselines), [DEPLOY](docs/DEPLOY.md#release-3-switch-off-by-default) |
-| 4: metric API and site | Built and tested; not deployed. Go-live checklist written | [API](docs/API.md), [web/README.md](web/README.md), [DEPLOY](docs/DEPLOY.md#release-4-switch-public-metric-api-off-by-default) |
-
-Open items: the alert-versus-reality hand check and the alert classifier labels are pending
-([MEASUREMENTS](docs/MEASUREMENTS.md#alert-vs-reality-hand-check)). Between 26 Nov 20:00 UTC and
-27 Nov 21:25 UTC, `data_invariants_r2` failed in 7 of 27 transform runs: a countdown-coverage
-definition bug, fixed in the repository and waiting for the next deploy
-([MEASUREMENTS](docs/MEASUREMENTS.md#production-runs-after-the-incremental-closed-day-facts-2026-11-26-2000-utc-to-2026-11-27-2025-utc),
-[DATA_QUALITY](docs/DATA_QUALITY.md#bugs-these-tests-found-on-production-data)).
+- **Next-hour delay forecast.** A line trains only after a data gate: per line, at least 21 service
+  days with coverage of 70 % or more, of which at least 3 are Saturdays or Sundays (the days need not
+  be consecutive; the model's margin over the baselines is reported, not a condition). No line has
+  passed it ([METRICS](docs/METRICS.md)).
+- **Incident detection, alert matching, weather comparison.** Built; the alert hand check is pending.
+- **Alert classifier.** A pilot on 50 hand labels; nothing depends on it ([ALERT_CLASSIFIER](docs/ALERT_CLASSIFIER.md)).
+- **AI analyst and LLM incident summaries.** Five read-only tools over gold; tested with scripted
+  models, the evaluation with a real key has not been run. Without a key the analyst serves cached
+  examples and summaries use a deterministic template
+  ([ADR-020](docs/ARCHITECTURE_DECISIONS.md#adr-020-analyst-data-access-through-the-public-gold-tables)).
 
 ## Quick start
 

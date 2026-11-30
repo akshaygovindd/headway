@@ -452,6 +452,208 @@ across 26 Nov.
 | Optional LLM (incident summaries, analyst) | $0 with no key; with one, cents a day at most | `gpt-4o-mini`, at most 50 summary calls a day and a 100 question daily budget; computed from list prices, never run with a real key |
 | Budget alarm | $15 a month, alerts at $12 and $15 | Configuration (`infra/main/budget.tf`), not a cost |
 
+## Arrival reconstruction
+
+First pass on the 1-minute data of 2026-11-22T16:35Z to 2026-11-23T19:40Z (about 27 hours; read-only
+copy of the curated vehicle positions and static tables), dbt models `int_vehicle_stop_events`
+and `fct_reconstructed_arrivals`, built locally on 2026-11-23. Re-validation after 15 s sampling
+ships is pending; these numbers describe 1-minute sampling. A comparison with MBTA's own times, at
+scale and including the first four hours of 15 s sampling, follows below.
+
+| Measure | Value | Method |
+| --- | --- | --- |
+| Hand-check, 10 trips, 30 trip stops | median absolute difference 16.0 s (mean 17.0 s, max 44 s, 25 of 30 within 30 s) | Trips of 2026-11-23: Red 2, Orange 2, Blue 2, Green-B/C/D/E 1 each. Three stops per trip (an observed one, a bracketed one, a second observed one). For each, the raw vehicle rows within 170 s of the model's arrival were printed with the straight-line distance to the stop, and an arrival was read off them by hand (approach speed from the earlier rows, time to cover the remaining distance). One reader, no second opinion. |
+| Hand-check, observed stops (20) | median 18.2 s, model earlier than the read by a median of 18.2 s | The model takes the midpoint of the interval; the read sits nearer the STOPPED_AT row. All 20 reads fall inside the model's interval. |
+| Hand-check, bracketed stops (10) | median 5.6 s (signed +2.2 s), 9 of 10 within 30 s | One case 36 s later than the read: a vehicle that dwelled, which distance interpolation cannot see. |
+| Confidence shares, all lines | high 13.1 %, medium 78.1 %, low 4.8 %, missing 4.0 % of 37,698 trip stops | `agg_arrival_reconstruction_daily` over the 27 hours; 2,357 trip instances. Medium dominates because most observed intervals are 31-120 s wide at 1-minute sampling. |
+| Trips left out | ADDED trips: 1,365 trip instances (no schedule, no shape); 13 other observed trips not in the schedule | Same table, summed over lines. |
+| Monotonic violations, first pass | 102 trip stops: Green-C 78, Green-D 14, Green-B 8, Orange 2 | Both stops of each pair were set to low. Superseded by the fixes below. |
+
+The agreement is against one person's reading of the same raw rows, not against a ground truth such
+as AVL or fare gate data, which this project does not have.
+
+### Reconstruction fixes (2026-11-23)
+
+Same 27 hours and the same local rebuild as above, after two changes to `fct_reconstructed_arrivals`
+and `int_vehicle_stop_events`: bracketed stops interpolate along a chain of known (distance, time)
+points (observed midpoints and raw observations) that never goes back in time, and a vehicle whose
+`current_stop_sequence` goes backwards on a trip id starts a new run (segment).
+
+| Measure | Before | After | Method |
+| --- | --- | --- | --- |
+| Monotonic violations | 102 (Green-C 78, Green-D 14, Green-B 8, Orange 2) | 0 on every line | `agg_arrival_reconstruction_daily.n_monotonic_violations` summed over lines. |
+| Reused trip ids | 49 vehicle-trip pairs whose stop sequence went backwards, merged into one run | 40 extra segments created (Green-E 15, Red 10, Green-D 6, Mattapan 5, Green-C 2, Green-B 1, Orange 1, Blue 0) | `n_segments_created`; the 49 vs 40 difference is runs with too few usable observations to reconstruct. |
+| Trip stops | 37,698 | 37,781 | The extra segments add trip stops. |
+| Confidence shares | high 13.1 %, medium 78.1 %, low 4.8 %, missing 4.0 % | high 13.1 %, medium 78.3 %, low 4.5 %, missing 4.1 % | Same table. |
+| Hand-check, 30 trip stops | median 16.0 s, 25 of 30 within 30 s | unchanged: median 16.0 s, mean 17.0 s, max 44 s, 25 of 30 within 30 s | The same 30 trip stops, re-read from the rebuilt table against the same manual reads. Bracketed stops (10): median 5.6 s, signed +2.2 s, 9 of 10 within 30 s, as before. |
+
+None of the 30 hand-check stops changed at all (checked row by row against the earlier build); the fixes change a few thousand rows
+elsewhere, none of which the hand-check sampled.
+
+### Release 2 metrics, first values (2026-11-23)
+
+The same 27 hours, local rebuild, 1-minute sampling. Hours with a data outage are left out (2 of 29
+hours here: the partial first and last hours, whose vehicle window is under 55 minutes). Values are
+exact over the pooled rows except ETT and the deviation median, which average the per-day or
+per-hour medians weighted by trip or arrival count. They describe 1-minute sampling and one
+Sunday-to-Monday stretch; they are first values, not a benchmark.
+
+| Line | Accuracy, median abs error 0-5 min | 10-20 min | Headways within 0.5-1.5× | ETT median (weekdays) | Arrival coverage (deviation) |
+| --- | --- | --- | --- | --- | --- |
+| Red | 23 s | 59 s | 67 % | +263 s | 32 % |
+| Orange | 22 s | 32 s | 89 % | -41 s | 76 % |
+| Blue | 23 s | 40 s | 87 % | +70 s | 85 % |
+| Green-B | 23 s | 74 s | 72 % | -51 s | 74 % |
+| Green-C | 23 s | 80 s | 77 % | -55 s | 76 % |
+| Green-D | 21 s | 62 s | 78 % | -166 s | 76 % |
+| Green-E | 23 s | 68 s | 77 % | -71 s | 77 % |
+| Mattapan | 13 s | 85 s | 77 % | -76 s | 79 % |
+
+Coverage uses one definition (see METRICS, shared rules): scheduled trip stops, headways or trips
+in non-outage hours. Last 7 days, per line (accuracy is the mean over the four horizon buckets):
+
+| Line | Accuracy | Actual deviation | ETT | Headways |
+| --- | --- | --- | --- | --- |
+| Red | 29 % | 32 % | 34 % | 29 % |
+| Orange | 76 % | 76 % | 85 % | 75 % |
+| Blue | 78 % | 85 % | 62 % | 82 % |
+| Green-B | 63 % | 74 % | 64 % | 70 % |
+| Green-C | 56 % | 76 % | 62 % | 72 % |
+| Green-D | 69 % | 76 % | 76 % | 72 % |
+| Green-E | 70 % | 77 % | 64 % | 72 % |
+| Mattapan | 59 % | 79 % | 85 % | 76 % |
+
+Red is below 50 % on every Release 2 metric, so the app withholds its values on every page; the
+Red numbers in the table before this one are shown only so they are not hidden here. Accuracy is
+limited by the reconstruction (about 18 s median error on observed stops), so differences under
+about 20 s are not resolved. Headway pairs
+dropped for a train in between or unproven order: 1,580 of 34,000 candidates (about 5 %).
+
+The e2e sample is 59 minutes, so both of its hours are outages by the rule and the Release 2
+aggregates in `tests/e2e/expected` show the exclusion path, not values; the unit fixtures cover the
+statistics.
+
+### Cross-check against MBTA LAMP (2026-11-26)
+
+Service dates 2026-11-22 to 2026-11-26 (22 Nov from about 11:30 local, 26 Nov to the evening),
+`fct_reconstructed_arrivals` rebuilt locally from a fresh read-only copy of production on
+2026-11-26 (22:50 local), against MBTA's LAMP subway on-time-performance files (MassDOT Developers
+License: use and redistribution allowed with MassDOT acknowledged; no LAMP rows are committed; the
+26 Nov file is the complete day published at 04:12 UTC on 27 Nov). Difference = ours minus LAMP
+`stop_timestamp`, matched by trip id and stop, then by nearest scheduled arrival, pairs more than
+600 s apart rejected; 2 of our rows after LAMP's last timestamp left out. Method, licence, all
+tables and limitations: [VALIDATION](VALIDATION.md); re-run with `make validate`.
+
+| Measure | Value | Method |
+| --- | --- | --- |
+| Match rate | 97.9 % of 165,684 rows with an arrival time (high 99.5 %, medium 97.8 %, low 94.9 %) | Unmatched: bracketed Green-C/E stops LAMP has no row for, and reused trip ids. |
+| Observed stops, ours moved to the interval end | median 0 s, 98.7 % within 5 s, 99.8 % within 30 s | 125,755 pairs. Both sides read the same STOPPED_AT report; LAMP's time is the end of our interval, ours its midpoint, so unshifted the bias is -(interval width / 2), median -26 s, and the share within 30 s is set by interval width, not by error. |
+| By confidence, unshifted, median abs / p90 / within 30 s | high 10.5 s / 14.5 s / 99.9 %; medium 25.5 s / 45.5 s / 64.4 %; low 65.0 s / 119.5 s / 30.4 % | After the dwell correction below. Observed rows are identical before and after. |
+| Before the dwell correction: bracketed stops | median bias +13.6 s (ours late), median abs 15.7 s, 81.4 % within 30 s (22-24 Nov); +12.4 s, 15.3 s, 82.6 % (25-26 Nov) | Interpolation lands inside the dwell. The bias followed LAMP's dwell at the stop: +2 s for dwells up to 15 s, +9 s for 16-30 s, +20 s for 31-60 s. |
+
+MBTA's times come from the same realtime feed, so this is a cross-check by an independent
+implementation, not ground truth. Conclusion: reconstruction reads the same stop reports as MBTA;
+the -21 s bias of observed stops is the midpoint-versus-first-STOPPED_AT definition, not a bug;
+bracketed arrivals were systematically about 13 s late, which the next entry corrects.
+
+### Dwell correction of bracketed arrivals (2026-11-26)
+
+`fct_reconstructed_arrivals` and `fct_headways` at version 3: a bracketed arrival of a run observed
+about once a minute moves earlier by `along x E[dwell of a missed visit]` (`along`: how far the
+stop lies between the two observations that straddle it), from the `reconstruction_dwell` seed. The
+table is fitted on **22-24 Nov only, from our own observed STOPPED_AT data** (no LAMP data in the
+model; the fit uses the share of visits with 0, 1 and 2 or more sightings per line, stop and hour
+bucket, which identifies dwell where the median dwell of observed stops does not, because a short
+dwell is less likely to be seen); **25-26 Nov are held out**. **Runs observed every 15 or 30 s are
+not corrected** (no seed rows for those spacing classes): the correction is validated only at
+1-minute sampling, and an earlier version that also corrected the first four hours of 15-second
+data did not help there (within 30 s 84.2 % → 79.6 %). Same data before and after (the before
+build has an empty seed). Observed arrivals, confidence counts and `known_at` are unchanged and
+there are no monotonic violations. Before → after, ours minus LAMP, bracketed stops:
+
+| Measure | In sample, 22-24 Nov (22,516 pairs) | Held out, 25-26 Nov, 1-minute (13,152 pairs) | Method |
+| --- | --- | --- | --- |
+| Median bias | +13.6 s → -3.3 s | +13.2 s → -4.1 s | `make validate`, bracketed rows, `By fit window and sampling period`. |
+| Median absolute difference | 15.7 s → 6.6 s | 15.8 s → 7.0 s | Same. |
+| p90 absolute difference | 37.4 s → 27.2 s | 36.6 s → 29.4 s | Same. |
+| Within 30 s / within 60 s | 81.4 % → 90.9 % / 98.6 % → 98.1 % | 82.5 % → 90.3 % / 98.5 % → 97.9 % | Same. |
+| 15-second period, held out (856 pairs) | not applicable | median bias +3.1 s → +2.9 s, within 30 s 84.5 % → 84.3 %, within 60 s 93.9 % → 93.9 % | Uncorrected: the 18 rows that differ are runs in the 90 s or more class. |
+| Line cells only (no stop or hour) | | within 30 s 88.5 %, median abs 8.0 s (all held-out days) | Sensitivity, same split; the full hierarchy gives 89.9 %, and a shape bound of 6 to 40 gives 89.7 to 90.1 %. |
+
+By line, held out, within 30 s before → after: Blue 84.8 → 99.5 %, Mattapan 98.9 → 99.5 %, Orange
+95.1 → 98.3 %, Red 75.2 → 90.7 %, Green-B 76.9 → 87.7 %, Green-C 79.5 → 86.9 %, Green-D 73.2 → 82.3 %,
+Green-E 77.8 → 81.5 %. Green-D and Green-E are the weakest, and within 60 s falls on them (Green-E
+97.3 → 95.0 %, Green-D 97.4 → 95.9 %). All matched rows: median absolute 23.5 s → 22.0 s, within 30 s
+67.2 % → 69.2 % (observed stops, 76 % of rows, are unchanged). Bracketed stops of 1-minute runs moved
+by a median of 16 s (largest 46 s). Conclusion: the 13 s lateness is largely removed on days the
+table was not fitted on (bias -4 s, 90 % within 30 s), with a small over-correction for short
+dwells; data at the measured cadence (about three polls a minute, intervals of 12, 15 and 33 s, see
+[Vehicle poll timing](#vehicle-poll-timing-measured-and-after-the-spacing-guard-2026-11-28)) stays
+uncorrected until a refit on at least three full days of it, then `make validate` again.
+
+## Training memory under the 3008 MB account cap (2026-11-28)
+
+`headway-train` is set to 3008 MB (AWS rejected 6144 MB on 25 Nov). To see whether training fits, the
+training image (`headway-train:local`, arm64) ran its handler under Lambda-like constraints with
+`scripts/train_memory_proof.sh`: `docker --memory=3008m --memory-swap=3008m --cpus=2`, read-only
+root, unprivileged user, a disk-backed `/tmp` volume, against a local moto S3 seeded with synthetic
+closed days (`scripts/smoke_train_seed.py`, 384 distinct examples a day repeated to the stated
+rows a day, two lines, 21 gate days, the default `TRAIN_MAX_ROWS_PER_DAY` 8000 and 300 bootstrap
+reps). Peak is the anonymous (resident) memory sampled every 0.5 s from the container's cgroup;
+`/tmp` use was under 1 MB in every run (the run keeps its MLflow database and state there).
+
+| Window | Examples loaded | Limit | Peak resident | Duration | OOM-killed | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| 21 days x 8000 | 169,344 | 3008 MB | 1,567 MB | 9.6 s | no | trained |
+| 35 days x 8000 | 282,240 | 3008 MB | 2,885 MB (96 %) | 20.5 s | no | trained |
+| 56 days x 8000 | 451,584 | 3008 MB | over the limit | 39.6 s to the kill | **yes** | killed |
+| 56 days x 8000 | 451,584 | none (sizing) | 4,647 MB | 40.7 s | no | trained |
+
+The earlier sizing in `train.tf` (448 k examples, 2.3 GiB peak) was not reproduced: the same
+volume peaked at 4.6 GB resident, whether or not a limit was set. Before the fixes below, memory
+was about **10 KB per loaded example**, linear in these runs.
+
+### After the memory fixes (2026-11-29)
+
+Where the memory went: the backtest kept every method's signed errors in long frames of repeated
+Python strings (line, period type, fold, view, method), then `_expand` copied them two and four
+times, and `_add_paired` copied the pooled slice again; the model built three float64 copies of the
+features per fit. The fixes change representation only, not the model, its hyperparameters or the
+rows it sees: the long frames are categorical and integer codes, results are aggregated by integer
+group indices instead of expanded copies, per-fold frames are released, and the LightGBM feature
+matrix is built once as float32 and sliced by position. The base frame is unchanged (it is small
+next to the rest at this size).
+
+Outputs are unchanged: `ml/tests/test_memory_equivalence.py` compares the fixed-seed (7) backtest
+results table, the model's chosen parameters, holdout MAE and predictions on synthetic data with a
+golden captured before the change, at relative tolerance 1e-9; it passed bit-identical.
+
+Same harness and constraints (`docker --memory=3008m --memory-swap=3008m`, 1.7 CPUs, 8000 training
+rows a day, 300 reps); the peak is the cgroup `memory.peak` (includes page cache) with the sampled
+anonymous memory beside it:
+
+| Window | Examples loaded | Peak (cgroup) | Anonymous | Duration | OOM-killed | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| 56 days x 8000 | 451,584 | 1,500 MB (50 %) | 1,039 MB (35 %) | 39.2 s | no | trained |
+| 56 days x 24000 | 1,354,752 | 2,359 MB (78 %) | 2,142 MB | 47.0 s | no | trained |
+| 56 days x 32000 | 1,806,336 | 2,931 MB (97 %) | 2,616 MB | 49.4 s | no | trained |
+| 56 days x 38400 | 2,167,603 | over the limit | 2,799 MB at the kill | 39.8 s to the kill | **yes** | killed |
+| 56 days x 48000 | 2,709,504 | over the limit | 2,864 MB at the kill | 41.3 s to the kill | **yes** | killed |
+
+At 451 k the peak is 50 % of the cap (target 85 %), against an OOM kill before. Marginal memory is
+about 1.2 KB per example (about 8 times less than 10 KB) on top of about 0.5 GB fixed, and the
+largest count that fits is about 1.8 million examples (about 1.5 million within 85 % of the cap);
+duration stays under 50 s, inside the 300 s timeout. The synthetic seed has two lines and 384
+distinct examples a day repeated, so the memory per example is a proxy for real data, not a
+guarantee of it.
+
+Real volume: a local build of a fresh read-only copy of production has 45,638 to 118,011
+`fct_forecast_examples` rows a day (22-28 Nov, eight lines), so a 56-day window is about 5 million
+examples: still about 2.8 times what fits in 3008 MB, and one test week (about 0.7 million) now
+fits. **A real 56-day window still does not fit in the Lambda at the account cap**, so weekly
+training stays on [TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md) unless the window or volume
+is cut. The model is unchanged. R3 is off in production, so no run is failing today.
+
 ## Vehicle poll timing: measured, and after the spacing guard (2026-11-28)
 
 Measured read-only from the raw manifests of **27 Nov 2026 (UTC), all 1,440 minutes**
