@@ -24,6 +24,6 @@ def test_a_normal_gap_never_warns_and_the_warning_is_well_above_it() -> None:
 
 
 def test_the_gap_check_is_not_stricter_than_the_outage_rule() -> None:
-    """A gap that fails the check is at least as long as the missed runs that make an outage hour."""
+    """A warning gap is at least as long as the missed runs that make an outage hour."""
     row = _thresholds()["feed_gap_min"]
     assert float(row["warn"]) >= OUTAGE_MISSED_RUNS
