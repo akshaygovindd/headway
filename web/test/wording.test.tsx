@@ -56,7 +56,7 @@ describe("wording", () => {
   });
 
   it("uses singular and plural for warnings", () => {
-    const c = { failing: 1, hours: 24, windowText: "last 24 h" };
+    const c = { failing: 1, hours: 24, windowText: "last 24 h", detail: [] };
     expect(checksText({ ...c, warnings: 1 })).toContain("1 warning (");
     expect(checksText({ ...c, warnings: 2 })).toContain("2 warnings (");
   });

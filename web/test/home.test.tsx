@@ -80,6 +80,10 @@ describe("home page", () => {
     expect(strip).toHaveTextContent("our data, not the trains");
     expect(strip.querySelector('[data-testid="checks"]')).toHaveTextContent(/\d+ failing · \d+ warning|all passing/);
     expect(strip.querySelector('[data-testid="checks"]')).toHaveTextContent("last 24 h");
+    // The real fixture has failing checks: each is named, with why and the hours.
+    const detail = strip.querySelector('[data-testid="checks-detail"]')!;
+    expect(detail).toHaveTextContent(/Failing: Gap in fresh data\. The longest stretch without fresh MBTA data in the hour was too long \(10 of 24 hours\)/);
+    expect(detail).toHaveTextContent(/Failing: Late data\./);
     expect(strip.querySelectorAll('[data-outage="true"]')).toHaveLength(1);
   });
 

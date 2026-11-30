@@ -42,14 +42,53 @@ function csvFor(incidents: IncidentsData["incidents"], freshness: string | null)
   };
 }
 
+function IncidentItem({ i }: { i: IncidentsData["incidents"][number] }) {
+  const summaryOk = shown({ value: 1, coverage_pct: i.coverage_pct }).kind === "value";
+  return (
+    <li className="rounded-lg border border-line bg-card p-4">
+      <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+        <LineLink line={i.line} />
+        {i.direction_id != null ? <span className="text-sm font-normal text-muted">Direction {i.direction_id}</span> : null}
+        <span className="text-sm font-normal text-muted">
+          {when(i.start_ts)} to {when(i.end_ts)}
+        </span>
+        {i.is_open ? <DisruptionChip open label="Open" /> : null}
+        <OutageLabel hours={i.n_outage_hours_inside} />
+      </h2>
+      {summaryOk ? (
+        <>
+          <p className="mt-2 text-sm">
+            Lasted <Metric cell={incidentCell(i)} unit="h" />
+          </p>
+          {i.summary_text ? <p className="mt-2">{i.summary_text}</p> : null}
+        </>
+      ) : (
+        // One withheld notice, not two: duration and summary share the same coverage.
+        <div className="mt-2" data-testid="incident-withheld">
+          <Withheld coverage={i.coverage_pct} />
+        </div>
+      )}
+    </li>
+  );
+}
+
 export default async function IncidentsPage() {
   const r = await getApi<IncidentsData>("/incidents");
   const list = realIncidents(r);
+  // Incidents the page may describe come first; those under the coverage rule fold away below.
+  const passes = (i: IncidentsData["incidents"][number]) => shown({ value: 1, coverage_pct: i.coverage_pct }).kind === "value";
+  const measured = list.filter(passes);
+  const thin = list.filter((i) => !passes(i));
   return (
     <>
       <PageHeader
         title="Incidents"
-        intro="Stretches of at least two hours where a line was clearly off. An incident is a rule result, not a verdict. Hours when Headway itself had no data are marked and never counted against service."
+        intro={
+          <>
+            <span data-testid="incident-def">An incident is a stretch of at least two hours where a line&apos;s trains were clearly off schedule or spacing, found by a fixed rule, not a verdict.</span>{" "}
+            Hours when Headway itself had no data are marked and never counted against service.
+          </>
+        }
       />
       {!r.ok ? (
         <ErrorState failure={r} what="Incidents" />
@@ -60,37 +99,26 @@ export default async function IncidentsPage() {
         <p className="mb-4">
           <CsvButton spec={csvFor(list, r.body.freshness.exported_at)} filename="headway-incidents.csv" />
         </p>
-        <ul className="grid gap-4">
-          {list.map((i) => {
-            const summaryOk = shown({ value: 1, coverage_pct: i.coverage_pct }).kind === "value";
-            return (
-              <li key={i.incident_id} className="rounded-lg border border-line bg-card p-4">
-                <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-                  <LineLink line={i.line} />
-                  {i.direction_id != null ? <span className="text-sm font-normal text-muted">Direction {i.direction_id}</span> : null}
-                  <span className="text-sm font-normal text-muted">
-                    {when(i.start_ts)} to {when(i.end_ts)}
-                  </span>
-                  {i.is_open ? <DisruptionChip open label="Open" /> : null}
-                  <OutageLabel hours={i.n_outage_hours_inside} />
-                </h2>
-                {summaryOk ? (
-                  <>
-                    <p className="mt-2 text-sm">
-                      Lasted <Metric cell={incidentCell(i)} unit="h" />
-                    </p>
-                    {i.summary_text ? <p className="mt-2">{i.summary_text}</p> : null}
-                  </>
-                ) : (
-                  // One withheld notice, not two: duration and summary share the same coverage.
-                  <div className="mt-2" data-testid="incident-withheld">
-                    <Withheld coverage={i.coverage_pct} />
-                  </div>
-                )}
-              </li>
-            );
-          })}
+        <ul className="grid gap-4" aria-label="Incidents">
+          {measured.map((i) => (
+            <IncidentItem key={i.incident_id} i={i} />
+          ))}
         </ul>
+        {thin.length ? (
+          <details className="mt-6 rounded-lg border border-line p-4" data-testid="low-coverage-incidents">
+            <summary className="cursor-pointer font-semibold">
+              {thin.length} {thin.length === 1 ? "incident" : "incidents"} with too little data to measure
+            </summary>
+            <p className="mt-2 text-sm text-muted">
+              Headway saw under half of the service during these stretches, so their length and summary are withheld rather than guessed.
+            </p>
+            <ul className="mt-3 grid gap-4" aria-label="Incidents with too little data">
+              {thin.map((i) => (
+                <IncidentItem key={i.incident_id} i={i} />
+              ))}
+            </ul>
+          </details>
+        ) : null}
         </>
       )}
     </>

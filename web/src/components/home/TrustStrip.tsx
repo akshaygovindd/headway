@@ -59,6 +59,15 @@ export function TrustStrip({
                 <OwnMetric value={checks.failing} unit="count" info={{ k: "checks", window: `last_${checks.hours}h`, label: "Checks failing" }} /> failing ·{" "}
                 <OwnMetric value={checks.warnings} unit="count" info={{ k: "checks", window: `last_${checks.hours}h`, label: "Check warnings" }} /> {checks.warnings === 1 ? "warning" : "warnings"}
                 <span className="w-full text-xs text-[#aab3c2]">{checks.windowText}</span>
+                {checks.detail.length ? (
+                  <ul className="mt-1 grid w-full gap-1 text-xs text-[#aab3c2]" data-testid="checks-detail" aria-label="Which checks, and why">
+                    {checks.detail.map((c) => (
+                      <li key={c.check}>
+                        <strong className="font-semibold text-[#e6e9ef]">{c.status === "fail" ? "Failing" : "Warning"}: {c.title}.</strong> {c.why[0]!.toUpperCase() + c.why.slice(1)} ({c.hours}).
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </>
             ) : (
               "not published"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checksSummary, checksText, windowText } from "@/lib/checks";
+import { checkLines, checksSummary, checksText, windowText } from "@/lib/checks";
 import type { ApiResult } from "@/lib/api";
 import type { ChecksData } from "@/lib/types";
 
@@ -36,3 +36,32 @@ describe("trust strip checks", () => {
     expect(checksSummary({ ok: false, kind: "unavailable", status: 500, message: "down" })).toBeNull();
   });
 });
+
+describe("failing checks in plain words", () => {
+  const q = (check_name: string, worst_status: "fail" | "warn" | "ok", n_fail_hours: number, n_warn_hours: number) =>
+    ({ check_name, worst_status, n_fail_hours, n_warn_hours, n_hours_evaluated: 24, n_ok_hours: 24 - n_fail_hours - n_warn_hours }) as const;
+
+  it("names each failing or warning check, why it matters and for how many hours, failing first", () => {
+    const lines = checkLines([
+      q("late_event_share", "warn", 0, 3),
+      q("missed_runs", "ok", 0, 0),
+      q("feed_gap_min", "fail", 10, 0),
+    ]);
+    expect(lines.map((l) => [l.status, l.title, l.hours])).toEqual([
+      ["fail", "Gap in fresh data", "10 of 24 hours"],
+      ["warn", "Late data", "3 of 24 hours"],
+    ]);
+    expect(lines[0]!.why).toMatch(/longest stretch without fresh MBTA data/);
+  });
+
+  it("falls back to the check's own name for one it has no words for", () => {
+    expect(checkLines([q("brand_new_check", "fail", 1, 0)])[0]).toMatchObject({ title: "brand new check", why: "its measured value crossed its limit" });
+  });
+
+  it("is part of the summary the trust strip reads", () => {
+    const s = checksSummary(ok({ n_failing_checks: 1, n_warning_checks: 0, checks: [q("feed_gap_min", "fail", 2, 0)] }))!;
+    expect(s.detail).toHaveLength(1);
+    expect(s.detail[0]).toMatchObject({ check: "feed_gap_min", hours: "2 of 24 hours" });
+  });
+});
+
