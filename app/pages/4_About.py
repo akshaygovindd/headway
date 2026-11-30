@@ -35,9 +35,13 @@ st.markdown(
 
 st.subheader("Measured numbers")
 st.markdown(
-    "- Transform run: 600 s timeout before, about 46-54 s after the fix\n"
-    "- Cost: $0.0086 per 1,000 captures\n"
-    "- Reliability: 1 missed run in about 1,580 minutes\n"
+    "- Transform run (scheduled, 24-30 Nov): median 124 s on 24 Nov to 356 s on 30 Nov, "
+    "longest 453 s; the first 23 Nov manual runs took 46-54 s on a much smaller window\n"
+    "- Cost, measured (Cost Explorer, 24-29 Nov): $0.017 to $0.021 per 1,000 captures; "
+    "the monthly figure is not measured yet\n"
+    "- Ingest: 1 missed run in the first 1,562 minutes (22-23 Nov); capture completeness "
+    "99.86 % over 22-30 Nov\n"
+    f"- Status of each feature: [STATUS.md]({DOCS}/STATUS.md)\n"
     f"- Details and method: [MEASUREMENTS.md]({DOCS}/MEASUREMENTS.md)"
 )
 

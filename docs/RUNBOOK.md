@@ -259,7 +259,7 @@ Past incidents and their root causes are in [INCIDENTS.md](INCIDENTS.md); design
 - **Meaning:** two transform runs in a row took more than 600 s (`TransformDurationSeconds`, the
   run's wall time, emitted for every scheduled run, failed ones included). The Lambda limit is
   900 s: a run over it is killed and emits nothing, which shows as `headway-transform-errors`
-  and a missing slot. The first sign of this was a 453 s run with Release 2 on
+  and a missing slot. The first sign of this was a 453 s run on 26 Nov 17:49Z (the first with Release 2 on; image not recorded)
   ([INCIDENTS](INCIDENTS.md#transform-duration-at-half-the-lambda-limit-caught-by-monitoring)).
 - **First 3 commands:**
   ```sh

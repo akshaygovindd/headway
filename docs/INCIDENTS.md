@@ -239,7 +239,7 @@ A near miss: nothing failed.
 - **Symptom:** on 26 Nov, the first transform run with Release 2 on took 453 s of the 900 s
   Lambda limit (`s3_load` 109 s, `dbt_build` 230 s, `dbt_test` 69 s), on 1-minute data. Four-poll
   vehicle sampling had just started, so vehicle data was about to grow 4x as the 7-day window
-  filled over the following week, and Lambda runs about 5x slower than local estimates.
+  filled over the following week, and Lambda runs about 5x slower than local estimates (26 Nov; the factor measured later was about 3.4, 29 Nov, and varies 1.6x with the host: MEASUREMENTS).
 - **How it was found:** by reading the run summary (`step_ms`) in the logs while watching the
   switch-on, before the window filled. No alarm covered duration: the existing ones fire on
   errors, staleness and memory, and a run killed at 900 s emits nothing.
