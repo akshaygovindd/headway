@@ -198,7 +198,7 @@ a bracket gap up to 120 s, low otherwise. ADDED trips and trips without a shape 
 reconstructed and are counted in `agg_arrival_reconstruction_daily`. These are observed positions,
 not official arrival times. Against MBTA's own times (LAMP), observed stops agree to the second once
 MBTA's first-STOPPED_AT definition is allowed for (ours is the interval midpoint, so about half the
-interval width earlier), and bracketed stops are within 30 s for about 90 % ([VALIDATION](VALIDATION.md)).
+interval width earlier), and bracketed stops are within 30 s of LAMP's time for about 90 % on the held-out days 25-26 Nov at one-minute sampling only (all matched rows: 69 %; LAMP's time comes from the same feed, so this is agreement, not accuracy) ([VALIDATION](VALIDATION.md)).
 
 ## Release 2 metrics: shared rules
 
