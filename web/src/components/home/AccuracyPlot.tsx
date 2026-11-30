@@ -9,9 +9,11 @@ const W = 240;
 const PAD = 8;
 
 /**
- * Prediction accuracy per line: the median error of the MBTA's countdown 0-5 minutes ahead (dot)
- * and 10-20 minutes ahead (ring), joined by a connector. Withheld lines are hatched. The drawing
- * is decorative; the numbers beside it carry the values.
+ * Prediction accuracy per line: the median absolute error of the MBTA's countdown 0-5 minutes
+ * ahead (dot) and 10-20 minutes ahead (ring), joined by a connector. The statistic is named on the
+ * plot's axis and in the legend. The connector only joins the two horizons: it is not a range, and
+ * nothing here is a confidence interval. Withheld lines are hatched. The drawing is decorative; the
+ * numbers beside it carry the values.
  */
 export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
   const values = rows.flatMap((r) => [shown(r.near), shown(r.far)]).flatMap((s) => (s.kind === "value" ? [s.value] : []));
@@ -19,6 +21,13 @@ export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
   const x = (v: number) => PAD + (Math.min(v, max) / max) * (W - 2 * PAD);
   return (
     <div>
+      <div className="mb-1 grid gap-x-4 sm:grid-cols-[11rem_15rem_1fr]" data-testid="accuracy-axis">
+        <span aria-hidden="true" className="hidden sm:block" />
+        <span className="text-xs font-semibold text-muted">
+          <span className="flex justify-between"><span>0 s</span><span>{max} s</span></span>
+          <span className="block text-center">Median absolute error (s)</span>
+        </span>
+      </div>
       <ul className="grid gap-2" aria-label="Prediction accuracy by line">
         {rows.map((r) => {
           const a = shown(r.near);
@@ -49,12 +58,12 @@ export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
         })}
       </ul>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Legend">
-        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#3346B8" /></svg> Dot: error 0&ndash;5 min ahead</li>
-        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#fff" stroke="#3346B8" strokeWidth="2.5" /></svg> Ring: error 10&ndash;20 min ahead</li>
+        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#3346B8" /></svg> Dot: median absolute error, 0&ndash;5 min ahead</li>
+        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#fff" stroke="#3346B8" strokeWidth="2.5" /></svg> Ring: median absolute error, 10&ndash;20 min ahead</li>
         <li className="flex items-center gap-1.5"><span aria-hidden="true" className="hatch-withheld inline-block h-3 w-5" /> Not enough data</li>
       </ul>
       <p className="mt-2 text-sm text-muted">
-        Smaller is better. Our own timing is only good to about &plusmn;{TIMING_FLOOR_S} s, so smaller errors read &ldquo;~{TIMING_FLOOR_S} s&rdquo;. The axis runs from 0 to {max} s.
+        Each dot and ring is a median of absolute errors (the typical size of the miss, early or late), not a mean. The line joining them only connects the two horizons: it is <strong>not a confidence interval</strong> and shows no range of uncertainty. Smaller is better. Our own timing is only good to about &plusmn;{TIMING_FLOOR_S} s, so smaller errors read &ldquo;~{TIMING_FLOOR_S} s&rdquo;. The axis runs from 0 to {max} s.
       </p>
     </div>
   );

@@ -168,3 +168,15 @@ describe("data outages are never incidents", () => {
     for (const i of body.data.incidents) expect(isRealIncident(i), i.incident_id).toBe(true);
   });
 });
+
+describe("accuracy plot labels", () => {
+  it("names the statistic on the plot and in the legend and says the ring is not a confidence interval", async () => {
+    await home();
+    const section = document.getElementById("accuracy")!;
+    expect(within(section).getByTestId("accuracy-axis")).toHaveTextContent("Median absolute error (s)");
+    const legend = within(section).getByRole("list", { name: "Legend" });
+    expect(legend).toHaveTextContent("Dot: median absolute error, 0–5 min ahead");
+    expect(legend).toHaveTextContent("Ring: median absolute error, 10–20 min ahead");
+    expect(section).toHaveTextContent(/not a confidence interval/);
+  });
+});
