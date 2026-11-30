@@ -1,0 +1,95 @@
+"""docs/STATUS.md names every public route and page, with a level, a date and live evidence."""
+
+import re
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from headway_api.app import create_app
+from headway_api.settings import Settings
+from headway_mcp.tools import TOOL_NAMES
+
+ROOT = Path(__file__).resolve().parents[2]
+STATUS = ROOT / "docs" / "STATUS.md"
+LEVEL = re.compile(
+    r"^(built and tested locally|tested on production data|deployed|running in production"
+    r"|validated over .+)$"
+)
+
+
+def _rows() -> list[list[str]]:
+    rows = []
+    for line in STATUS.read_text().splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.startswith("| ") and len(cells) == 6 and cells[0] not in ("Capability", "---"):
+            if not set(cells[0]) <= {"-", " "}:
+                rows.append(cells)
+    return rows
+
+
+def _surfaces() -> set[str]:
+    return {t for row in _rows() for t in re.findall(r"`((?:web|app|api|mcp):[^`]+)`", row[1])}
+
+
+def _web_routes() -> set[str]:
+    routes = set()
+    for page in (ROOT / "web/src/app").rglob("page.tsx"):
+        rel = page.parent.relative_to(ROOT / "web/src/app").as_posix()
+        routes.add("web:/" + ("" if rel == "." else rel))
+    return routes
+
+
+def _app_pages() -> set[str]:
+    pages = {f"app:{p.stem}" for p in (ROOT / "app/pages").glob("*.py")}
+    return pages | {"app:Home"}
+
+
+def _api_routes() -> set[str]:
+    app = create_app(Settings(data_url="file:///nonexistent"))
+    return {f"api:{r.path}" for r in app.routes if r.path.startswith("/v1")}  # type: ignore[attr-defined]
+
+
+def _slug(heading: str) -> str:
+    return re.sub(r"\s", "-", re.sub(r"[^\w\s-]", "", heading.strip().lower()))
+
+
+def _anchors(path: Path) -> set[str]:
+    found, in_code = set(), False
+    for line in path.read_text().splitlines():
+        if line.startswith("```"):
+            in_code = not in_code
+        elif not in_code and (m := re.match(r"#{1,6}\s+(.*)", line)):
+            found.add(_slug(m.group(1)))
+    return found
+
+
+def test_every_route_and_page_has_a_status_row() -> None:
+    named = _surfaces()
+    expected = _web_routes() | _app_pages() | _api_routes() | {f"mcp:{t}" for t in TOOL_NAMES}
+    assert expected - named == set(), f"no STATUS.md row names: {sorted(expected - named)}"
+
+
+def test_status_names_no_route_that_does_not_exist() -> None:
+    expected = _web_routes() | _app_pages() | _api_routes() | {f"mcp:{t}" for t in TOOL_NAMES}
+    assert _surfaces() - expected == set()
+
+
+@pytest.mark.parametrize("row", _rows(), ids=lambda r: r[0][:40])
+def test_each_row_has_one_level_a_date_and_working_evidence(row: list[str]) -> None:
+    name, _, level, detail, verified, evidence = row
+    assert LEVEL.match(level), f"{name}: level {level!r}"
+    assert date.fromisoformat(verified) <= date.today()
+    assert detail
+    links = re.findall(r"\]\(([^)]+)\)", evidence)
+    assert links, f"{name}: no evidence link"
+    for link in links:
+        target, _, anchor = link.partition("#")
+        path = (STATUS.parent / target).resolve() if target else STATUS
+        assert path.exists(), f"{name}: {link} does not exist"
+        if anchor and path.suffix == ".md":
+            assert anchor in _anchors(path), f"{name}: no section #{anchor} in {target}"
+
+
+def test_there_are_rows() -> None:
+    assert len(_rows()) >= 15
