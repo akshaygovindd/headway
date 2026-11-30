@@ -31,8 +31,13 @@ const NAV = [
   ["/accessibility", "Elevators"],
   ["/pipeline", "Pipeline"],
   ["/how-we-measure", "Methodology"],
-  ["/incidents", "Incidents (experimental)"],
-  ["/forecast", "Forecast (experimental)"],
+] as const;
+
+// Built and tested, not running in production (docs/STATUS.md): kept out of the main navigation so
+// a phone shows the verified pages first, and reachable from every page's footer.
+const EXPERIMENTAL = [
+  ["/incidents", "Incidents"],
+  ["/forecast", "Forecast"],
 ] as const;
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -74,6 +79,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <li><Link href="/data" className="tap">Data contracts</Link></li>
             <li><Link href="/about" className="tap">About</Link></li>
             <li><a href={docUrl("docs/STATUS.md")} className="tap">Status</a></li>
+          </ul>
+          <ul className="mt-1 flex flex-wrap gap-x-5" aria-label="Experimental pages">
+            <li data-testid="experimental-links">Experimental, not running in production:</li>
+            {EXPERIMENTAL.map(([href, label]) => (
+              <li key={href}><Link href={href} className="tap">{label}</Link></li>
+            ))}
           </ul>
         </footer>
         <PopoverHost />

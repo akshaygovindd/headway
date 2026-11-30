@@ -24,10 +24,10 @@ for (const width of [375, 1440]) {
     });
 
     test("nav links are ink, underlined on hover, and the current page has a 2px underline", async ({ page }) => {
-      await page.goto("/incidents");
+      await page.goto("/pipeline");
       const nav = page.getByRole("navigation", { name: "Main" });
-      const current = nav.getByRole("link", { name: "Incidents" });
-      const other = nav.getByRole("link", { name: "Forecast" });
+      const current = nav.getByRole("link", { name: "Pipeline" });
+      const other = nav.getByRole("link", { name: "Methodology" });
       const style = (l: typeof current) =>
         l.evaluate((a) => {
           const s = getComputedStyle(a);

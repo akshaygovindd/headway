@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { respond } from "../scripts/mock-api.mjs";
 import { PAGES, shell } from "./helpers";
@@ -55,15 +55,17 @@ describe("site with Releases 3 and 4 off and no AI key", () => {
     }
   });
 
-  it("the about page and the footer link to the status table; the nav puts experimental pages last", async () => {
+  it("the about page and the footer link to the status table; experimental pages are in the footer, not the nav", async () => {
     const about = PAGES.find((p) => p.name === "/about")!;
     render(await shell(await about.load()));
     const status = screen.getAllByRole("link", { name: /status table|Status/ });
     expect(status.length).toBeGreaterThanOrEqual(2);
-    const labels = screen.getAllByRole("link").map((l) => l.textContent);
-    expect(labels.indexOf("Methodology")).toBeGreaterThan(-1);
-    expect(labels.indexOf("Methodology")).toBeLessThan(labels.indexOf("Incidents (experimental)"));
-    expect(labels.indexOf("Methodology")).toBeLessThan(labels.indexOf("Forecast (experimental)"));
+    const nav = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link").map((l) => l.textContent);
+    expect(nav).not.toContain("Incidents");
+    expect(nav).not.toContain("Forecast");
+    const footer = within(screen.getByRole("list", { name: "Experimental pages" })).getAllByRole("link").map((l) => l.getAttribute("href"));
+    expect(footer).toEqual(["/incidents", "/forecast"]);
+    expect(screen.getByTestId("experimental-links")).toHaveTextContent("not running in production");
   });
 
   it("the home page does not claim independent computation", async () => {
