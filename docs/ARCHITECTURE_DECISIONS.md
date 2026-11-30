@@ -47,7 +47,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
 - **Consequences:** There is no broker to run and idle cost is close to zero. Delivery is
   at-least-once and at the scheduler's mercy, which is why duplicates and gaps are first-class
   data (ADR-005, ADR-013). Capture is one poll per minute for trip updates and alerts and, since ADR-014,
-  up to four poll slots a minute for vehicle positions (four polls, about 3.2 distinct, ADR-014); a capture is in gold roughly 20 to 80 minutes after
+  up to four poll slots a minute for vehicle positions (four slots; three effective since the guard of 30 Nov 19:21Z, about 3.2 distinct before, ADR-014); a capture is in gold roughly 20 to 80 minutes after
   it is fetched.
 - **Revisit when:** a source offers a push or streaming API, sub-minute capture is needed, or
   several cities make per-minute invocations the dominant cost.
@@ -304,7 +304,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
 
 ### ADR-014: Vehicle positions polled up to four times a minute
 
-- **Status:** Accepted; live since 2026-11-26 17:59 UTC; amended 2026-11-28 (spacing guard, measured cadence; built, not deployed); amended 2026-11-30 (production re-measured: still four polls a minute, no guard)
+- **Status:** Accepted; live since 2026-11-26 17:59 UTC; amended 2026-11-28 (spacing guard, measured cadence; built, not deployed); amended 2026-11-30 (production re-measured: still four polls a minute, no guard; the guard went live 2026-11-30 19:21Z, see INCIDENTS)
 - **Context:** Release 2 reconstructs arrivals from vehicle positions captured once a minute. The
   spike in `docs/spikes/2026-11-sampling.md` (about 27 hours, scheduled subway trips) found: median
   observed interval 51-59 s; 13 % of trip-stops high confidence; hold-out median error 41-57 s on
@@ -344,9 +344,12 @@ Template: Status, Context, Decision, Consequences, Revisit when.
   minute (down from 3.98), none a repeat, intervals median 15.0 s / mean 20 s (12.0 s from poll 0
   to 2, 15.0 s from 2 to 3, 33.0 s from poll 3 to the next minute's poll 0; p90 of the last 34.1 s,
   max 37.4 s). Claims of "15-second sampling" elsewhere were reworded. **30 Nov note:** the guard
-  is not deployed; production on 29 Nov (1,425 minutes with vehicle captures) made 4.00 polls and
-  3.18 distinct payloads a minute, 27 % of consecutive in-minute polls identical, and no manifest
-  records a skipped poll (MEASUREMENTS, "Re-measured on production"). The
+  was not deployed until 2026-11-30 19:21:33Z (`make deploy` did not ship the ingest zip:
+  INCIDENTS); production on 29 Nov (1,425 minutes with vehicle captures) made 4.00 polls and 3.18
+  distinct payloads a minute, 27 % of consecutive in-minute polls identical, and no manifest
+  recorded a skipped poll; from 19:22Z every manifest records one (MEASUREMENTS, "Re-measured on
+  production"). Data from 28 Nov to 30 Nov 19:21Z is four-poll data with repeats; 1 Dec is the first
+  full day at the guarded cadence. The
   Lambda still runs about 48 s, so cost is unchanged; fetching vehicle positions first in poll 0
   would move poll 0 about 2.7 s earlier and is not done here.
 - **Cost:** per 30-day month, us-east-1 list prices, to be checked against the bill after deploy.
@@ -852,7 +855,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
   at 1-minute sampling only, and a first version that also corrected them (the dwell model carrying
   the table to the finer spacing) lowered the share of those stops within 30 s of LAMP from 84 %
   to 80 % on the first four hours of four-poll data. They stay uncorrected until the table is
-  refitted on at least three full days of four-poll data and `make validate` is re-run on days
+  refitted on at least three full days of post-guard data (from 1 Dec) and `make validate` is re-run on days
   after the fit. Observed arrivals, confidence and the schema are unchanged.
   `fct_reconstructed_arrivals` and `fct_headways` (which reads it) move to version 3 and are
   backfilled with one `rebuild_facts`; every history family that reads arrival times moves to
@@ -874,7 +877,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
   training examples that use arrival times as targets (`forecast_state`) are not bumped here.
   Confidence thresholds are not changed; a bracketed limit of 180 s instead of 120 s is proposed in
   VALIDATION.
-- **Revisit when:** at least three full days of four-poll sampling exist (refit, validate on later
+- **Revisit when:** at least three full days of post-guard sampling exist, counted from 1 Dec (refit, validate on later
   days, then add the 15 s and 30 s columns), or LAMP's definition or the vehicle feed's reporting
   cadence changes.
 

@@ -109,7 +109,7 @@ observed every 15 or 30 s (the four-poll sampling) are not corrected**: the seed
 those spacing classes, because the correction is validated only at 1-minute sampling and did not
 help on the first four hours of four-poll data (an earlier version that corrected them took the
 share of those stops within 30 s from 84 % to 80 %). They stay uncorrected until the table is
-refitted on at least three full days of four-poll data and validated again (`scripts/fit_reconstruction_dwell.py`,
+refitted on at least three full days of post-guard data (the guard went live 30 Nov 19:21Z, so from 1 Dec) and validated again (`scripts/fit_reconstruction_dwell.py`,
 then `make validate`). Observed arrivals, confidence, `known_at`, `bracket_gap_s` and the schema are
 unchanged; confidence counts are identical before and after, and no run has a monotonic violation.
 Bracketed arrivals of 1-minute runs moved by a median of 16 s (largest 46 s); of 1,119 bracketed
@@ -472,7 +472,7 @@ claimed for them.
    not by data, and those stops had little bias to remove. The seed now has no rows for those
    spacing classes; the same stops are back to 84.3 % within 30 s and 93.9 % within 60 s (median
    bias +2.9 s), the uncorrected baseline. They stay uncorrected until the table is refitted on at
-   least three full days of four-poll data and validated; four hours of one evening is too little
+   least three full days of post-guard data (from 1 Dec) and validated; four hours of one evening is too little
    to decide anything else.
 7. **Overall figures move little** because 76 % of scored rows are observed stops and are unchanged:
    all matched rows go from median absolute 23.5 to 22.0 s and within 30 s from 67.2 to 69.2 %.

@@ -407,7 +407,7 @@ Switch-on, Phase 2.6, in this order:
 3. Set `vehicle_polls = 4`, `make deploy`. Check the next manifests: six entries, `poll_index`
    0-3, a run of 45-58 s, `Max Memory Used` in the Lambda REPORT line well under the 256 MB limit
    (127 MB, 50 %, was measured on single-poll runs; above about 190 MB, set `memory_size` to 512 in
-   `infra/main/lambda.tf` and deploy again), the live snapshot updating on each vehicle poll (four a minute, at about 17, 17.5, 30 and 45 s after the minute; about 3.2 distinct).
+   `infra/main/lambda.tf` and deploy again), the live snapshot updating on each vehicle poll (three a minute since 30 Nov 19:21Z, at about 19, 30 and 45 s after the minute; four, at 17, 17.5, 30 and 45 s, before).
 4. Turning either back off is the same variable change; data already written stays valid.
 
 ## Release 3 switch (off by default)
@@ -811,7 +811,7 @@ under `state/forecast_*`, `mlflow/`, `models/` stays).
 **Corrected arrivals, decide before the first service day closes.** `forecast_examples` v1 days
 are written once and never replaced. Examples for four-poll days (27 Nov onwards) are therefore
 frozen uncorrected, while 22-25 Nov are corrected: a bias in whatever trains on them. ADR-026's
-refit trigger (three full days of the same cadence: 27, 28 and 29 Nov) is met on 30 Nov. The measured cadence in production is four polls a minute, about 3.2 distinct (the guarded 12, 15 and 33 s is not deployed), not a uniform 15 s; the spacing guard removes only repeats and the poll 1 sample taken 0.4 s after poll 0, so those days stay comparable with later ones. Either accept that, or bump
+refit trigger is at least three full days of the *post-guard* cadence. The guard went live on 30 Nov 19:21Z (`make deploy` had not shipped the ingest zip: INCIDENTS), so 27-29 Nov and 30 Nov are four-poll data with repeats and the trigger is **not met**: it counts from 1 Dec (the first full UTC day), so the earliest refit is after 3 Dec. The measured cadence before the guard was four polls a minute, about 3.2 distinct, not a uniform 15 s; the spacing guard removes only repeats and the poll 1 sample taken 0.4 s after poll 0, so those days stay comparable with later ones. Either accept that, or bump
 `forecast_state.TABLES` after the refit and run `rebuild_forecast_examples` with the new version
 (it rejects v3 today, and at v1 it skips existing days). Do not run a v1 backfill on Sunday.
 

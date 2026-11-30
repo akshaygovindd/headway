@@ -587,9 +587,9 @@ Green-E 77.8 → 81.5 %. Green-D and Green-E are the weakest, and within 60 s fa
 67.2 % → 69.2 % (observed stops, 76 % of rows, are unchanged). Bracketed stops of 1-minute runs moved
 by a median of 16 s (largest 46 s). Conclusion: the 13 s lateness is largely removed on days the
 table was not fitted on (bias -4 s, 90 % within 30 s), with a small over-correction for short
-dwells; data at the measured cadence (about three polls a minute, intervals of 12, 15 and 33 s, see
+dwells; data at the guarded cadence (three polls a minute, intervals of about 12, 15 and 33 s, live only from 30 Nov 19:21Z; see
 [Vehicle poll timing](#vehicle-poll-timing-measured-and-after-the-spacing-guard-2026-11-28)) stays
-uncorrected until a refit on at least three full days of it, then `make validate` again.
+uncorrected until a refit on at least three full days of it (from 1 Dec), then `make validate` again.
 
 ## Training memory under the 3008 MB account cap (2026-11-28)
 
@@ -686,7 +686,7 @@ polls and 3.20 distinct payloads per minute.
 
 **After the guard** (a poll closer than 7.5 s to the previous successful vehicle fetch is skipped;
 the same 27 Nov polls with the guard applied, so a model of the fixed ingest from measured
-delays, not a live measurement: the fix is not deployed):
+delays, not a live measurement when written on 28 Nov; the fix went live on 30 Nov 19:21Z, see below):
 
 | Gap (s), after the guard | n | median | p90 | min | max |
 | --- | --- | --- | --- | --- | --- |
@@ -718,11 +718,17 @@ minutes** (1,425 had vehicle captures: the other 15 are the feed-down drill):
 | Poll 0 to poll 1 | median 0.3 s |
 | `skipped_polls` in any manifest of 28-30 Nov (up to 30 Nov 18:02Z) | none |
 
-**Production is still the unguarded cadence.** The spacing guard (`d4eedb0`, 28 Nov) is in the
-repository and has not been deployed: no manifest in the copy records a skipped poll. The 3.00 polls
-a minute with 12, 15 and 33 s gaps above is a model of the guarded ingest; what production did on
-29 Nov was four polls a minute, of which about 3.2 distinct. Documents that say "about three times a
-minute" describe the intended cadence, not the measured one.
+**Production was on the unguarded cadence until 30 Nov 19:21:33Z.** The spacing guard (`d4eedb0`,
+28 Nov) was in the repository but `make deploy` did not ship the ingest zip, so no manifest of
+26-30 Nov (up to 19:21Z) records a skipped poll ([INCIDENTS](INCIDENTS.md#make-deploy-did-not-ship-the-ingest-code-the-poll-spacing-guard-was-not-live-for-2-days-30-nov)).
+What production did on 29 Nov was four polls a minute, of which about 3.2 distinct.
+
+**After the guard, production, 30 Nov 19:22Z to 19:30Z (9 minutes, the sample available when
+measured):** every manifest records `skipped_polls` (poll 1, `min_spacing`), 3.00 vehicle polls and
+3.00 distinct payloads a minute, 0 of 18 consecutive in-minute polls identical, poll 0 to poll 2
+median 11.0 s, poll 2 to 3 15.0 s, across the minute boundary 34.0 s, median 15.0 s between
+distinct payloads. Nine minutes is a first sight, not the cadence: the first full UTC day after the
+deploy is 1 Dec and is measured then with `scripts/measure_poll_timing.py`.
 
 ## Blue and Green-E deviation: late and early departures, not a matching offset
 

@@ -432,3 +432,32 @@ Format, one entry per drill, newest last:
 - **Guard:** `tests/simulations/test_feed_down.py` reproduces the production rows (history 924 of
   925 for a day the window cuts) and shows a wrong history figure inside the window still fails.
 
+
+## `make deploy` did not ship the ingest code: the poll spacing guard was not live for 2 days (30 Nov)
+
+- **Symptom:** the vehicle-poll spacing guard (commit `d4eedb0`, 28 Nov) was in the repository and in
+  every doc as the cadence ("about three polls a minute"), but production kept polling four times a
+  minute, about 3.2 distinct (4.00 polls and 3.18 distinct payloads a minute on 29 Nov, 27 % of
+  consecutive in-minute polls identical, no `skipped_polls` in any manifest).
+- **Impact:** duplicate vehicle polls continued from 28 Nov (the commit) until **30 Nov 19:21:33Z**,
+  when `headway-ingest-rt` was updated by hand: about 46 hours of one extra, near-identical vehicle
+  fetch a minute (about 0.3 s after poll 0). No data was lost or wrong: the duplicate payloads are
+  flagged by identical hashes and do not change a metric; they cost a Lambda fetch, S3 PUTs and rows
+  a minute. The docs and the README described a cadence production did not have.
+- **Detection:** the honesty pass of 30 Nov (Task D) re-measured the vehicle cadence from the raw
+  manifests of 29 Nov instead of quoting the model in MEASUREMENTS, and found no skipped polls. The
+  ingest function's `LastModified` was 26 Nov 17:59Z, the four-poll switch-on.
+- **Root cause:** the ingest function is the only one deployed from a zip (`build/ingest.zip`); the
+  others are images, whose tag `make deploy` sets and checks. `make deploy` never rebuilt the zip, so
+  Terraform saw an unchanged `source_code_hash` and planned no change, and nothing compared the
+  function's code with the repository. Every image-based change deployed correctly, which hid it.
+- **Fix:** `make lambda-zip && make deploy` on 30 Nov; `LastModified` 19:21:33Z, manifests from 19:22Z
+  record `skipped_polls` (poll 1, `min_spacing`) every minute with every feed `ok`. In the 9 minutes
+  19:22-19:30Z: 3.00 vehicle polls a minute, 0 of 18 consecutive in-minute polls identical, median 15
+  s between distinct payloads (a sample too small to quote as the cadence; the day is measured after
+  1 Dec). `make deploy` now depends on `lambda-zip`.
+- **Guard:** after the apply, and also when Terraform has nothing to apply, `make deploy` runs
+  `scripts/verify_ingest_code.sh`, which compares the function's `CodeSha256` with the SHA-256 of the
+  zip it just built and fails naming both; `tests/unit/test_deploy_ingest.py` covers the dependency,
+  the order, and a matching, a mismatching and a missing zip. The cadence claim in MEASUREMENTS now
+  states what was measured on which day, so a model cannot stand in for production again.

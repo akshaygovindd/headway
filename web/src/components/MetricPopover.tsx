@@ -220,7 +220,7 @@ function Lineage({ p, table }: { p: MetaProvenance | undefined; table: string })
   return (
     <ol className="grid gap-2" aria-label="Where this number comes from">
       <li data-step="mbta">
-        <strong>MBTA GTFS-realtime.</strong> Trip updates and alerts once a minute, vehicle positions polled four times a minute, about three distinct (public feeds).
+        <strong>MBTA GTFS-realtime.</strong> Trip updates and alerts once a minute, vehicle positions about three times a minute since 30 Nov (four, with repeats, before; public feeds).
       </li>
       <li data-step="raw">
         <strong>Raw S3 (kept unchanged).</strong>{" "}

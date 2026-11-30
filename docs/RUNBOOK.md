@@ -696,7 +696,7 @@ and `facts_written`.
   writes `dbt/headway/seeds/reconstruction_dwell.csv`. The fit reads only our own STOPPED_AT data.
   Do not refit from the lookback window inside the pipeline: a persisted closed day would then
   depend on when it was computed. The 15 s and 30 s spacing classes are deliberately absent from
-  the seed (uncorrected). Once at least three full days of the guarded cadence exist (polls at about 18, 30 and 45 s: intervals of 12, 15 and 33 s, not a uniform 15 s; spacing classes come from the measured intervals), refit on them, with spacing classes taken from the measured intervals
+  the seed (uncorrected). Once at least three full days of the guarded cadence exist (live since 30 Nov 19:21Z, so counted from 1 Dec; polls at about 19, 30 and 45 s: intervals of 12, 15 and 33 s, not a uniform 15 s; spacing classes come from the measured intervals), refit on them, with spacing classes taken from the measured intervals
   (add the two columns back to the script's emitted classes, the model's `dwell_cells` and the seed
   schema), run `make validate` on days after the fit window, and only keep the columns if the
   four-poll bracketed stops improve there.

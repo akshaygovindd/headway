@@ -229,16 +229,18 @@ images-push: images-build
 # api when their switches are on; scripts/set_image_tags.sh aborts if one did not take), plan and
 # apply. Aborts before the apply unless the plan destroys nothing. Needs AWS credentials and the ECR repositories.
 
-deploy: images-push
+deploy: lambda-zip images-push
 	@set -eo pipefail; \
 	test -f $(TFVARS) || { echo "$(TFVARS) not found" >&2; exit 1; }; \
 	scripts/set_image_tags.sh $(TFVARS) $(IMAGE_TAG) $(if $(filter true,$(ENABLE_R3)),true,false) $(if $(filter true,$(ENABLE_R4)),true,false); \
 	cd infra/main; \
 	terraform plan -no-color -input=false -out=tfplan | tee tfplan.txt; \
-	if grep -q '^No changes' tfplan.txt; then echo "nothing to apply"; exit 0; fi; \
-	grep -Eq '[0-9]+ to destroy' tfplan.txt && grep -Eq ' 0 to destroy' tfplan.txt \
-		|| { echo "aborting: the plan destroys resources (expected 0 to destroy)" >&2; exit 1; }; \
-	terraform apply -input=false tfplan
+	if grep -q '^No changes' tfplan.txt; then echo "nothing to apply"; else \
+		grep -Eq '[0-9]+ to destroy' tfplan.txt && grep -Eq ' 0 to destroy' tfplan.txt \
+			|| { echo "aborting: the plan destroys resources (expected 0 to destroy)" >&2; exit 1; }; \
+		terraform apply -input=false tfplan; \
+	fi; \
+	cd ../..; scripts/verify_ingest_code.sh build/ingest.zip headway-ingest-rt $(AWS_REGION)
 
 # Seed the pipeline in order: static GTFS, manifests backfill, curate, transform. Prints each result
 # and stops at the first function error.

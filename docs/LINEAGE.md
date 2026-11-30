@@ -142,7 +142,7 @@ Every object lives under a city prefix (`boston` below). Keys are UTC.
 ## Release 2: reconstruction, metrics and windows
 
 All models below are tagged `r2`; the transform Lambda builds them only when
-`HEADWAY_ENABLE_R2=true`. Rows of `vehicle_positions` are polled four times a minute, about 3.2 of them distinct (ADR-014, MEASUREMENTS).
+`HEADWAY_ENABLE_R2=true`. Rows of `vehicle_positions` are polled three times a minute since 30 Nov 19:21Z, before that four, about 3.2 of them distinct (ADR-014, MEASUREMENTS).
 
 ```mermaid
 flowchart LR

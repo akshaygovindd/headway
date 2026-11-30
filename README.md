@@ -24,7 +24,8 @@ site nor the API is deployed. The operational record is [docs/OPERATIONS.md](doc
 ## The engineering core
 
 - **Ingest that keeps everything.** Trip updates and alerts once a minute; vehicle positions polled
-  four times a minute, of which about 3.2 carry a new payload (measured 29 Nov, below). Raw objects
+  three times a minute since 30 Nov 19:21Z (the spacing guard), before that four, of which about
+  3.2 carried a new payload (measured 29 Nov, below). Raw objects
   are never modified; one manifest per minute; duplicate scheduler deliveries are flagged, never
   dropped ([ADR-013](docs/ARCHITECTURE_DECISIONS.md#adr-013-duplicate-deliveries-are-flagged-never-dropped)).
 - **Contracts and quarantine.** Pydantic contracts at curation; rejected rows go to a quarantine with
@@ -50,7 +51,7 @@ site nor the API is deployed. The operational record is [docs/OPERATIONS.md](doc
 
 ```mermaid
 flowchart LR
-    MBTA[MBTA feeds] --> ING["Ingest<br/>every minute,<br/>vehicles 4 polls a minute"]
+    MBTA[MBTA feeds] --> ING["Ingest<br/>every minute,<br/>vehicles 3 polls a minute"]
     ING --> RAW[("S3 raw captures<br/>and manifests")]
     RAW --> CUR{{"Curate<br/>contracts, quarantine"}}
     CUR --> PQ[(curated Parquet)]
@@ -82,7 +83,7 @@ run type and the image when it was recorded (`image not recorded` where it was n
 | Missed runs, first 26 h (22 Nov 16:35Z to 23 Nov 18:36Z) | 1 of 1,562 expected minutes (0.06 %); delay from scheduled minute to fetch median 17.6 s | [MEASUREMENTS](docs/MEASUREMENTS.md#reliability-of-ingest) |
 | Missed runs, 72 h | 0 of 4,321 slots without a run row, window 24 Nov 21:00Z to 27 Nov 21:00Z (4,321 = 72 h of minutes, both ends counted). A slot counts as seen when a run row exists, so a failed feed fetch does not count against it | [MEASUREMENTS](docs/MEASUREMENTS.md#72-hour-window-release-1-acceptance-a2) |
 | Capture completeness, 22-30 Nov | 11,580 of 11,596 minutes (99.86 %): the stricter measure, poll 0 of all three feeds `ok`; the 15 missed on 29 Nov are the feed-down drill | [OPERATIONS](docs/OPERATIONS.md#capture-completeness) |
-| Vehicle polls, 29 Nov (production) | 4.00 polls a minute, 3.18 distinct payloads a minute, 27 % of consecutive in-minute polls identical; median 15 s and p90 32 s between distinct payloads. The spacing guard that would give 3.00 a minute is in the repository, not deployed | [MEASUREMENTS](docs/MEASUREMENTS.md#re-measured-on-production-29-nov-2026-utc-after-the-28-nov-guard-commit-2026-11-30) |
+| Vehicle polls, 29 Nov (production) | 4.00 polls a minute, 3.18 distinct payloads a minute, 27 % of consecutive in-minute polls identical; median 15 s and p90 32 s between distinct payloads. The spacing guard committed 28 Nov was not deployed until 30 Nov 19:21Z ([incident](docs/INCIDENTS.md#make-deploy-did-not-ship-the-ingest-code-the-poll-spacing-guard-was-not-live-for-2-days-30-nov)); in the first 9 minutes after it, 3.00 polls and 3.00 distinct payloads a minute, a sample too small to call the cadence | [MEASUREMENTS](docs/MEASUREMENTS.md#re-measured-on-production-29-nov-2026-utc-after-the-28-nov-guard-commit-2026-11-30) |
 | Volume | 4,320 captures a day at one vehicle poll a minute (23-25 Nov); 8,639 at four (28-29 Nov); about 2.0 million trip-update rows a day | [MEASUREMENTS](docs/MEASUREMENTS.md#volume) |
 
 ### Transform durations
