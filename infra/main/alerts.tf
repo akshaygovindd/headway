@@ -307,3 +307,23 @@ resource "aws_cloudwatch_metric_alarm" "train_errors" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]
 }
+
+# The signal that replaces the Lambda's Errors alarm for the job: the transform reads the run record
+# (models/forecast/last_run.json) every hour and emits TrainJobFailed, 1 when the last run failed or
+# no run has finished for 9 days (the schedule stopped). It also covers the Lambda host. (train_actions.tf holds the role.)
+resource "aws_cloudwatch_metric_alarm" "train_job_failed" {
+  count = var.enable_r3 ? 1 : 0
+
+  alarm_name          = "headway-train-job-failed"
+  alarm_description   = "The last weekly training run failed, or no run finished in 9 days. Runbook: https://github.com/akshaygovindd/headway/blob/main/docs/RUNBOOK.md#alarm-headway-train-job-failed"
+  namespace           = "Headway"
+  metric_name         = "TrainJobFailed"
+  statistic           = "Maximum"
+  period              = 3600
+  evaluation_periods  = 1
+  datapoints_to_alarm = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+}

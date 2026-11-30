@@ -120,6 +120,9 @@ resource "aws_scheduler_schedule" "train" {
   count = var.enable_r3 ? 1 : 0
 
   name = "${local.train_name}-weekly"
+  # One flag, training_host: with github_actions the workflow trains weekly and this schedule is
+  # disabled; the function stays for a manual run on a window that fits 3008 MB.
+  state = var.training_host == "lambda" ? "ENABLED" : "DISABLED"
   # Monday 06:00 UTC: after the Sunday service day has closed (06:00 local on Monday) and the
   # hourly transform has written it. UTC schedules do not follow daylight saving time.
   schedule_expression = "cron(0 6 ? * MON *)"

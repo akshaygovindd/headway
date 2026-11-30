@@ -171,3 +171,26 @@ variable "release_gate_mode" {
     error_message = "release_gate_mode must be report or enforce."
   }
 }
+
+variable "training_host" {
+  description = "Where the weekly forecast training runs: lambda (the training Lambda, on its schedule; fits about 1.8 million examples at the account's 3008 MB cap) or github_actions (the workflow in .github/workflows/train.yml; the Lambda stays for manual small runs with its schedule disabled, and the OIDC role is created). Only with enable_r3. This is the one flag: see docs/RUNBOOK.md, Training job."
+  type        = string
+  default     = "lambda"
+
+  validation {
+    condition     = contains(["lambda", "github_actions"], var.training_host)
+    error_message = "training_host must be lambda or github_actions."
+  }
+}
+
+variable "github_repository" {
+  description = "owner/name of the repository whose main branch may assume the training role (training_host = github_actions)."
+  type        = string
+  default     = "akshaygovindd/headway"
+}
+
+variable "github_oidc_provider_arn" {
+  description = "ARN of the account's existing GitHub OIDC provider (token.actions.githubusercontent.com), if there is one; empty creates it. An account can have one."
+  type        = string
+  default     = ""
+}
