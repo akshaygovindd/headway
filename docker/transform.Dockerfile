@@ -34,6 +34,9 @@ COPY --from=build /deps ${LAMBDA_TASK_ROOT}
 COPY --from=build /duckdb_extensions ${LAMBDA_TASK_ROOT}/duckdb_extensions
 COPY --from=build /project ${LAMBDA_TASK_ROOT}/dbt_project
 COPY dbt/headway_transform ${LAMBDA_TASK_ROOT}/headway_transform
+# The release pointer and the storage it writes through (ADR-027); the rest of headway is not in
+# this image.
+COPY src/headway/__init__.py src/headway/release.py src/headway/storage.py ${LAMBDA_TASK_ROOT}/headway/
 # The analyst's tools, to precompute the example answers (pure Python over DuckDB; no mcp package).
 COPY src/headway_mcp ${LAMBDA_TASK_ROOT}/headway_mcp
 # The serving subset of the forecast package: the model's feature encoding (the training's own),

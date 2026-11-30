@@ -91,3 +91,29 @@ def test_transform_image_bakes_the_git_sha_the_manifest_records() -> None:
     assert (
         '[ $$name = transform ]; then args="--build-arg GIT_SHA' in (ROOT / "Makefile").read_text()
     )
+
+
+def test_transform_image_carries_every_headway_module_the_transform_imports() -> None:
+    """The image ships no `headway` package but release.py and storage.py; a transform import of
+    any other module would fail at cold start (found by the 30 Nov rehearsal under docker)."""
+    import re
+
+    text = (ROOT / "docker" / "transform.Dockerfile").read_text()
+    copied = {
+        Path(p).stem
+        for line in text.splitlines()
+        if line.startswith("COPY src/headway/")
+        for p in line.split()[1:-1]
+    }
+    assert {"release", "storage"} <= copied
+
+    def imported(path: Path) -> set[str]:
+        src = path.read_text()
+        found = set(re.findall(r"^\s*from headway\.(\w+) import", src, re.M))
+        found |= set(re.findall(r"^\s*from headway import (\w+)", src, re.M))
+        return found
+
+    needed = set().union(*(imported(p) for p in (ROOT / "dbt" / "headway_transform").glob("*.py")))
+    for module in ("release", "storage"):  # modules those two import must be copied as well
+        needed |= imported(ROOT / "src" / "headway" / f"{module}.py")
+    assert needed <= copied, f"not copied into the transform image: {sorted(needed - copied)}"
