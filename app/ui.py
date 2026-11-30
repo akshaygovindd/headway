@@ -59,6 +59,15 @@ def page_header(page_title: str) -> None:
     st.header(page_title)
 
 
+def experimental_note(what: str) -> None:
+    """Marks a page fed by a feature that is built and tested but not running in production."""
+    st.info(
+        f"**Experimental.** {what} is built and tested but not switched on in production, so this "
+        "page can be empty or out of date. What is verified is in the "
+        "[status table](https://github.com/akshaygovindd/headway/blob/main/docs/STATUS.md)."
+    )
+
+
 def freshness_text(manifest: dict[str, Any], snapshot: dict[str, Any] | None) -> str:
     """Human-readable feed freshness: when gold was exported and when the live feed was read."""
     parts = [f"gold tables exported {format_age(gold_age(manifest))}"]

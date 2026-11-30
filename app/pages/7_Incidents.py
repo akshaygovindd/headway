@@ -12,6 +12,7 @@ from lib.coverage import WITHHELD_TEXT, coverage_badge, is_withheld
 from lib.timefmt import format_local
 
 ui.page_header("Incidents")
+ui.experimental_note("Incident detection is")
 base = ui.data_base()
 manifest = ui.gold_manifest(base)
 ui.show_as_of_and_freshness(manifest, ui.live_snapshot(base))

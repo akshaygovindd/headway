@@ -12,6 +12,7 @@ from lib import analyst
 from lib import data as data_lib
 
 ui.page_header("AI analyst")
+ui.experimental_note("The analyst is")
 base = ui.data_base()
 manifest = ui.gold_manifest(base)
 ui.show_as_of_and_freshness(manifest, ui.live_snapshot(base))
