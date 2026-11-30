@@ -83,3 +83,22 @@ case
     else 'eve'
 end
 {%- endmacro %}
+
+{#
+  The first instant the staged capture manifests cover completely, as a timestamptz expression.
+  It follows lookback_filter: with a staging_days var the earliest staged `dt` date (at 00:00 UTC),
+  with lookback_days the date that many days before today (UTC), otherwise everything is staged.
+  A service day that starts before this instant is only partly in the manifests: its SLO figures
+  come from history (ADR-015) or were cut by the window, and a test of the manifests alone cannot
+  recompute them.
+#}
+{% macro manifest_window_start() -%}
+{%- set staged = var('staging_days', none) -%}
+{%- if staged is not none -%}
+{%- set days = (staged['stg_manifest_entries'] if 'stg_manifest_entries' in staged else staged['*']) | sort -%}
+{%- if days | length == 0 -%}timestamptz 'infinity'{%- else -%}timestamptz '{{ days[0] }} 00:00:00+00'{%- endif -%}
+{%- elif var('lookback_days', none) is not none -%}
+(cast(cast(now() at time zone 'UTC' as date) - {{ var('lookback_days') | int }} as timestamp) at time zone 'UTC')
+{%- else -%}timestamptz '-infinity'
+{%- endif -%}
+{%- endmacro %}

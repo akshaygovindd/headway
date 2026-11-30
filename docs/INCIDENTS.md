@@ -405,3 +405,30 @@ Format, one entry per drill, newest last:
   - The alarm took 5 min 48 s after the first failed run; that matches its 5-of-10 rule, so no
     threshold change.
 
+## `capture_slo_matches_manifests` failed on every run from 29 Nov 21:23Z (30 Nov)
+
+- **Symptom:** every hourly transform run since the 29 Nov 21:20Z run (image a6401e9, which has the
+  `slo_as_of` cut) ended `tests_failed` with one failing row of this test (two in the runs between
+  00:23Z and 03:24Z); the gold was still exported and published (a failing error-severity test does
+  not stop the export). Morning runs failed as well.
+- **Root cause:** the transform stages the manifests of the last `lookback_days` (7) days, and
+  `agg_slo_daily` keeps every closed day from history. The test compared every SLO day with the
+  manifests it could see. From 00:00Z on 30 Nov the window began at `dt=2026-11-23`, so the service
+  day of 22 Nov (08:00Z 22 Nov to 08:00Z 23 Nov) was in the manifests only from 00:00Z to 08:00Z
+  of the 23rd: history said 924 good minutes of 925, the test found 480. Each day the window
+  advances, the oldest history day falls out of it in the same way (the one at the edge is cut, the
+  older ones are absent); nothing about the data or the SLO figures was wrong. The same copy of the
+  production manifests and history reproduces the row (`.local/prod_r3`, 7-day lookback, `slo_as_of`
+  15:50Z: 22 Nov, 924 against 480). The `skipped_polls` entries of the poll-timing fix are in the raw
+  manifests only; the curated manifests have no such rows, and the minute sets of the SLO and the
+  test are identical.
+- **Not reproduced:** the failing row of the three runs before midnight UTC (21:23Z, 22:25Z,
+  23:25Z). With the window then starting at `dt=2026-11-22` the production copy passes. Those runs
+  were the migration (the mv4 history was written at 21:24Z, after that run's tests), so the row
+  cannot be recovered from the data that exists now.
+- **Fix:** the test compares only service days the staged manifests cover completely
+  (`manifest_window_start`, the same rule as `lookback_filter`). A closed day inside the window is
+  still compared against history; the older days are guarded by the run that wrote them.
+- **Guard:** `tests/simulations/test_slo_window.py` reproduces the production rows (history 924 of
+  925 for a day the window cuts) and shows a wrong history figure inside the window still fails.
+

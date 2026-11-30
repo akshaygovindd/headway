@@ -7,7 +7,12 @@
 -- fix fails here until it is rebuilt (DEPLOY.md, rebuild_history). The SLO measures a day only up
 -- to its end of measurement (the slo_as_of var, else the latest captured minute: the transform
 -- passes now minus 30 minutes), so the manifest minutes are cut at the same minute; without the
--- cut the day in progress fails by the minutes curated after that point.
+-- cut the day in progress fails by the minutes curated after that point. Only the service days the
+-- staged manifests cover completely are compared (manifest_window_start): the transform stages a
+-- window of lookback_days, while closed days stay in history for good, so the oldest days of the
+-- SLO table are either gone from the manifests or cut by the window (22 Nov: 924 good minutes in
+-- history, 480 in the dt=23 Nov manifests that were inside the window). A closed day that is
+-- inside the window is still compared against history, so a wrong history figure still fails.
 with as_of as (
     select date_trunc('minute', {% if var('slo_as_of', none) is not none %}cast('{{ var("slo_as_of") }}' as timestamptz){% else %}(select max(scheduled_at) from {{ ref('stg_manifests') }}){% endif %}) as minute
 ),
@@ -35,4 +40,6 @@ select
 from {{ ref('agg_slo_daily') }} s
 left join manifest_days m on m.service_date = s.service_date
 where s.slo_name = 'capture_completeness'
+    and (cast(s.service_date as timestamp) + to_hours({{ var('service_day_cutoff_hour') }}))
+        at time zone '{{ var("timezone") }}' >= {{ manifest_window_start() }}
     and abs(s.good_events - coalesce(m.good_minutes, 0)) > greatest(1, 0.001 * s.total_events)
