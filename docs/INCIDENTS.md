@@ -461,3 +461,32 @@ Format, one entry per drill, newest last:
   zip it just built and fails naming both; `tests/unit/test_deploy_ingest.py` covers the dependency,
   the order, and a matching, a mismatching and a missing zip. The cadence claim in MEASUREMENTS now
   states what was measured on which day, so a model cannot stand in for production again.
+
+## The API image answered 500 to every data request (30 Nov)
+
+- **Symptom:** `make api-smoke` (the API image under Lambda constraints) failed on 30 Nov: every request
+  that reads gold returned 500, `InvalidInputException: The following options were not recognized:
+  TimeZone`. Found by the API failure tests of Task F (a local server started with no `HOME` showed
+  the same error), then confirmed on the image built from `main`'s code.
+- **Impact:** none in production: the API is not deployed. Had it been deployed as it stood from 27 Nov
+  (21:02Z, commit `3707ee5`), every endpoint but `/docs` would have answered 500. The `make api-smoke`
+  pass recorded in DEPLOY on 27 Nov predates that commit, and the image smoke is not part of
+  `make prepush`, so nothing re-ran it.
+- **Root cause:** `3707ee5` set `TimeZone: UTC` in the connect options of the shared query runner so a
+  timestamptz casts to text the same on every host (fixtures differed between a laptop and CI). In
+  DuckDB 1.5 the time zone setting belongs to the `icu` extension, which is not linked in: as a connect
+  option it is accepted only if icu is already loaded. A laptop autoloads icu from `~/.duckdb`, a
+  Lambda image has autoload off and bakes only `httpfs`. The connection was also opened outside the
+  runner's error handling, so the failure was an unhandled exception (500) instead of a documented
+  502.
+- **Fix:** the connection is opened without the option; in the image `load icu` (baked next to
+  `httpfs` in `docker/api.Dockerfile`) runs first, then `set TimeZone = 'UTC'`; an engine that cannot
+  start is a `DataError`, so a 502 `data_unavailable`. `make api-smoke` checks that icu loads from the
+  baked directory and the zone is UTC.
+- **Guard:** `tests/unit/test_api_failures.py` (the connect options carry no `TimeZone`, `load icu`
+  precedes the `set`, the Dockerfile bakes icu, a broken engine is a 502, and every endpoint under
+  every bad export or request is a documented status, never a 500); `scripts/smoke_api.sh` and the
+  launch checklist re-run `make api-smoke` on the commit to deploy. The transform image uses the same
+  runner for the analyst's examples (autoload on, network and `HOME` available; the step never fails the
+  run): unchanged by this fix.
+

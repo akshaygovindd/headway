@@ -1004,8 +1004,8 @@ event and POSTs it to `http://127.0.0.1:<port>/2015-03-31/functions/function/inv
 **Go-live order (R4).**
 1. `terraform.tfvars`: `enable_r4 = true`, `api_confirmed_concurrency_limit = 1000`, a placeholder
    `api_image_uri`, `api_cors_origins` (set the real Vercel domain later; see below).
-2. `terraform -chdir=infra/main apply -target='aws_ecr_repository.pipeline["api"]'`, then
-   `make images-push ENABLE_R4=true`, copy the printed `api_image_uri`.
+2. ~~Targeted apply of the `headway-api` repository, then `make images-push`~~: `make deploy` now
+   creates the repository first and adds `api_image_uri` itself (see the R4 launch checklist).
 3. `make deploy ENABLE_R4=true` (plan must show 0 to destroy).
 4. Checks: the commands in the R4 section above (`/v1/meta`, 422 for Purple, CORS header, `/docs`,
    reserved concurrency 3, one JSON access line per request). Then wait one transform run and
@@ -1059,3 +1059,87 @@ duration unknown on production; v4 history objects cannot be deleted by the role
 untested on real data (a failure now raises `headway-train-errors`); `make deploy` checks the train and api tags as well when their switches are on; the
 site build needs the API live; axe findings above; reserved concurrency 3 and throttle 10/20 will
 cap a traffic spike (5xx alarm fires at 5 in 5 minutes).
+
+## R4 launch checklist: API, site, smoke checks, rollback
+
+The API and the site are built and tested; neither is deployed. This is the order for the day, with
+what to run and what it must show. It replaces the shorter "Go-live order (R4)" above where they
+differ. **Measured so far** (local, 30 Nov; none of it on AWS): the API under 10 and 30 requests/s over
+a copy of production gold: no error, p99 under 100 ms ([MEASUREMENTS](MEASUREMENTS.md#api-load-and-cold-start-local-30-nov-2026));
+every endpoint under a missing, damaged or stale export and under bad requests answers its
+documented status and never a 500 (`tests/unit/test_api_failures.py`); the browser suite at 375 and
+1440 px with axe, against the frozen real-gold snapshot, is its own CI job.
+
+**0. Before anything is deployed**
+- [ ] `set -o pipefail; make prepush` is green at the commit, and CI's `web-e2e` job too.
+- [ ] `make api-smoke` passes on the image built from that commit. On 30 Nov it **failed**: the
+      image answered 500 to every data request (DuckDB would not take the UTC time zone at connect
+      because `icu` was not baked into the image); fixed in `f2e5f7d` ([INCIDENTS](INCIDENTS.md#the-api-image-answered-500-to-every-data-request-30-nov)).
+      The 27 Nov pass above predates that change: **re-run it, do not rely on the old record.**
+- [ ] Gold is current (`make slo-report` or the manifest's `exported_at` under 90 minutes) and holds
+      the R4 tables, or you accept that their endpoints answer 404 `not_available` (`--allow-not-available` below).
+- [ ] `aws lambda get-account-settings --query 'AccountLimit.ConcurrentExecutions'` is at least 103
+      and `api_confirmed_concurrency_limit` in `terraform.tfvars` says so.
+
+**1. Deploy the API.** In `terraform.tfvars`: `enable_r4 = true`, `api_confirmed_concurrency_limit`,
+and `api_cors_origins = "https://<the Vercel domain>"` (a comma list, never `*`; the Vercel domain is
+known after step 3, so deploy with a placeholder and come back to it, or create the Vercel project first
+and attach the domain). Then `make deploy ENABLE_R4=true`: it rebuilds the ingest zip, creates the
+`headway-api` repository (targeted plan, shown), pushes the images, adds `api_image_uri`, plans (stop on
+any destroy) and applies. Note the output `api_url`.
+
+**2. Smoke the deployed API** (no credentials; the script reads `/openapi.json` from the API itself, so
+a new endpoint is checked without editing it):
+
+```sh
+API=$(terraform -chdir=infra/main output -raw api_url)
+scripts/smoke_api.sh "$API" --origin https://<the Vercel domain> --allow-not-available
+```
+
+Per endpoint it checks the status (200; with `--allow-not-available` a 404 with the documented
+`not_available` body counts as "not published"), the body against the response schema in
+`/openapi.json`, the envelope and provenance (`tables`, `definition`, `metrics_md`, `served_from`,
+`exported_at`, the freshness age; a missing `run_id`, `git_sha` or `release_id` is a warning, the
+last until the release model of ADR-027 is deployed), `status` among the five values, and
+`Cache-Control`; once it checks 422 for an unknown line, 413 over 2 KiB, 404 for an unknown path,
+`/docs`, and that CORS allows exactly the given origin and not another. Exit 0 only with nothing
+failed. **Expected now:** every R2 endpoint PASS, the R3 and R4 endpoints "not published" until
+their tables are exported. After the first transform run with `HEADWAY_ENABLE_R4=true`, run it again
+**without** `--allow-not-available`: it must exit 0.
+
+- [ ] smoke passes (with the flag) right after the deploy; passes strictly after the first R4 export.
+- [ ] `aws lambda get-function-concurrency --function-name headway-api` shows 3 reserved.
+- [ ] one JSON access line per request in `/aws/lambda/headway-api` (the API's access log) with `latency_ms`.
+
+**3. Vercel** (the build prerenders 24 pages from the API: **the API must answer first**, step 2).
+Project from this repository, root directory `web`, Next.js, Node 22. Environment variables:
+
+| Variable | Value | Where |
+| --- | --- | --- |
+| `HEADWAY_API_URL` | `$API` (no trailing slash) | Production and Preview |
+| `NEXT_PUBLIC_SITE_URL` | the site's public origin, `https://<domain>` | Production |
+
+No other variable; no secret (the site calls no model and holds no key). After the first deploy
+open `/`, `/lines/Red`, `/pipeline`, `/slow-zones`, `/sitemap.xml`, `/robots.txt`. Then set the
+origin in `api_cors_origins` if it was a placeholder, `make deploy ENABLE_R4=true`, and re-run the
+smoke with `--origin`.
+
+- [ ] every page above is 200 and `/` shows "Data as of" within the hour.
+- [ ] the status table (`docs/STATUS.md`) and the README are updated in the same commit: the site and
+      API rows move from "built and tested locally" to "deployed", with the date and the smoke run.
+
+**4. The first day.** Watch `headway-api-5xx`; read the access log for `latency_ms` p95
+(`stats pct(latency_ms, 95) by path` in CloudWatch Logs Insights) and compare with the local load
+test (the Lambda has about 0.6 vCPU; expect it slower); read the throttle: API Gateway answers 429
+above 10 requests/s with a burst of 20. Record the numbers in MEASUREMENTS with the date.
+
+**5. Rollback**
+
+| What is wrong | Do |
+| --- | --- |
+| the API code (a bad image) | `git checkout <the previous sha>` and `make deploy ENABLE_R4=true`: the image tags go back to that sha and the smoke runs again; or set `api_image_uri` to the previous tag by hand and apply |
+| the data (a bad gold export) | `make rollback-gold` once the release model is deployed ([RUNBOOK](RUNBOOK.md#rollback-switch-the-pointer-to-the-previous-release)): the API follows the pointer within about 90 s; before then, rerun the transform from the last good code |
+| the site | Vercel: Deployments, the previous deployment, Instant Rollback (or Promote). The pages revalidate every 300 s; an API outage shows the last page and the stale banner, not an error page |
+| the API must come down | `enable_r4 = false` removes the Lambda, the HTTP API, the repository and the alarm; `make deploy` refuses a plan that destroys, so review the plan and run `terraform apply` by hand; point the site at nothing or leave it on its last static pages |
+| CORS | fix `api_cors_origins`, `make deploy ENABLE_R4=true`, `scripts/smoke_api.sh "$API" --origin ... ` |
+
