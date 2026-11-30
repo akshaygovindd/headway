@@ -12,6 +12,7 @@ import os
 import shutil
 import time
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,8 +31,9 @@ def lambda_handler(event: dict[str, Any], context: object) -> dict[str, Any]:
     os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
     import boto3
 
-    from headway_ml import s3store
+    from headway_ml import run_record, s3store
 
+    started_at = datetime.now(UTC)
     bucket = os.environ["RAW_BUCKET"]
     s3 = boto3.client("s3")
     # A fresh directory per invocation: MLflow caches its SQLite engine by path, and a warm
@@ -42,8 +44,15 @@ def lambda_handler(event: dict[str, Any], context: object) -> dict[str, Any]:
             summary = _train(s3, bucket, db, run_dir / "state", started)
     except s3store.Locked:
         summary = {"skipped": "locked"}
+    except Exception as exc:
+        # the same run record the GitHub Actions job writes, so one signal covers both hosts
+        run_record.write(
+            s3, bucket, run_record.record({}, started_at, started, f"{type(exc).__name__}: {exc}")
+        )
+        raise
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
+    run_record.write(s3, bucket, run_record.record(summary, started_at, started))
     logger.info(json.dumps(summary, sort_keys=True, default=str))
     return summary
 

@@ -7,6 +7,7 @@ than LOCK_STALE_AFTER (a run that crashed or timed out) is replaced with IfMatch
 
 import json
 import logging
+import os
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -18,7 +19,9 @@ logger = logging.getLogger(__name__)
 
 DB_KEY = "mlflow/mlflow.db"
 LOCK_KEY = "mlflow/train.lock"
-LOCK_STALE_AFTER = timedelta(minutes=20)  # the Lambda limit is 15 minutes
+# The Lambda limit is 15 minutes. A job on another host (GitHub Actions, 60 minute timeout) sets
+# TRAIN_LOCK_STALE_MINUTES above its own timeout so a long run is not taken for a crashed one.
+LOCK_STALE_AFTER = timedelta(minutes=20)
 _CONFLICT = {"PreconditionFailed", "ConditionalRequestConflict"}
 
 
@@ -32,6 +35,8 @@ class Lock:
     ) -> None:
         self.s3, self.bucket, self.key, self.now = s3, bucket, key, now
         self.run_id = uuid.uuid4().hex
+        minutes = os.environ.get("TRAIN_LOCK_STALE_MINUTES")
+        self.stale_after = timedelta(minutes=float(minutes)) if minutes else LOCK_STALE_AFTER
 
     def _put(self, **condition: str) -> bool:
         body = json.dumps({"run_id": self.run_id, "started_at": self.now().isoformat()}).encode()
@@ -55,7 +60,7 @@ class Lock:
                 started = datetime.fromisoformat(json.loads(held["Body"].read())["started_at"])
             except (ValueError, KeyError, TypeError):
                 started = held["LastModified"]
-            if self.now() - started <= LOCK_STALE_AFTER:
+            if self.now() - started <= self.stale_after:
                 return False
             logger.warning("replacing stale training lock from %s", started.isoformat())
             return self._put(IfMatch=held["ETag"])
