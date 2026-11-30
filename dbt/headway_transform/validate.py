@@ -37,6 +37,7 @@ NON_EMPTY = (
     "route_shapes",
 )
 MAX_DATA_AGE_HOURS = 12.0  # data_as_of older than this means the capture itself is stale
+GATE_MEMORY_LIMIT = "700MB"  # the gate scans one table at a time; dbt's budget is released first
 MAX_NULL_RATE = 0.0  # grain columns are never null
 
 # key metric: (table, sql aggregate, max absolute change vs the previous release)
@@ -380,6 +381,7 @@ def connect(endpoint: str | None = None) -> Any:
     con = duckdb_limits.connect(
         ":memory:",
         config={
+            "memory_limit": GATE_MEMORY_LIMIT,
             "home_directory": "/tmp",  # noqa: S108
             "extension_directory": os.environ.get(
                 "HEADWAY_DUCKDB_EXTENSIONS",

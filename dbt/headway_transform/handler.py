@@ -980,6 +980,7 @@ def _release_gate(
             )
         except s3.exceptions.ClientError:
             previous = None  # the first release: no previous export to compare with
+        release_dbt_connections()  # a second DuckDB in this process must not add to dbt's budget
         con = validate.connect(os.environ.get("HEADWAY_S3_ENDPOINT"))
         try:
             checks = validate.validate(
