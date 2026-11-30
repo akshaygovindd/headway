@@ -454,7 +454,6 @@ class SlowComparisonRow(Row):
     flagged_bands: list[str]
     first_seen: str | None
     last_seen: str | None
-    coverage_pct: float | None
     restriction_ids: list[str]
     official_speed_limit_mph: int | None
     official_date_reported: str | None
@@ -529,7 +528,7 @@ class SpacingHour(Row):
 
 class SpacingData(Row):
     line: str
-    service_date: str
+    service_date: str | None  # null when no hour is exported for any day
     hours: list[SpacingHour]
 
 

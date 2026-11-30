@@ -1,6 +1,6 @@
 # Public metric API (linux/arm64): FastAPI behind Mangum, reads the public gold over HTTPS.
-# The httpfs extension is baked at build time and only loaded at run time (read-only root, HOME
-# unset): the function never downloads anything. No credentials, no AWS SDK use.
+# The httpfs and icu extensions are baked at build time and only loaded at run time (read-only root,
+# HOME unset): the function never downloads anything. icu is what lets a connection be set to UTC. No credentials, no AWS SDK use.
 FROM public.ecr.aws/lambda/python:3.12 AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 WORKDIR /build
@@ -13,7 +13,7 @@ RUN PYTHONPATH=/deps /var/lang/bin/python3.12 -c "\
 import duckdb; \
 assert duckdb.__version__ == '1.5.6', duckdb.__version__; \
 con = duckdb.connect(config={'extension_directory': '/duckdb_extensions', 'home_directory': '/tmp'}); \
-con.execute('install httpfs')"
+con.execute('install httpfs'); con.execute('install icu')"
 
 FROM public.ecr.aws/lambda/python:3.12
 COPY --from=build /deps ${LAMBDA_TASK_ROOT}

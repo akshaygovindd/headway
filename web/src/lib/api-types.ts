@@ -1330,8 +1330,6 @@ export interface components {
         };
         /** SlowComparisonRow */
         SlowComparisonRow: {
-            /** Coverage Pct */
-            coverage_pct: number | null;
             /** Direction Id */
             direction_id: number | null;
             /** First Seen */
@@ -1466,7 +1464,7 @@ export interface components {
             /** Line */
             line: string;
             /** Service Date */
-            service_date: string;
+            service_date: string | null;
         } & {
             [key: string]: unknown;
         };

@@ -401,7 +401,6 @@ export type SlowComparisonRow = {
   flagged_bands: string[];
   first_seen: string | null;
   last_seen: string | null;
-  coverage_pct: number | null;
   restriction_ids: string[];
   official_speed_limit_mph: number | null;
   official_date_reported: string | null;
@@ -461,7 +460,7 @@ export type SpacingHour = {
   withheld_reason: string | null;
 };
 
-export type SpacingData = { line: string; service_date: string; hours: SpacingHour[] };
+export type SpacingData = { line: string; service_date: string | null; hours: SpacingHour[] };
 
 export type DisruptionRow = {
   alert_id: string;

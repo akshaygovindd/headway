@@ -349,3 +349,60 @@ def test_unknown_paths_and_methods_are_404_and_405(good: Path) -> None:
 def test_a_repeated_parameter_does_not_crash_and_the_last_value_wins(good: Path) -> None:
     res = client(good).get("/v1/lines/Red/reliability?window=last_24h&window=last_7d")
     assert res.status_code == 200
+
+
+# ----------------------------------------------------------------- the query engine cannot start
+
+
+def test_a_query_engine_that_cannot_start_is_502_not_a_500(
+    good: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The API image answered 500 to every request when DuckDB would not accept the UTC time zone
+    at connect (the icu extension was not baked into the image): INCIDENTS, 30 Nov."""
+    import duckdb
+
+    from headway_mcp import runner
+
+    def broken() -> Any:
+        raise duckdb.InvalidInputException("The following options were not recognized: TimeZone")
+
+    monkeypatch.setattr(runner, "_connect", broken)
+    res = client(good).get("/v1/lines/Red/reliability")
+    assert res.status_code == 502 and res.json()["error"] == "data_unavailable"
+
+
+def test_the_connection_is_set_to_utc_after_icu_is_loaded_not_in_the_connect_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import duckdb
+
+    from headway_mcp import runner
+
+    seen: dict[str, Any] = {}
+    statements: list[str] = []
+
+    class Con:
+        def execute(self, sql: str) -> "Con":
+            statements.append(sql)
+            return self
+
+    def fake_connect(config: dict[str, Any] | None = None, **_: Any) -> Con:
+        seen["config"] = config
+        return Con()
+
+    monkeypatch.setattr(duckdb, "connect", fake_connect)
+    monkeypatch.setenv(runner.ENV_EXTENSIONS_DIR, "/var/task/duckdb_extensions")
+    monkeypatch.setenv(runner.ENV_HOME, "/tmp")
+    runner._connect()  # noqa: SLF001
+    assert "TimeZone" not in seen["config"]  # DuckDB rejects it as a connect option without icu
+    assert seen["config"]["autoload_known_extensions"] is False  # the image never downloads
+    assert statements == ["load icu", "set TimeZone = 'UTC'"]  # the baked icu first
+    monkeypatch.delenv(runner.ENV_EXTENSIONS_DIR)
+    statements.clear()
+    runner._connect()  # noqa: SLF001
+    assert statements == ["set TimeZone = 'UTC'"]  # elsewhere DuckDB autoloads icu itself
+
+
+def test_the_api_image_bakes_icu_next_to_httpfs() -> None:
+    text = (Path(__file__).resolve().parents[2] / "docker/api.Dockerfile").read_text()
+    assert "install httpfs" in text and "install icu" in text

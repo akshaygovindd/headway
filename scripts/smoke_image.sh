@@ -360,7 +360,8 @@ api)
         --network none -e HEADWAY_DUCKDB_EXTENSIONS_DIR=/var/task/duckdb_extensions \
         -e HEADWAY_DUCKDB_HOME=/tmp --entrypoint /var/lang/bin/python3.12 headway-api:local \
         -c "from headway_mcp import runner; c = runner._connect(); c.execute('load httpfs'); \
-print('ok   httpfs loaded from the baked directory')"
+assert c.execute(\"select current_setting('TimeZone')\").fetchone()[0] == 'UTC'; \
+print('ok   httpfs and icu loaded from the baked directory, TimeZone is UTC')"
     ;;
 *) echo "unknown image: $kind" >&2; exit 2 ;;
 esac

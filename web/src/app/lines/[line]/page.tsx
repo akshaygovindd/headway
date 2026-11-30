@@ -406,7 +406,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
               spacing.body.data.hours.length ? (
                 <>
                   <p className="mb-3 text-sm text-muted">Service day {spacing.body.data.service_date}, 05:00 to 01:00 Eastern, both directions combined.</p>
-                  <HourStrip hours={spacing.body.data.hours} date={spacing.body.data.service_date} asOf={meta.ok ? meta.body.freshness.metrics_as_of : null} />
+                  <HourStrip hours={spacing.body.data.hours} date={spacing.body.data.service_date ?? undefined} asOf={meta.ok ? meta.body.freshness.metrics_as_of : null} />
                 </>
               ) : (
                 <p className="text-sm text-muted">No hourly spacing rows for this service day.</p>

@@ -32,14 +32,22 @@ def _connect() -> duckdb.DuckDBPyConnection:
     """A DuckDB connection; on a read-only image the baked extension directory is loaded, never
     installed into, and nothing is auto-downloaded."""
     ext, home = os.environ.get(ENV_EXTENSIONS_DIR), os.environ.get(ENV_HOME)
-    # UTC, so a timestamptz cast to text reads the same on every host (it was the host's zone)
-    cfg: dict[str, Any] = {"TimeZone": "UTC"}
+    cfg: dict[str, Any] = {}
     if ext:
         cfg.update(extension_directory=ext, autoinstall_known_extensions=False,
                    autoload_known_extensions=False)  # fmt: skip
     if home:
         cfg["home_directory"] = home
-    return duckdb.connect(config=cfg)
+    con = duckdb.connect(config=cfg)
+    # UTC, so a timestamptz cast to text reads the same on every host (it was the host's zone).
+    # The time zone setting belongs to the icu extension, which DuckDB 1.5 does not link in: it is
+    # not accepted as a connect option unless icu is already loaded, and the image (autoload off)
+    # must load the copy baked into it first. Setting it in the connect config made every request
+    # of the image a 500 (INCIDENTS, 30 Nov: found by the API failure tests).
+    if ext:
+        con.execute("load icu")
+    con.execute("set TimeZone = 'UTC'")
+    return con
 
 
 def path_of(base: str, rel: str) -> str:
@@ -109,7 +117,10 @@ def run(
 ) -> tuple[list[str], list[tuple[Any, ...]]]:
     """Execute `sql`; returns column names and rows. Raises ToolTimeoutError after the timeout."""
     limit = config.QUERY_TIMEOUT_S if timeout_s is None else timeout_s
-    con = _connect()
+    try:
+        con = _connect()
+    except duckdb.Error as exc:  # no query engine is a data problem to report (502), never a 500
+        raise DataError(f"cannot start the query engine: {type(exc).__name__}") from exc
     timer = threading.Timer(limit, con.interrupt)
     timer.start()
     try:

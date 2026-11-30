@@ -2985,17 +2985,6 @@
    "SlowComparisonRow": {
     "additionalProperties": true,
     "properties": {
-     "coverage_pct": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Coverage Pct"
-     },
      "direction_id": {
       "anyOf": [
        {
@@ -3209,7 +3198,6 @@
      "flagged_bands",
      "first_seen",
      "last_seen",
-     "coverage_pct",
      "restriction_ids",
      "official_speed_limit_mph",
      "official_date_reported",
@@ -3534,8 +3522,15 @@
       "type": "string"
      },
      "service_date": {
-      "title": "Service Date",
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Date"
      }
     },
     "required": [
