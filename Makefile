@@ -1,7 +1,7 @@
 # Packages provided by the Lambda Python runtime; excluded from the zip.
 LAMBDA_EXCLUDE := boto3 botocore s3transfer jmespath python-dateutil six urllib3 pyarrow
 
-.PHONY: rollback-gold ops-log prepush images-list push-images-list api-dev web-dev api-smoke ml-test backtest dbt-deps slo-report demo-r2 acceptance acceptance-r2 validate check lambda-zip tf-validate dbt e2e app-test demo-data demo images-build images-push transform-smoke transform-smoke-r4 curate-smoke train-smoke ingest-smoke images-smoke deploy seed evals alert-classifier acceptance-r3 alert-handcheck
+.PHONY: rollback-gold ops-log ecr-repos prepush images-list push-images-list api-dev web-dev api-smoke ml-test backtest dbt-deps slo-report demo-r2 acceptance acceptance-r2 validate check lambda-zip tf-validate dbt e2e app-test demo-data demo images-build images-push transform-smoke transform-smoke-r4 curate-smoke train-smoke ingest-smoke images-smoke deploy seed evals alert-classifier acceptance-r3 alert-handcheck
 
 DEMO_DIR := .local/demo
 DEMO_DATA_URL := file://$(abspath $(DEMO_DIR))/public/boston
@@ -204,7 +204,7 @@ web-dev:
 images-smoke: curate-smoke transform-smoke transform-smoke-r4 train-smoke api-smoke ingest-smoke
 
 # Logs in to ECR, tags with the git short sha and pushes. The ECR repositories must already exist
-# (see docs/DEPLOY.md). Prints the image URIs to put in terraform.tfvars.
+# (`make deploy` creates a missing one first: `make ecr-repos`). Prints the image URIs to put in terraform.tfvars.
 images-push: images-build
 	@set -eo pipefail; \
 	account=$$(aws sts get-caller-identity --query Account --output text); \
@@ -225,14 +225,22 @@ images-push: images-build
 		echo "api_image_uri       = \"$$registry/headway-api:$(IMAGE_TAG)\"  # only with enable_r4"; \
 	fi
 
-# Push the images, point terraform.tfvars at the new git short sha (curate, transform, and train and
-# api when their switches are on; scripts/set_image_tags.sh aborts if one did not take), plan and
-# apply. Aborts before the apply unless the plan destroys nothing. Needs AWS credentials and the ECR repositories.
+# Create the ECR repositories a newly enabled switch needs (headway-train, headway-api): a targeted
+# plan of only those repositories and their lifecycle policies, shown and applied, before any push.
+ecr-repos:
+	scripts/ensure_ecr_repos.sh $(AWS_REGION) $(PUSH_IMAGES)
 
-deploy: lambda-zip images-push
+# Rebuild the ingest zip, create any missing ECR repository for an enabled switch, push the images,
+# point terraform.tfvars at the new git short sha (curate, transform, and train and api when their
+# switches are on; scripts/set_image_tags.sh adds a line for an image that has none yet and aborts
+# if one did not take), plan and apply. Aborts before the apply unless the plan destroys nothing.
+# Needs AWS credentials.
+
+deploy: lambda-zip ecr-repos images-push
 	@set -eo pipefail; \
 	test -f $(TFVARS) || { echo "$(TFVARS) not found" >&2; exit 1; }; \
-	scripts/set_image_tags.sh $(TFVARS) $(IMAGE_TAG) $(if $(filter true,$(ENABLE_R3)),true,false) $(if $(filter true,$(ENABLE_R4)),true,false); \
+	registry=$$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$(AWS_REGION).amazonaws.com; \
+	scripts/set_image_tags.sh $(TFVARS) $(IMAGE_TAG) $(if $(filter true,$(ENABLE_R3)),true,false) $(if $(filter true,$(ENABLE_R4)),true,false) $$registry; \
 	cd infra/main; \
 	terraform plan -no-color -input=false -out=tfplan | tee tfplan.txt; \
 	if grep -q '^No changes' tfplan.txt; then echo "nothing to apply"; else \

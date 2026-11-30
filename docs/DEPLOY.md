@@ -208,6 +208,20 @@ minute. At `bbf10bb` A9 failed because the e2e expected tables had not followed 
 (38ed4a8); they were updated with the explanation in the commit, and `make e2e` passes again. That
 was a test to fix, not a withdrawal of the sign-off.
 
+### Release 3 switch-on record (30 Nov)
+
+`enable_r3` was switched on in production on 2026-11-30: `terraform apply` **9 added, 5 changed,
+0 destroyed**. This is the switch-on, not a sign-off: Release 3 is not signed off (table above;
+`make acceptance-r3` has not been run against the new deployment). Two gaps of the first switch-on
+were fixed by hand on the day and are now fixed in `make deploy`: the `headway-train` ECR repository
+did not exist when the image was pushed (a targeted apply of `aws_ecr_repository.pipeline["train"]`
+and its lifecycle policy was run first), and `train_image_uri` had no line in `terraform.tfvars` for
+`scripts/set_image_tags.sh` to update (it was appended). `make deploy` now creates a missing
+repository for an enabled switch first and adds a missing `*_image_uri` line, for `train` and for the
+R4 `api` image; tested without AWS (`tests/unit/test_ensure_ecr_repos.py`,
+`tests/unit/test_set_image_tags.py`), not yet exercised against AWS. See also INCIDENTS, "make
+deploy did not ship the ingest code".
+
 ### Release 2 sign-off record (29 Nov)
 
 Signed off on 2026-11-29 at about 13:30 local from `make acceptance-r2`: **B1-B12 all PASS.** B9 is
@@ -423,13 +437,15 @@ NOAA daily weather (ADR-022, `docs/RUNBOOK.md`), and grants it write access to
 
 Switch-on, Phase 3.2 (nothing is deployed by the repository's tests; do this deliberately):
 
-1. Create the `headway-train` ECR repository: it is part of the Terraform with `enable_r3`, so
-   either apply the repository alone first
-   (`terraform apply -target='aws_ecr_repository.pipeline["train"]'` with `enable_r3 = true`), or
-   create it by hand with the same name.
-2. `make images-push` builds and pushes all three images and prints `train_image_uri`; put it in
-   `terraform.tfvars` next to `enable_r2 = true` and `enable_r3 = true`. `make deploy` plans and
-   applies (the plan must destroy nothing). This adds the `headway-train` function, its log group,
+1. The `headway-train` ECR repository is part of the Terraform with `enable_r3`. `make deploy`
+   creates it first, before any push (`make ecr-repos`, `scripts/ensure_ecr_repos.sh`): a targeted
+   plan of only that repository and its lifecycle policy, shown, aborted unless it destroys nothing
+   and creates nothing else, then applied. (Before 30 Nov this was a manual targeted apply: the first
+   switch-on pushed to a repository that did not exist yet.)
+2. Put `enable_r2 = true` and `enable_r3 = true` in `terraform.tfvars` and run `make deploy`: it
+   builds and pushes the images and **adds the `train_image_uri` line itself** (in the registry of the
+   existing image lines; `scripts/set_image_tags.sh` used to rewrite only lines that already existed,
+   so a newly enabled image had to be appended by hand). The plan must destroy nothing. This adds the `headway-train` function, its log group,
    role, the weekly schedule `headway-train-weekly` (Monday 06:00 UTC) and lets the transform role
    write `state/forecast_*`.
 3. Wait for transform runs, then check that closed days appear:
@@ -593,6 +609,11 @@ The official slow-zone list ships empty and is filled by hand
 Phase 4.1 is built and tested but not deployed. `enable_r4 = true` adds the API Lambda (container,
 arm64), an HTTP API with throttling and an access log, an ECR repository `headway-api` and a 5xx
 alarm (ADR-023, `docs/API.md`). It needs no new secrets and no access to any bucket.
+`make deploy` creates the `headway-api` repository first (a targeted plan of only that repository
+and its lifecycle policy, shown and applied before any push) and adds `api_image_uri` to
+`terraform.tfvars` itself, as it does for `train_image_uri` (see Release 3 switch-on); the manual
+targeted apply and the appended line the first R3 switch-on needed are no longer steps. Tests:
+`tests/unit/test_ensure_ecr_repos.py` and `tests/unit/test_set_image_tags.py` cover both images.
 
 **Prerequisite: the account's Lambda concurrency limit must be at least 100 plus the reservation.**
 The API function reserves concurrency (`api_reserved_concurrency`, default 3) out of the account
