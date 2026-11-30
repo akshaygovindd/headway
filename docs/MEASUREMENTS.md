@@ -428,17 +428,25 @@ deliveries do not hide a gap: a minute counts once. The earlier 26-hour window a
 
 | Day (UTC) | Day total | Captures | Per 1,000 captures | Note |
 | --- | --- | --- | --- | --- |
-| 2026-11-26 | $0.1022 | 5,146 | $0.0199 | Partial day: deployment started mid-day; Lambda inside the free tier, S3 dominates |
-| 2026-11-29 | $0.184 | 8,639 | see `cost_daily` | The latest complete day in the file on 30 Nov; four vehicle polls a minute were on |
+| 2026-11-22 | $0.0116 | n/a | n/a | Partial day, capture began about 16:35Z |
+| 2026-11-23 | $0.2144 | 4,320 | $0.0496 | One vehicle poll a minute; the day of the first manual runs and the S3-view benchmark |
+| 2026-11-24 | $0.0721 | 4,320 | $0.0167 | |
+| 2026-11-25 | $0.0850 | 4,320 | $0.0197 | |
+| 2026-11-26 | $0.1082 | 5,399 | $0.0200 | Four vehicle polls from 17:59Z. Read as $0.1022 over 5,146 captures on 26 Nov; Cost Explorer revised it |
+| 2026-11-27 | $0.1450 | 8,613 | $0.0168 | |
+| 2026-11-28 | $0.1542 | 8,639 | $0.0179 | |
+| 2026-11-29 | $0.1843 | 8,639 | $0.0213 | The facts v3 deadlock: three runs at the 900 s limit |
 
-The table has 39 rows from 22 Nov. A month's bill has not been measured: the project is nine days
-old, and the free tier of Lambda hides the compute cost.
+The file was read on 2026-11-30. A month's bill has not been measured: the project is nine days
+old, and the free tier of Lambda hides the compute cost. Captures are counted at four vehicle polls
+a minute (vehicle polls plus trip updates and alerts), so the per-capture figure is not comparable
+across 26 Nov.
 
 **Estimated, not measured** (nothing below has been checked against a bill):
 
 | Item | Estimate | Basis and date |
 | --- | --- | --- |
-| AWS, four vehicle polls a minute instead of one | about $6-8 a month more | List prices in ADR-014 (23 Nov, amended 28 Nov); the ADR itself says the old duration was not measured and the figure is to be checked against the bill. Cost Explorer for 29 Nov ($0.184 a day, about $5.5 a month) is the only measurement near it and includes everything |
+| AWS, four vehicle polls a minute instead of one | about $6-8 a month more | List prices in ADR-014 (23 Nov, amended 28 Nov); the ADR itself says the old duration was not measured and the figure is to be checked against the bill. Cost Explorer for 27-29 Nov ($0.145 to $0.184 a day, about $4.4 to $5.5 a month) is the only measurement near it and includes everything |
 | MotherDuck | $0 expected | Free tier with a limited monthly compute budget (ADR-012); no usage figure has been read from MotherDuck |
 | Vercel (site, when deployed) | $0 expected | Hobby plan assumed; nothing is deployed and no plan has been checked |
 | Optional LLM (incident summaries, analyst) | $0 with no key; with one, cents a day at most | `gpt-4o-mini`, at most 50 summary calls a day and a 100 question daily budget; computed from list prices, never run with a real key |
