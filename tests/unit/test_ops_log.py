@@ -98,7 +98,7 @@ def test_duration_is_p50_and_max_of_scheduled_runs_by_utc_day_with_rebuilds_apar
     assert (second["n"], second["max"]) == (1, 50)
 
 
-def test_missed_slots_beyond_the_failed_records_are_called_timeouts() -> None:
+def test_missed_slots_beyond_the_failed_records_are_said_to_have_no_record() -> None:
     daily = [
         {
             "slo_name": "transform_success",
@@ -109,7 +109,7 @@ def test_missed_slots_beyond_the_failed_records_are_called_timeouts() -> None:
     ]
     runs = [_run(T0, "failed", 400)]
     text = ops.render_log(daily, None, runs, "file:///x", NOW, None)
-    assert "1 of 2 missed slots (the rest timed out: no record)" in text
+    assert "1 of 2 missed slots (the rest left no record)" in text
 
 
 def test_without_run_records_the_section_says_it_cannot_draw_them() -> None:

@@ -38,8 +38,8 @@ KNOWN_EVENTS = (
     ),
 )
 SLOT_NOTE = (
-    "A run that times out writes no record, so the SLO's missed slots can exceed the failed runs "
-    "listed here."
+    "A run that times out writes no record, and the records begin on their first day, so the "
+    "SLO's missed slots can exceed the failed runs listed here; one slot can hold several failed runs."
 )
 
 
@@ -343,7 +343,7 @@ def _transform_section(daily: list[Row] | None, runs: list[Row] | None) -> list[
             )
             if runs:
                 recorded = failed_by_day.get(str(r["service_date"]), 0)
-                note = " (the rest timed out: no record)" if missed > recorded else ""
+                note = " (the rest left no record)" if missed > recorded else ""
                 line += f" {recorded} of {missed} missed slots{note} |"
             out.append(line)
         out.append("")

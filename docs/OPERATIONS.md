@@ -51,15 +51,15 @@ Window: service days 2026-11-24 to 2026-11-30. Published success by hourly slot 
 
 | Service day | Good / total slots | Share | Failed run records |
 | --- | --- | --- | --- |
-| 2026-11-24 | 15 / 16 | 93.75 % | 0 of 1 missed slots (the rest timed out: no record) |
+| 2026-11-24 | 15 / 16 | 93.75 % | 0 of 1 missed slots (the rest left no record) |
 | 2026-11-25 | 24 / 24 | 100.00 % | 0 of 0 missed slots |
 | 2026-11-26 | 23 / 24 | 95.83 % | 2 of 1 missed slots |
 | 2026-11-27 | 24 / 24 | 100.00 % | 0 of 0 missed slots |
 | 2026-11-28 | 24 / 24 | 100.00 % | 0 of 0 missed slots |
-| 2026-11-29 | 23 / 24 | 95.83 % | 0 of 1 missed slots (the rest timed out: no record) |
+| 2026-11-29 | 23 / 24 | 95.83 % | 0 of 1 missed slots (the rest left no record) |
 | 2026-11-30 | 10 / 10 | 100.00 % | 0 of 0 missed slots |
 
-Run records, **not public**: read-only copy of `state/transform_runs`, 2026-11-24 16:21Z to 2026-11-30 18:20Z, 150 records. A run that times out writes no record, so the SLO's missed slots can exceed the failed runs listed here.
+Run records, **not public**: read-only copy of `state/transform_runs`, 2026-11-24 16:21Z to 2026-11-30 18:20Z, 150 records. A run that times out writes no record, and the records begin on their first day, so the SLO's missed slots can exceed the failed runs listed here; one slot can hold several failed runs.
 
 ### Failed runs and recovery
 
