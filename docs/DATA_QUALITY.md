@@ -34,6 +34,28 @@ Units are those of METRICS.md: `pct_*`, `share_*` (reconstruction) and every `co
 | A withheld row carries a reason and no value; a row that is not withheld carries no reason | `withheld_rows_consistent` (weather comparison); the API checks the rule for coverage-withheld rows in `tests/unit/test_web_fixtures.py` over every API answer of the real snapshot | error | |
 | Medians of deviation beyond 30 minutes, headway median ratio outside 0.1-10, a percentage of exactly 0 or 100 over 200 or more observations | `data_suspicious_{r2,r4}` | warn | Real service can do this (a long shuttle hour, a very quiet line); the row is worth a look, not a stop. |
 
+## Release gate (ADR-027)
+
+Before the pointer `gold/current.json` moves, `headway_transform/validate.py` checks the staged
+release. In `report` mode a failure is recorded and the release still goes live; in `enforce` mode
+the previous release stays live. Each check is named in the run summary (`release_gate_failed`).
+
+| Check | Rule | Bound |
+|---|---|---|
+| `required_tables` | every table `publish.gold_tables()` lists is in the manifest | none missing |
+| `non_empty:<table>` | `agg_line_reliability_hourly`, `agg_line_reliability_window`, `dim_route`, `dim_stop`, `route_shapes` | at least 1 row |
+| `row_count:<table>` | rows against the previous release (only when it had 20 or more) | 0.5 to 2.0 times; the three dimension tables 0.9 to 1.1 |
+| `grain_unique:<table>`, `null_rate:<table>` | the table's `unique_grain` columns | no duplicate key, no null |
+| `metric_bounds:<table>` | by column name, as `data_invariants_*`: `pct_*`, `share_*`, `coverage_pct` 0-100; `skipped_share` 0-1; `n_*`, `*_count` not negative; coverage numerator not above its denominator; `median_x` not above `p90_x` or `p95_x` | no violating row |
+| `freshness` | `data_as_of` of the manifest | not older than 12 hours (the capture, not the export) |
+| `key_metric:<name>` | against the previous release: mean `coverage_pct` and distinct lines of `agg_line_reliability_window`, mean `skipped_share` | change of 25 points, 5 lines, 0.10 |
+
+The row-count and key-metric bounds are first guesses, wide on purpose; they are tuned from the
+`release_gate_failed` entries of the report-mode runs before the switch to `enforce`
+([DEPLOY](DEPLOY.md), "Switching to gold releases"). The dbt error-severity tests still run first
+and are still alarmed (`headway-data-tests-failed`); the gate checks the exported files themselves,
+which is what readers see.
+
 ## Bugs these tests found on production data
 
 - **Capture completeness read 58.8% and 37.6% (26 and 27 Nov) while every feed was fetched.**

@@ -874,3 +874,55 @@ Template: Status, Context, Decision, Consequences, Revisit when.
 - **Revisit when:** at least three full days of 15-second sampling exist (refit, validate on later
   days, then add the 15 s and 30 s columns), or LAMP's definition or the vehicle feed's reporting
   cadence changes.
+
+### ADR-027: Gold is published as validated, immutable releases behind a pointer
+
+- **Status:** Accepted (2026-11-30)
+- **Context:** a successful job was not a successful data release. The transform exported gold
+  straight over the live `gold/*` keys, so a reader could see tables from two exports at once (the
+  API read the manifest, then each table, with nothing tying them together); a run whose dbt
+  error-severity tests failed still exported ("export continues") and the only signal was an alarm
+  after the fact; and the previous good export was overwritten in place, so there was nothing to
+  go back to. The transform role also cannot delete in gold, so a layout that needs deletes to stay
+  consistent (`drop_stale_r3_tables`) could not work in production.
+- **Decision:** each run exports to `gold/releases/<run_id>/` (the run id is the release id),
+  validates it, and only then writes the pointer `gold/current.json` (`release_id`, `prefix`,
+  `published_at`, `manifest_sha`, `previous`, `retired`, `tagged`). One small PUT is the whole
+  switch. Readers (API, MCP tools, Streamlit, the site through the API, scripts) read the pointer
+  once per snapshot and take the manifest and every table from that release; with no pointer they
+  read the old layout, which is the migration path. A pointer that exists but cannot be read is an
+  error, never "no pointer". The previous releases stay in place.
+  - **Gate** (`headway_transform/validate.py`, bounds in [DATA_QUALITY](DATA_QUALITY.md)): required
+    tables present, tables that must not be empty, row counts against the previous release (a
+    ratio band per table), null rate and uniqueness on each table's grain (the same grains as the
+    dbt `unique_grain` tests, kept equal by a test), metric bounds found by column name (shares
+    0-100, `skipped_share` 0-1, counts not negative, coverage numerator not above its denominator,
+    median not above p90 or p95), freshness of `data_as_of`, and three key metrics compared with
+    the previous release with a threshold for a jump. A gate that cannot run is a failed check.
+  - **Modes:** `report` (default for the first deploy) validates, records the failing checks in the
+    run summary and emits `ReleaseWouldBlock`, and still switches; `enforce` keeps the previous
+    release live, skips the MotherDuck publish, emits `ReleaseBlocked` and records
+    `release_blocked` in the run summary. Only `ReleaseBlocked` has an alarm
+    (`headway-release-blocked`).
+  - **Rollback** is a pointer switch: `make rollback-gold` (RUNBOOK, Gold releases).
+  - **Retention:** the transform keeps the live release and its five predecessors and tags the
+    rest `headway-retention=expired` (`s3:PutObjectTagging` on `gold/releases/*`; no delete
+    permission). A bucket lifecycle rule expires only tagged objects, after 7 days. The live and
+    rollback releases are never tagged, also after a rollback to an older release (the tag is
+    cleared again if a release becomes protected).
+- **Alternatives:** S3 versioning plus copying the previous object back (rejected: a rollback would
+  be one copy per table and not atomic, and every reader would need version ids); a symlink-like
+  copy of the release over `gold/*` (rejected: not atomic across 40 objects); age-based expiry of the
+  whole releases prefix (rejected: it would eventually expire the live release after a long
+  rollback); a delete permission for the transform role (rejected: gold is public and the role has
+  none today by design).
+- **Consequences:** readers see one export or the other, never a mix. A bad export no longer
+  reaches the site in `enforce` mode; in `report` mode it does, but is on record. The first run adds
+  the gate's time (measured in [DEPLOY](DEPLOY.md), "Switching to gold releases"). Files under
+  `gold/` outside a release (the old objects) stay until someone removes them by hand; the lifecycle
+  rule does not touch them. `cost_daily.parquet` is copied into each release from the live one
+  when it is not due, with its write time in the object's metadata. Closed-day history under
+  `history/` and the run state are not part of a release.
+- **Revisit when:** the bounds have run for a week in `enforce` (tune or drop the ones that fire on
+  legitimate change), a second city shares the bucket, or the old-layout fallback in the readers can
+  be removed (after every consumer has been on a release for a retention period).
