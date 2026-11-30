@@ -40,3 +40,16 @@ describe("/data page", () => {
     expect(screen.getAllByRole("table")).toHaveLength(contracts.tables.length);
   });
 });
+
+describe("provenance in the contracts", () => {
+  it("lists the manifest fields, old and new, and the freshness text uses the shared rule", () => {
+    const names = contracts.manifest.map((f) => f.name);
+    expect(names).toEqual(expect.arrayContaining(["exported_at", "metrics_as_of", "run_id", "git_sha", "metric_versions", "data_as_of"]));
+    for (const t of contracts.tables) {
+      expect(t.freshness).toMatch(/fresh up to 90 minutes, delayed up to 180, stale beyond/);
+      expect(t.freshness).not.toMatch(/older than 60/);
+    }
+    render(<DataPage />);
+    expect(screen.getByTestId("manifest-fields")).toHaveTextContent("git_sha");
+  });
+});

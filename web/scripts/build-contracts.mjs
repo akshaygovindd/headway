@@ -15,6 +15,22 @@ import { load as yamlLoad } from "js-yaml";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const OUT = path.join(root, "web", "src", "data", "contracts.json");
+// The thresholds come from the API's freshness rule (web/src/data/freshness-rule.json), never typed here.
+const RULE = JSON.parse(read("web/src/data/freshness-rule.json"));
+
+// The gold manifest (manifest.json beside the tables): what each field says. Types of the table
+// columns are in column_types; these are the export's own fields.
+const MANIFEST_FIELDS = [
+  ["exported_at", "string, UTC", "When the export was written. The API's age and status are measured from it."],
+  ["dbt_run_at", "string, UTC", "When the dbt invocation that built the tables started."],
+  ["metrics_as_of", "string, UTC | null", "Start of the latest service hour in agg_line_reliability_hourly."],
+  ["data_as_of", "string, UTC | null", "The newest captured minute behind the export (cut 30 minutes before the run). Shown, never judged."],
+  ["run_id", "string | null", "The transform run that wrote the export. Null for a local export."],
+  ["git_sha", "string | null", "The commit of the image that built it, baked in at build time. Null for a local export."],
+  ["metric_versions", "object | null", "Metric version of each exported table that has one (the history-backed aggregates); other tables are not listed."],
+  ["row_counts", "object", "Rows per exported table."],
+  ["column_types", "object", "The real Parquet column type of every column of every table."],
+];
 
 export const slug = (heading) =>
   heading
@@ -193,7 +209,7 @@ export function build() {
       n_column: sec?.n_column ?? null,
       definition: docUrl(sec?.anchor ?? EXTRA_DOCS[name]),
       freshness:
-        "Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s; the site marks data stale once the export is older than 60 minutes.",
+        `Refreshed with each gold export (about every 15 minutes). The API caches responses for 300 s. Every response carries a status from the export's age: fresh up to ${RULE.fresh_max_minutes} minutes, delayed up to ${RULE.stale_after_minutes}, stale beyond (docs/API.md#status).`,
       coverage: hasCoverage
         ? "A value from a row with coverage_pct under 50 is withheld (null) with withheld_reason. A zero denominator gives no coverage figure and is withheld too."
         : "No coverage column. Values are served as stored.",
@@ -208,6 +224,7 @@ export function build() {
       "src/headway_api/queries.py",
       "docs/METRICS.md",
     ],
+    manifest: MANIFEST_FIELDS.map(([name, type, description]) => ({ name, type, description })),
     type_note:
       "Types are the real Parquet column types of the gold export (its manifest's column_types). A column the export has not been snapshotted for is typed by naming convention and marked type_derived. Nullability is derived from not_null tests.",
     tables,

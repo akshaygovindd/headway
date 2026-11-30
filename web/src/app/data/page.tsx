@@ -32,6 +32,26 @@ export default function DataPage() {
           ))}
         </ul>
       </nav>
+      <section aria-labelledby="h-manifest" className="mb-6 rounded-lg border border-line bg-card p-4" data-testid="manifest-fields">
+        <h2 id="h-manifest" className="text-lg font-semibold">
+          The export&apos;s manifest
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          <code>manifest.json</code> sits beside the tables and says where they came from. The API repeats the provenance
+          in <code>/v1/meta</code> and in each response.
+        </p>
+        <dl className="mt-3 grid grid-cols-[auto_auto_1fr] gap-x-4 gap-y-1 text-sm">
+          {contracts.manifest.map((f) => (
+            <div key={f.name} className="contents">
+              <dt>
+                <code>{f.name}</code>
+              </dt>
+              <dd className="text-muted">{f.type}</dd>
+              <dd>{f.description}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <div className="grid gap-6">
         {contracts.tables.map((t) => (
           <section key={t.name} id={t.name} aria-labelledby={`h-${t.name}`} className="rounded-lg border border-line bg-card p-4">
