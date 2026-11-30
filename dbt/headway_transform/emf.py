@@ -199,6 +199,18 @@ def emit_release(timestamp: datetime, blocked: int, would_block: int) -> list[st
     return lines
 
 
+def emit_train_job(timestamp: datetime, failed: int, age_days: float) -> list[str]:
+    """Print the weekly training job's signal from its run record: ``TrainJobFailed`` (1 when the
+    last run failed or none finished for 9 days; alarmed at 1) and ``TrainJobAgeDays``."""
+    lines = [
+        emf_line(timestamp, {"TrainJobFailed": failed}, {}),
+        emf_line(timestamp, {"TrainJobAgeDays": age_days}, {}),
+    ]
+    for line in lines:
+        print(line, flush=True)  # noqa: T201
+    return lines
+
+
 def emit_duration(timestamp: datetime, seconds: float) -> str:
     """Print the run's wall time (alarmed above 600 s twice in a row; the Lambda limit is 900 s)."""
     line = emf_line(

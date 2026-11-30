@@ -1130,6 +1130,8 @@ def _transform(
     timed("release_gate", t0)
 
     _emit_metrics(db_path, previous_export, run.gold_exported_at)
+    if publish.r2_enabled() and publish.r3_enabled():
+        _emit_train_job(s3, os.environ["RAW_BUCKET"])
 
     t0 = time.monotonic()
     summary.update(_publish_observability(s3, public_bucket, city, db_path, run.started_at))
@@ -1282,6 +1284,22 @@ def _publish_observability(
         logger.exception("could not publish the observability report")
         out["observability_error"] = f"{type(exc).__name__}: {exc}"
     return out
+
+
+def _emit_train_job(s3: Any, bucket: str) -> None:
+    """Emit the training job's signal from models/forecast/last_run.json; never fails the run.
+
+    The record is written by whichever host trained (the Lambda or the GitHub Actions job), so one
+    alarm covers both. No record yet (training has never run) emits nothing."""
+    try:
+        import importlib
+
+        run_record = importlib.import_module("headway_ml.run_record")
+        out = run_record.signal(run_record.read(s3, bucket), _now())
+        if out is not None:
+            emf.emit_train_job(_now(), out[0], out[1])
+    except Exception:
+        logger.exception("could not emit the training job signal")
 
 
 def _emit_metrics(db_path: str, previous: datetime | None, exported_at: datetime | None) -> None:
