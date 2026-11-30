@@ -121,6 +121,26 @@ Units are those of METRICS.md: `pct_*`, `share_*` (reconstruction) and every `co
   `median_s` was not, so a median of 101.84 sat above a p95 of 101.8 when the trips were almost
   identical. `median_s` is rounded the same way.
 
+## The feed_gap_min threshold, measured
+
+`feed_gap_min` is the longest run of consecutive minutes in an hour without fresh data (poll 0 of
+both trip updates and vehicle positions ok), from the minute grid between the first and last run.
+It is measured in whole minutes, so the 15 to 33 s spacing of the extra vehicle polls (ADR-014)
+never shows in it: those polls are not part of a minute's status. What a normal hour looks like:
+
+| Measured | Result |
+| --- | --- |
+| 27 h of real capture (1,655 minutes, every feed ok; `.local/spike_root`) | one stale stretch in the whole capture, 1 minute long; every hour's `feed_gap_min` is 0 or 1 |
+| Production 26 to 28 Nov after the poll-zero fix ([MEASUREMENTS](MEASUREMENTS.md#capture-completeness-in-the-public-slo-cause-and-corrected-figures-2026-11-28)) | 0 hours failing, against 13, 16 and 7 before it |
+
+So a normal hour reads 0 or 1. The thresholds stay at **warn 5, fail 10 minutes** (seed
+`quality_thresholds`): five times the measured normal maximum for a warning, and a gap long enough
+to be several missed runs in a row, never scheduler jitter or a single failed fetch. A threshold at
+or below 1 would call jitter an outage; one above 10 would hide a real gap. `tests/unit/test_quality_thresholds.py`
+keeps the seed above the measured normal (1 minute) and below the point where
+`data_outage` (3 missed runs in an hour) would already have fired. Re-measure on full days of the
+guarded cadence before moving them.
+
 ## Thanksgiving (Thursday 26 Nov 2026) used the correct service
 
 Checked 28 Nov on a fresh read-only copy of production (`curated/`, then `manifests/`; nothing
