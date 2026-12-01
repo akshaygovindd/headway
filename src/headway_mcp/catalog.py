@@ -32,8 +32,11 @@ class Metric:
     windows: tuple[str, ...] = ("last_24h",)
 
 
-# Version of each history family; keep in step with headway_transform.history.METRIC_VERSIONS.
-HISTORY_VERSIONS = {"actual_deviation": 2, "headway_adherence": 2, "ett": 2}
+# Version of each history family: the transform's METRIC_VERSIONS (headway_transform/history.py,
+# not importable here: the analyst image has no dbt code). tests/unit/test_metric_contracts.py
+# fails when they differ. Reading a version the transform no longer writes returns days built
+# with an older definition and none of the days since the bump (it was 2 here after the bump to 4).
+HISTORY_VERSIONS = {"actual_deviation": 4, "headway_adherence": 4, "ett": 4}
 
 _REL_W = "agg_line_reliability_window"
 _REL_H = "agg_line_reliability_hourly"

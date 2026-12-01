@@ -36,6 +36,8 @@ for target in "${targets[@]}"; do
     echo "prepush: web fixtures under TZ=UTC / Pacific/Kiritimati at a fake now"
     TZ=UTC FAKE_NOW=1893456000 PYTHONPATH=scripts/faketime uv run python scripts/build_web_fixtures.py --check
     TZ=Pacific/Kiritimati FAKE_NOW=1600000000 PYTHONPATH=scripts/faketime uv run python scripts/build_web_fixtures.py --check
+    echo "prepush: docs/DATA_DICTIONARY.md is current"
+    uv run python scripts/build_data_dictionary.py --check
   fi
   if [ "$target" = web ]; then
     echo "prepush: web checks ($(git -C "$root" rev-parse --short HEAD), clean checkout)"
