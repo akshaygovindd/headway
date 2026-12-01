@@ -39,3 +39,4 @@ tfplan
 tfplan.txt
 dbt/**/.user.yml
 ml/.venv/
+ml/mlruns/
