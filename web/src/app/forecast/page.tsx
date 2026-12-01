@@ -20,17 +20,16 @@ export default async function ForecastPage() {
   const results = await Promise.all(LINES.map((l) => getApi<ForecastData>(`/forecast/${l}`)));
   const live = results.flatMap((r) => (r.ok ? [r] : []));
   const gates = live.flatMap((r) => r.body.data.training_gate);
-  const asOf = live[0]?.body.freshness.metrics_as_of ?? null;
   return (
     <>
       <PageHeader
         title="Forecast"
         intro="Next-hour delay by direction, from simple baselines. The learned model is shown only after it passes a training gate."
       />
-      <ExperimentalNote what="The forecast" />
+      <ExperimentalNote what="The forecast" why="no line has passed the training gate yet, so only simple baselines are shown, and no model has been trained" />
       {live.length ? (
         <p className="mb-6 rounded-lg border border-line bg-card p-4 font-medium" data-testid="gate-text">
-          {forecastStatusText(gates, asOf)}
+          {forecastStatusText(gates)}
         </p>
       ) : null}
       {results.every((r) => !r.ok && r.kind === "not_available") ? (

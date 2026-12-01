@@ -85,16 +85,18 @@ describe("trend", () => {
 
 describe("explicit page status instead of a bare tag", () => {
   const gate = (n: number, pass = false) => ({ n_days: n, n_weekend_days: 0, min_days: 21, min_weekend_days: 3, gate_passed: pass });
-  it("baselines only, with the gate and the earliest date", () => {
-    // The soonest line (5 of 21 days) needs 16 more service days after 26 Nov (ET): 12 Dec.
-    expect(forecastStatusText([gate(2), gate(5)], "2026-11-27T04:00:00Z")).toBe(
-      "Baselines only \u2014 model comparison unlocks after a 21-day data gate (3 weekend days included; earliest 12 Dec).",
+  it("baselines only, with the gate and no date it cannot know", () => {
+    // It used to say "earliest 12 Dec": the as-of date plus the days missing, which ignores the
+    // lines' own qualifying days, the 06:00 close of a service day and the weekly training run.
+    const text = forecastStatusText([gate(2), gate(5)]);
+    expect(text).toBe(
+      "Baselines only \u2014 model comparison unlocks after a 21-day data gate (3 weekend days included; checked by the weekly training run).",
     );
-    expect(forecastStatusText([gate(2)], "2026-11-27T04:00:00Z")).toContain("earliest 15 Dec");
+    expect(text).not.toMatch(/earliest|\d{1,2} (Nov|Dec|Jan)/);
   });
   it("says when the gate has passed or the export has no gate yet", () => {
-    expect(forecastStatusText([gate(25, true)], "2026-12-20T00:00:00Z")).toMatch(/^Model comparison is on/);
-    expect(forecastStatusText([], null)).toMatch(/^Built:/);
+    expect(forecastStatusText([gate(25, true)])).toMatch(/^Model comparison is on/);
+    expect(forecastStatusText([])).toMatch(/^Built:/);
   });
   it("names the release a missing part switches on with", () => {
     expect(pendingStatus("The forecast")).toBe("Built \u2014 switches on with Release 3 (the forecast tables)");

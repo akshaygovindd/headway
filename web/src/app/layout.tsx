@@ -33,7 +33,7 @@ const NAV = [
   ["/how-we-measure", "Methodology"],
 ] as const;
 
-// Built and tested, not running in production (docs/STATUS.md): kept out of the main navigation so
+// Release 3 pages, switched on and not validated (docs/STATUS.md): kept out of the main navigation so
 // a phone shows the verified pages first, and reachable from every page's footer.
 const EXPERIMENTAL = [
   ["/incidents", "Incidents"],
@@ -81,7 +81,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <li><a href={docUrl("docs/STATUS.md")} className="tap">Status</a></li>
           </ul>
           <ul className="mt-1 flex flex-wrap gap-x-5" aria-label="Experimental pages">
-            <li data-testid="experimental-links">Experimental, not running in production:</li>
+            <li data-testid="experimental-links">Experimental, not validated:</li>
             {EXPERIMENTAL.map(([href, label]) => (
               <li key={href}><Link href={href} className="tap">{label}</Link></li>
             ))}

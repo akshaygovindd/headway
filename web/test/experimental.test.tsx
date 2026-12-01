@@ -65,7 +65,7 @@ describe("site with Releases 3 and 4 off and no AI key", () => {
     expect(nav).not.toContain("Forecast");
     const footer = within(screen.getByRole("list", { name: "Experimental pages" })).getAllByRole("link").map((l) => l.getAttribute("href"));
     expect(footer).toEqual(["/incidents", "/forecast"]);
-    expect(screen.getByTestId("experimental-links")).toHaveTextContent("not running in production");
+    expect(screen.getByTestId("experimental-links")).toHaveTextContent("not validated");
   });
 
   it("the home page does not claim independent computation", async () => {

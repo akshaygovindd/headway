@@ -90,7 +90,7 @@ export default async function IncidentsPage() {
           </>
         }
       />
-      <ExperimentalNote what="Incident detection" />
+      <ExperimentalNote what="Incident detection" why="the rule is fixed, not tuned, its match with MBTA alerts has not been hand-checked, and the summaries are a template, not written from a model" />
       {!r.ok ? (
         <ErrorState failure={r} what="Incidents" />
       ) : list.length === 0 ? (

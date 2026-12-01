@@ -34,7 +34,7 @@ export default async function HowWeMeasure() {
             <a href={docUrl("docs/STATUS.md")}>the status table</a>. Reliability, accuracy and headway
             metrics are computed from MBTA&apos;s feeds by Headway; the comparison with MBTA&apos;s own LAMP
             times is a cross-check against data from the same feed, not ground truth. The forecast and
-            incident pages are experimental and not running in production.
+            incident pages are experimental: switched on in production (Release 3) and not validated.
           </p>
         </Card>
         {!r.ok ? (

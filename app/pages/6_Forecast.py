@@ -11,7 +11,10 @@ from lib.coverage import WITHHELD_TEXT, coverage_badge, is_withheld
 from lib.timefmt import format_local
 
 ui.page_header("Forecast")
-ui.experimental_note("The forecast and the weather comparison are")
+ui.experimental_note(
+    "The forecast and the weather comparison are switched on in production (Release 3, since 30 "
+    "November) but not validated: no line has passed the training gate, so only baselines are shown."
+)
 base = ui.data_base()
 manifest = ui.gold_manifest(base)
 ui.show_as_of_and_freshness(manifest, ui.live_snapshot(base))

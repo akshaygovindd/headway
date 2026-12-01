@@ -31,8 +31,9 @@ export default function About() {
           window), the date it was last checked and its evidence, in{" "}
           <a href={docUrl("docs/STATUS.md")}>the status table</a>. The operational record, generated
           from published data, is the <a href={docUrl("docs/OPERATIONS.md")}>operations log</a>. The
-          forecast, incident detection, the alert classifier, the weather comparison and the AI
-          analyst are experimental: built and tested, not switched on in production. This site does
+          forecast, incident detection and the weather comparison are experimental: switched on in
+          production since 30 November (Release 3) and not validated; the alert classifier and the AI
+          analyst are built and tested but not deployed. This site does
           not need an AI key; none of its pages calls a language model.
         </p>
         <p>

@@ -12,7 +12,10 @@ from lib import analyst
 from lib import data as data_lib
 
 ui.page_header("AI analyst")
-ui.experimental_note("The analyst is")
+ui.experimental_note(
+    "The analyst is built and tested with scripted models but not validated: its evaluation with a "
+    "real key has not been run."
+)
 base = ui.data_base()
 manifest = ui.gold_manifest(base)
 ui.show_as_of_and_freshness(manifest, ui.live_snapshot(base))

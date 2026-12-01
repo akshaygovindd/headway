@@ -2,7 +2,6 @@
 // with its coverage beside it, and a value from a row under MIN_COVERAGE_PCT never renders.
 
 import rule from "@/data/freshness-rule.json";
-import { dayMonthET } from "./time";
 
 export const MIN_COVERAGE_PCT = 50;
 
@@ -177,17 +176,18 @@ export function trend(day: Cell, week: Cell, flatBelow: number): Trend {
 type Gate = { n_days: number; n_weekend_days: number; min_days: number; min_weekend_days: number; gate_passed: boolean };
 
 /**
- * What the forecast page says about the model: one explicit status, with the earliest date the
- * gate can open (the data's own date plus the service days still missing from the soonest line;
- * the weekend requirement can make it later).
+ * What the forecast page says about the model: one explicit status. It gives no date: the day the
+ * gate opens depends on which later days reach 70 % coverage on each line, on when a service day
+ * closes (06:00 the next morning) and on the weekly training run that counts them, none of which
+ * the page can know (docs/DEPLOY.md, "Forecast gate: when it can open"). The per-line progress is
+ * shown beside each line.
  */
-export function forecastStatusText(gates: Gate[], asOfIso: string | null | undefined): string {
+export function forecastStatusText(gates: Gate[]): string {
   if (gates.length === 0) return "Built: the forecast gate status is not in this export yet.";
   if (gates.every((g) => g.gate_passed)) return "Model comparison is on: every line has passed the training gate.";
   const open = gates.filter((g) => !g.gate_passed);
   const soonest = open.reduce((a, g) => (g.min_days - g.n_days < a.min_days - a.n_days ? g : a));
-  const date = dayMonthET(asOfIso, Math.max(soonest.min_days - soonest.n_days, 0));
-  return `Baselines only \u2014 model comparison unlocks after a ${soonest.min_days}-day data gate (${soonest.min_weekend_days} weekend days included${date ? `; earliest ${date}` : ""}).`;
+  return `Baselines only \u2014 model comparison unlocks after a ${soonest.min_days}-day data gate (${soonest.min_weekend_days} weekend days included; checked by the weekly training run).`;
 }
 
 /** The explicit status of a part of the site whose table the export does not carry yet. */

@@ -12,7 +12,10 @@ from lib.coverage import WITHHELD_TEXT, coverage_badge, is_withheld
 from lib.timefmt import format_local
 
 ui.page_header("Incidents")
-ui.experimental_note("Incident detection is")
+ui.experimental_note(
+    "Incident detection is switched on in production (Release 3, since 30 November) but not "
+    "validated: the rule is fixed, not tuned, and its match with MBTA alerts is not hand-checked."
+)
 base = ui.data_base()
 manifest = ui.gold_manifest(base)
 ui.show_as_of_and_freshness(manifest, ui.live_snapshot(base))
