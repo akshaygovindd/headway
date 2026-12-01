@@ -130,7 +130,7 @@ variable "api_image_uri" {
 variable "api_reserved_concurrency" {
   description = "Reserved concurrent executions of the API Lambda: its ceiling, and the capacity it takes away from the pipeline functions."
   type        = number
-  default     = 3
+  default     = 20 # ADR-023: 3 was throttled by the site build's first fan-out (INCIDENTS, 1 Dec)
 
   validation {
     condition     = var.api_reserved_concurrency >= 1 && var.api_reserved_concurrency <= 50
@@ -152,13 +152,13 @@ variable "api_cors_origins" {
 variable "api_throttle_rate" {
   description = "API Gateway steady-state requests per second for the whole API."
   type        = number
-  default     = 10
+  default     = 50 # ADR-023
 }
 
 variable "api_throttle_burst" {
   description = "API Gateway burst limit (requests) for the whole API."
   type        = number
-  default     = 20
+  default     = 100 # ADR-023
 }
 
 variable "release_gate_mode" {

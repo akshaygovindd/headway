@@ -34,8 +34,34 @@ export function failureFor(status: number, body: unknown): ApiFailure {
   };
 }
 
-/** Never throws: network errors, timeouts and bad JSON all come back as an ApiFailure. */
-export async function getApi<T>(path: string): Promise<ApiResult<T>> {
+/**
+ * At most this many requests to the API are in flight at once, per server process. A build or a
+ * render fans out dozens of calls (every page, every line); the API's reserved concurrency and its
+ * gateway throttle are small, so an unbounded fan-out is answered 429/5xx and pages render "Data
+ * unavailable" (the launch incident of 1 Dec, INCIDENTS).
+ */
+export const MAX_CONCURRENT = 4;
+/** One retry after this pause (plus up to as much again, so parallel callers do not retry together). */
+export const RETRY_DELAY_MS = 300;
+
+let active = 0;
+const waiting: (() => void)[] = [];
+
+async function slot<T>(work: () => Promise<T>): Promise<T> {
+  if (active >= MAX_CONCURRENT) await new Promise<void>((go) => waiting.push(go));
+  else active += 1;
+  try {
+    return await work();
+  } finally {
+    const next = waiting.shift();
+    if (next) next(); // hands the slot over: `active` stays the same
+    else active -= 1;
+  }
+}
+
+const pending = new Map<string, Promise<ApiResult<unknown>>>();
+
+async function attempt<T>(path: string): Promise<ApiResult<T>> {
   let res: Response;
   try {
     res = await fetch(`${apiBase()}/v1${path}`, {
@@ -56,4 +82,30 @@ export async function getApi<T>(path: string): Promise<ApiResult<T>> {
   }
   if (!res.ok) return failureFor(res.status, body);
   return { ok: true, body: body as Envelope<T> };
+}
+
+/** Throttled (429) or failing on the server side (5xx), or not reached at all: worth one more try. */
+function retryable(r: ApiResult<unknown>): boolean {
+  return !r.ok && (r.status === null || r.status === 429 || r.status >= 500);
+}
+
+/**
+ * Never throws: network errors, timeouts and bad JSON all come back as an ApiFailure. Calls are
+ * bounded (MAX_CONCURRENT in flight), a 429, 5xx or unreachable answer is retried once after a
+ * short pause (the pause holds no slot), and identical requests made while one is in flight share
+ * its answer, so a render asks the API for each path once.
+ */
+export function getApi<T>(path: string): Promise<ApiResult<T>> {
+  const shared = pending.get(path);
+  if (shared) return shared as Promise<ApiResult<T>>;
+  const run = (async (): Promise<ApiResult<T>> => {
+    let r = await slot(() => attempt<T>(path));
+    if (retryable(r)) {
+      await new Promise((go) => setTimeout(go, RETRY_DELAY_MS * (1 + Math.random())));
+      r = await slot(() => attempt<T>(path));
+    }
+    return r;
+  })().finally(() => pending.delete(path));
+  pending.set(path, run);
+  return run;
 }

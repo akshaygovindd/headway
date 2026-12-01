@@ -14,5 +14,5 @@ transform_image_uri = "123456789012.dkr.ecr.us-east-1.amazonaws.com/headway-tran
 # enable_r4                       = true
 # api_image_uri                   = "123456789012.dkr.ecr.us-east-1.amazonaws.com/headway-api:abc1234"
 # api_confirmed_concurrency_limit = 1000
-# api_reserved_concurrency        = 3
+# api_reserved_concurrency        = 20
 # api_cors_origins                = "https://your-app.vercel.app"

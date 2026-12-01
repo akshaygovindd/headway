@@ -514,3 +514,21 @@ Format, one entry per drill, newest last:
   commands (`--help`) in a clean clone, and the failure script with a fake AWS CLI;
   `test_train_actions.py` pins both subjects and rejects wildcard, other-branch and other-repository ones.
 
+## The first site build overran the API's concurrency: every page "Data unavailable" (1 Dec)
+
+- **Symptom:** the first Vercel build of headway-boston.vercel.app rendered every page as "Data
+  unavailable". `headway-api-5xx` fired within 5 minutes of the build: 70 errors in 5 minutes at
+  18:50Z. Our own alarm detected it; no one reported it.
+- **Root cause:** the build asks for each page's data at once (dozens of parallel calls) and the
+  site client had no limit, retry or de-duplication. The API had `api_reserved_concurrency = 3` and a
+  gateway throttle of 10 requests/s (burst 20), so most calls were answered 429 or 5xx. A failed
+  call became an error state in the page, and the build baked it in.
+- **Fix:** mitigated by raising the reservation to 20 and the throttle to 50/100 in `terraform.tfvars`
+  and redeploying the site. At the root, in the site (`web/src/lib/api.ts`): at most 4 requests in
+  flight, one retry after a short pause on 429, 5xx or an unreachable service, and identical
+  requests in flight share one call. The Terraform defaults now equal the tfvars (20, 50/100) with
+  the reasoning in ADR-023.
+- **Guard:** `web/test/api.test.tsx` fails if a burst of 40 calls, or the rendering of every page at
+  once, has more than 4 requests in flight, if identical requests are not shared, or if a 429/5xx is
+  not retried exactly once (and a 404 or 422 never).
+

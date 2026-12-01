@@ -620,17 +620,17 @@ targeted apply and the appended line the first R3 switch-on needed are no longer
 `tests/unit/test_ensure_ecr_repos.py` and `tests/unit/test_set_image_tags.py` cover both images.
 
 **Prerequisite: the account's Lambda concurrency limit must be at least 100 plus the reservation.**
-The API function reserves concurrency (`api_reserved_concurrency`, default 3) out of the account
+The API function reserves concurrency (`api_reserved_concurrency`, default 20) out of the account
 pool, and Lambda keeps 100 unreserved. The account limit is 1000 (checked 2026-11-27), so this is
 now a confirmation, not a blocker: Terraform cannot read the quota, so it requires you to state it
-as `api_confirmed_concurrency_limit = 1000` (at least 103 by default). Without that line
+as `api_confirmed_concurrency_limit = 1000` (at least 120 by default). Without that line
 `enable_r4 = true` fails validation.
 
 ```sh
 aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'
 ```
 
-If `ConcurrentExecutions` ever prints less than 103: Service Quotas > AWS Lambda > Concurrent
+If `ConcurrentExecutions` ever prints less than 120: Service Quotas > AWS Lambda > Concurrent
 executions > request an increase to 1000, and wait for approval. Set the value the command
 prints in `terraform.tfvars` as `api_confirmed_concurrency_limit`. Terraform cannot read the quota,
 so the variable is your statement of it: `enable_r4 = true` fails validation while it is below
@@ -1101,10 +1101,10 @@ image URIs and CORS origin): **22 to add, 5 to change, 0 to destroy.** The 13 ad
 | Resource | Setting |
 | --- | --- |
 | ECR repo `headway-api` and lifecycle policy | arm64 image |
-| Lambda `headway-api` | 1024 MB, 15 s timeout, 512 MB ephemeral, **reserved concurrency 3**, env `HEADWAY_DATA_URL` (public bucket) and `API_CORS_ORIGINS` |
+| Lambda `headway-api` | 1024 MB, 15 s timeout, 512 MB ephemeral, **reserved concurrency 20**, env `HEADWAY_DATA_URL` (public bucket) and `API_CORS_ORIGINS` |
 | IAM role and policy | logs only, no bucket access |
 | Log groups | `/aws/lambda/headway-api` and the API access log, 14 days each |
-| HTTP API, integration (20 s), `$default` route, `$default` stage (auto deploy) | **throttle 10 requests/s, burst 20** (`api_throttle_rate`, `api_throttle_burst`) |
+| HTTP API, integration (20 s), `$default` route, `$default` stage (auto deploy) | **throttle 50 requests/s, burst 100** (`api_throttle_rate`, `api_throttle_burst`) |
 | Lambda permission | API Gateway may invoke the function |
 | Alarm `headway-api-5xx` | `AWS/ApiGateway` 5xx sum >= 5 in 5 minutes, to the alerts topic |
 
@@ -1145,7 +1145,7 @@ event and POSTs it to `http://127.0.0.1:<port>/2015-03-31/functions/function/inv
    was needed); a first switch-on needs no manual `tfvars` line.
 3. `make deploy ENABLE_R4=true` (plan must show 0 to destroy).
 4. Checks: the commands in the R4 section above (`/v1/meta`, 422 for Purple, CORS header, `/docs`,
-   reserved concurrency 3, one JSON access line per request). Then wait one transform run and
+   reserved concurrency 20, one JSON access line per request). Then wait one transform run and
    confirm `tables_in_export` lists the five site tables and `/v1/lines/Red/segments` answers 200.
 5. Capture the official slow-zone snapshot by hand (RUNBOOK), or `/slow-zones` says the list is not captured.
 
@@ -1194,7 +1194,7 @@ CLI alternative: `cd web && npx vercel link && npx vercel env add HEADWAY_API_UR
 **Risks, in one place.** Corrected-vs-uncorrected examples frozen by v1 (see D); first transform
 duration unknown on production; v4 history objects cannot be deleted by the role; train job
 untested on real data (a failure now raises `headway-train-errors`); `make deploy` checks the train and api tags as well when their switches are on; the
-site build needs the API live; axe findings above; reserved concurrency 3 and throttle 10/20 will
+site build needs the API live; axe findings above; reserved concurrency 20 and throttle 50/100 will
 cap a traffic spike (5xx alarm fires at 5 in 5 minutes).
 
 ## R4 launch checklist: API, site, smoke checks, rollback
@@ -1221,7 +1221,7 @@ documented status and never a 500 (`tests/unit/test_api_failures.py`); the brows
       The 27 Nov pass above predates that change: **re-run it, do not rely on the old record.**
 - [ ] Gold is current (`make slo-report` or the manifest's `exported_at` under 90 minutes) and holds
       the R4 tables, or you accept that their endpoints answer 404 `not_available` (`--allow-not-available` below).
-- [ ] `aws lambda get-account-settings --query 'AccountLimit.ConcurrentExecutions'` is at least 103
+- [ ] `aws lambda get-account-settings --query 'AccountLimit.ConcurrentExecutions'` is at least 120
       and `api_confirmed_concurrency_limit` in `terraform.tfvars` says so.
 
 **1. Deploy the API.** In `terraform.tfvars`: `enable_r4 = true`, `api_confirmed_concurrency_limit`,
@@ -1274,7 +1274,7 @@ smoke with `--origin`.
 **4. The first day.** Watch `headway-api-5xx`; read the access log for `latency_ms` p95
 (`stats pct(latency_ms, 95) by path` in CloudWatch Logs Insights) and compare with the local load
 test (the Lambda has about 0.6 vCPU; expect it slower); read the throttle: API Gateway answers 429
-above 10 requests/s with a burst of 20. Record the numbers in MEASUREMENTS with the date.
+above 50 requests/s with a burst of 100. Record the numbers in MEASUREMENTS with the date.
 
 **5. Rollback**
 

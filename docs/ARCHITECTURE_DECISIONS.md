@@ -696,7 +696,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
   - **Hygiene:** `Cache-Control: public, max-age=300` on 200s (gold is exported hourly, at :20;
      `no-store` on errors); CORS from an explicit allowlist (`API_CORS_ORIGINS`, a
     placeholder until the Vercel domain exists, a wildcard is dropped); API Gateway throttling
-    (default 10 requests/s, burst 20); a CloudWatch alarm on 5xx; one JSON access log line per
+    (default 50 requests/s, burst 100; 10/20 at launch); a CloudWatch alarm on 5xx; one JSON access log line per
     request (no client address); a 2 KiB limit on request and URL length (413); 500 rows per
     response (`truncated` says when more existed); a 5 s query timeout; OpenAPI at `/docs`.
   - **Packaging:** a container image, not a zip. Measured on 2026-11-24: the arm64 zip would be
@@ -707,12 +707,25 @@ Template: Status, Context, Decision, Consequences, Revisit when.
     and the image rides the existing `images-build`/`images-smoke` path. Cost: a larger image and a
     slightly longer cold start than a zip.
   - **Concurrency:** the function has `reserved_concurrent_executions = api_reserved_concurrency`
-    (default 3). A reservation is taken from the account pool and Lambda keeps 100 unreserved, so at
+    (default 20; it was 3, see below). A reservation is taken from the account pool and Lambda keeps 100 unreserved, so at
     the 10-execution limit new accounts start with a reservation cannot be made at all, and one
     that could would starve ingest, curate and transform. `enable_r4` is therefore refused (variable validation and a Lambda
     precondition) until `api_confirmed_concurrency_limit` is set to a value of at least 100 plus the reservation (request 1000), the
     number `aws lambda get-account-settings` prints. The variable is a statement, not a lookup;
     Terraform cannot read the quota, so DEPLOY makes the check the first step.
+  - **Sizing, revised 1 Dec after the launch (INCIDENTS):** the first site build asked for dozens of
+    pages' data at once against a reservation of 3 and a gateway throttle of 10 requests/s (burst
+    20); most calls were throttled and every page rendered "Data unavailable". The defaults are now
+    `api_reserved_concurrency = 20` and throttle 50 requests/s, burst 100. Reasoning: a request is a
+    local read of a warm container's copy and takes tens of milliseconds (p99 under 100 ms at 30
+    requests/s, MEASUREMENTS), so 20 concurrent executions carry hundreds of requests a second, far
+    beyond the gateway limit, which is the ceiling that matters; 50/100 admits a site build and a
+    traffic spike a person would cause while still capping a runaway client; 20 of the account's 1000
+    executions leaves 880 for the pipeline and `api_confirmed_concurrency_limit >= 100 + 20` holds.
+    The site is also the cause, so it is fixed there: its API client allows 4 requests in flight,
+    retries a 429/5xx once after a short pause and shares the answer of identical requests in flight
+    (`web/src/lib/api.ts`), so the build stays well inside the new limits and would stay inside the
+    old ones for a page at a time.
   - **Warm-container cache:** a container downloads the small gold tables the API uses (the
     allowlist in `headway_api.queries.API_TABLES`, a few MB) to `/tmp` once per export, keyed by the
     manifest's `exported_at`, re-reads the manifest at most every 60 s, and runs queries on the
@@ -728,7 +741,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
 - **Consequences:** The API can say nothing the public cannot already read and shares its numbers
   and rules with the pages and the analyst. `/v1` is a contract: a breaking change is `/v2`. The
   API reflects the export, so it is as fresh as gold (up to the 60 s re-check plus the 300 s cache
-  header). Concurrency is capped at the reservation, so a burst beyond it gets Lambda throttling
+  header). Concurrency is capped at the reservation (20), so a burst beyond it gets Lambda throttling
   (surfaced as 5xx by the gateway) rather than starving the pipeline.
 - **Revisit when:** traffic exceeds the throttle (a CDN in front, or longer max-age), a consumer
   needs history or station-level data beyond the countdown table, or the Next.js app needs
