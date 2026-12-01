@@ -41,7 +41,7 @@ def test_the_release_window_is_the_one_documented() -> None:
 def test_state_and_history_numbers() -> None:
     assert state.TRANSFORM_RUNS.retention_days == 35 and "last 35 days" in DOC
     assert all(t.retention_days == 35 for t, _ in observability.PERSISTED)
-    assert history.CLOSE_AFTER_LOCAL == time(6, 0) and "06:00 local" in DOC
+    assert time(6, 0) == history.CLOSE_AFTER_LOCAL and "06:00 local" in DOC
     assert history.MAX_REBUILD_DAYS == 14 and "14 days per call" in DOC
     assert handler.DEFAULT_LOOKBACK_DAYS == 7
 
