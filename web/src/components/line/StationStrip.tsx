@@ -23,7 +23,7 @@ export function StationStrip({ segs, label }: { segs: Seg[]; label: string }) {
             {segs.map((s) => (
               <li key={`${s.row.from_stop_id}-${s.row.to_stop_id}`} className="strip-item min-w-0 flex-1" data-state={s.state}>
                 <span title={segmentTitle(s)} aria-hidden="true" className={`${bar(s)} h-8 w-full`} style={{ background: segmentFill(s.state) }} />
-                <span className="sr-only">{s.row.from_stop_name} to {s.row.to_stop_name}: {segmentTitle(s)}</span>
+                <span className="sr-only">{segmentTitle(s)}</span>
               </li>
             ))}
           </ol>

@@ -82,3 +82,13 @@ describe("countdownRowsFor", () => {
     expect(countdownRowsFor(rows, "Orange", new Set(["place-mlmnl"]))).toEqual([rows[0]]);
   });
 });
+
+describe("segment names, once each", () => {
+  it("lists a shared trunk segment once even when each branch carries it under its own order", async () => {
+    const { orderedSegments } = await import("@/lib/network");
+    const row = (order: number, from: string, to: string) =>
+      ({ direction_id: 0, segment_order: order, from_stop_name: from, to_stop_name: to, from_stop_id: from, to_stop_id: to, pct_within_band: 60, coverage_pct: 80, disrupted: false }) as never;
+    const segs = orderedSegments([row(1, "Broadway", "Andrew"), row(2, "Andrew", "JFK/UMass"), row(3, "Andrew", "JFK/UMass"), row(4, "JFK/UMass", "Savin Hill")]);
+    expect(segs.map((s) => `${s.row.from_stop_name} to ${s.row.to_stop_name}`)).toEqual(["Broadway to Andrew", "Andrew to JFK/UMass", "JFK/UMass to Savin Hill"]);
+  });
+});

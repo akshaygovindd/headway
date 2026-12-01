@@ -190,3 +190,18 @@ async function greenC() {
   const mod = await import("@/app/lines/[line]/page");
   return { Page: await mod.default({ params: Promise.resolve({ line: "Green-C" }) }) };
 }
+
+describe("accessible names of the station strip", () => {
+  it("says each stretch once: 'A to B: state', never 'A to B: A to B: state'", async () => {
+    const { render: r } = await import("@testing-library/react");
+    const { StationStrip } = await import("@/components/line/StationStrip");
+    const row = (order: number, from: string, to: string) =>
+      ({ direction_id: 0, segment_order: order, from_stop_name: from, to_stop_name: to, from_stop_id: from, to_stop_id: to, pct_within_band: 70, coverage_pct: 80, disrupted: false }) as never;
+    const { orderedSegments } = await import("@/lib/network");
+    const { container } = r(<StationStrip label="Red" segs={orderedSegments([row(1, "Alewife", "Davis"), row(2, "Davis", "Porter")])} />);
+    const names = [...container.querySelectorAll("ol[data-testid=station-strip] li .sr-only")].map((e) => e.textContent ?? "");
+    expect(names.length).toBe(2);
+    for (const n of names) expect(n.match(/ to /g)).toHaveLength(1);
+    expect(names[0]).toMatch(/^Alewife to Davis: /);
+  });
+});

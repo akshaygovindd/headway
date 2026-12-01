@@ -16,6 +16,9 @@ export function orderedSegments(rows: SegmentRow[], direction = 0): Seg[] {
     .filter((r) => r.direction_id === direction)
     .sort((a, b) => a.segment_order - b.segment_order)
     .filter((r) => (seen.has(r.segment_order) ? false : (seen.add(r.segment_order), true)))
+    // The shared trunk of a fork can come once per branch under two segment orders (Red's Andrew to
+    // JFK/UMass was listed twice in a row): one segment between two stations is one bar.
+    .filter((r, i, all) => i === 0 || r.from_stop_name !== all[i - 1]!.from_stop_name || r.to_stop_name !== all[i - 1]!.to_stop_name)
     .map((row) => ({ row, state: segmentState(row) }));
 }
 
