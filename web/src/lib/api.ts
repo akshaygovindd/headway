@@ -59,6 +59,28 @@ async function slot<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * A transient failure of the API (429, 5xx, unreachable) after the one retry. In production the page
+ * that asked for the data is not rendered with an error state: it throws, and Next keeps serving the
+ * last good page (a regeneration that throws leaves the cached page in place) or fails the build
+ * (the previous deployment stays live). Without this a burst that throttled the API baked "Data
+ * unavailable" into the cached pages for five minutes (1 Dec, twice). Tests and `next dev` keep the
+ * error states: HEADWAY_API_STRICT=1 or 0 overrides.
+ */
+export class ApiTransientError extends Error {
+  constructor(public readonly path: string, public readonly status: number | null) {
+    super(`The data service failed for ${path} (${status ?? "unreachable"}); not publishing a page without it`);
+    this.name = "ApiTransientError";
+  }
+}
+
+export function strictMode(): boolean {
+  const v = process.env.HEADWAY_API_STRICT;
+  if (v === "1") return true;
+  if (v === "0") return false;
+  return process.env.NODE_ENV === "production";
+}
+
 const pending = new Map<string, Promise<ApiResult<unknown>>>();
 
 async function attempt<T>(path: string): Promise<ApiResult<T>> {
@@ -90,7 +112,8 @@ function retryable(r: ApiResult<unknown>): boolean {
 }
 
 /**
- * Never throws: network errors, timeouts and bad JSON all come back as an ApiFailure. Calls are
+ * Network errors, timeouts and bad JSON come back as an ApiFailure (a transient one throws in strict
+ * mode, see ApiTransientError; 404 and 422 are answers and never throw). Calls are
  * bounded (MAX_CONCURRENT in flight), a 429, 5xx or unreachable answer is retried once after a
  * short pause (the pause holds no slot), and identical requests made while one is in flight share
  * its answer, so a render asks the API for each path once.
@@ -104,6 +127,7 @@ export function getApi<T>(path: string): Promise<ApiResult<T>> {
       await new Promise((go) => setTimeout(go, RETRY_DELAY_MS * (1 + Math.random())));
       r = await slot(() => attempt<T>(path));
     }
+    if (!r.ok && retryable(r) && strictMode()) throw new ApiTransientError(path, r.status);
     return r;
   })().finally(() => pending.delete(path));
   pending.set(path, run);

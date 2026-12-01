@@ -390,7 +390,7 @@ Past incidents and their root causes are in [INCIDENTS.md](INCIDENTS.md); design
 
 - **Meaning:** the public metric API (R4, only with `enable_r4`) returned 5 or more 5xx responses
   in 5 minutes. Causes: the gold export unreadable (502 `data_unavailable`), a query over the 5 s
-  limit (504), Lambda throttling because the reserved concurrency (default 20) is exhausted, or a
+  limit (504), Lambda throttling because the reserved concurrency (default 50) is exhausted, or a
   bad image.
 - **First 3 commands:**
   ```sh

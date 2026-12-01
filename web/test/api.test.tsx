@@ -1,10 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorState } from "@/components/ui";
-import { getApi, MAX_CONCURRENT } from "@/lib/api";
+import { ApiTransientError, getApi, MAX_CONCURRENT, strictMode } from "@/lib/api";
 import { PAGES, shell, stubFixtureApi } from "./helpers";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("getApi", () => {
   it("returns a failure, not a throw, when the API is unreachable", async () => {
@@ -110,6 +113,50 @@ describe("getApi under load", () => {
     await Promise.all(PAGES.map(async (p) => shell(await p.load())));
     expect(peak).toBeGreaterThan(0);
     expect(peak).toBeLessThanOrEqual(MAX_CONCURRENT);
+  });
+});
+
+describe("getApi in strict mode (production)", () => {
+  it("is strict in production and tolerant in tests, and the variable overrides both", () => {
+    expect(strictMode()).toBe(false); // vitest runs with NODE_ENV=test
+    vi.stubEnv("NODE_ENV", "production");
+    expect(strictMode()).toBe(true);
+    vi.stubEnv("HEADWAY_API_STRICT", "0");
+    expect(strictMode()).toBe(false);
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("HEADWAY_API_STRICT", "1");
+    expect(strictMode()).toBe(true);
+  });
+
+  it.each([429, 503])("throws after the retry on a %i, so no page is cached with an error state", async (status) => {
+    vi.stubEnv("HEADWAY_API_STRICT", "1");
+    const f = vi.fn().mockResolvedValue(new Response("busy", { status }));
+    vi.stubGlobal("fetch", f);
+    await expect(getApi("/lines")).rejects.toBeInstanceOf(ApiTransientError);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("throws on an unreachable service too, but not when the retry succeeds", async () => {
+    vi.stubEnv("HEADWAY_API_STRICT", "1");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+    await expect(getApi("/meta")).rejects.toThrow(/unreachable/);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("x", { status: 502 })).mockResolvedValueOnce(ok()));
+    expect(await getApi("/slo")).toEqual({ ok: true, body: envelope });
+  });
+
+  it("never throws for an answer: a missing table (404) and a bad request (422) are rendered", async () => {
+    vi.stubEnv("HEADWAY_API_STRICT", "1");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "not_available", reason: "x" }), { status: 404 })));
+    expect(await getApi("/incidents")).toMatchObject({ ok: false, kind: "not_available" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 422 })));
+    expect(await getApi("/lines/x")).toMatchObject({ ok: false, kind: "invalid" });
+  });
+
+  it("gives every caller of a shared request the same rejection", async () => {
+    vi.stubEnv("HEADWAY_API_STRICT", "1");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("busy", { status: 503 })));
+    const results = await Promise.allSettled([getApi("/pipeline/health"), getApi("/pipeline/health")]);
+    expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"]);
   });
 });
 

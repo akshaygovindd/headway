@@ -130,7 +130,7 @@ variable "api_image_uri" {
 variable "api_reserved_concurrency" {
   description = "Reserved concurrent executions of the API Lambda: its ceiling, and the capacity it takes away from the pipeline functions."
   type        = number
-  default     = 20 # ADR-023: 3 was throttled by the site build's first fan-out (INCIDENTS, 1 Dec)
+  default     = 50 # ADR-023: 3, then 20, were exhausted by the site's page regenerations (INCIDENTS, 1 Dec)
 
   validation {
     condition     = var.api_reserved_concurrency >= 1 && var.api_reserved_concurrency <= 50

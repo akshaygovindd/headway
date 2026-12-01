@@ -213,3 +213,60 @@ def test_an_unreadable_pointer_is_an_error_not_the_old_layout(tmp_path: Path) ->
     src = GoldSource(f"file://{pub}", None, API_TABLES)
     with pytest.raises(runner.DataError):
         src.snapshot()
+
+
+def test_a_cold_download_fetches_the_tables_in_parallel(
+    remote: tuple[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    import time
+    import urllib.request
+
+    from headway_api import cache
+
+    url, _ = remote
+    real = urllib.request.urlopen
+    lock = threading.Lock()
+    live = {"now": 0, "peak": 0, "calls": 0}
+
+    def slow(u: str, *a: object, **k: object) -> object:
+        with lock:
+            live["now"] += 1
+            live["calls"] += 1
+            live["peak"] = max(live["peak"], live["now"])
+        time.sleep(0.05)  # a round trip to S3
+        try:
+            return real(u, *a, **k)
+        finally:
+            with lock:
+                live["now"] -= 1
+
+    monkeypatch.setattr(cache.urllib.request, "urlopen", slow)
+    started = time.monotonic()
+    snap = source(url, tmp_path, Clock()).snapshot()
+    elapsed = time.monotonic() - started
+    assert snap.served_from == "cache"
+    assert live["calls"] > 3  # several tables, one request each
+    assert live["peak"] > 1 and live["peak"] <= cache.DOWNLOAD_WORKERS
+    assert elapsed < live["calls"] * 0.05 * 0.8  # clearly faster than one after the other
+
+
+def test_one_failing_table_download_falls_back_to_remote_reads(
+    remote: tuple[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import urllib.request
+
+    from headway_api import cache
+
+    url, _ = remote
+    real = urllib.request.urlopen
+
+    def flaky(u: str, *a: object, **k: object) -> object:
+        if str(u).endswith("agg_slo_rollup.parquet"):
+            raise OSError("connection reset")
+        return real(u, *a, **k)
+
+    monkeypatch.setattr(cache.urllib.request, "urlopen", flaky)
+    snap = source(url, tmp_path, Clock()).snapshot()
+    assert snap.served_from == "remote"  # never unavailable, only not warm
+    assert not any(p.name.startswith(".tmp") for p in (tmp_path / "cache").iterdir())  # no litter

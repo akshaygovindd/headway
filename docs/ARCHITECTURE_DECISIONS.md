@@ -707,7 +707,7 @@ Template: Status, Context, Decision, Consequences, Revisit when.
     and the image rides the existing `images-build`/`images-smoke` path. Cost: a larger image and a
     slightly longer cold start than a zip.
   - **Concurrency:** the function has `reserved_concurrent_executions = api_reserved_concurrency`
-    (default 20; it was 3, see below). A reservation is taken from the account pool and Lambda keeps 100 unreserved, so at
+    (default 50; it was 3, then 20, see below). A reservation is taken from the account pool and Lambda keeps 100 unreserved, so at
     the 10-execution limit new accounts start with a reservation cannot be made at all, and one
     that could would starve ingest, curate and transform. `enable_r4` is therefore refused (variable validation and a Lambda
     precondition) until `api_confirmed_concurrency_limit` is set to a value of at least 100 plus the reservation (request 1000), the
@@ -722,6 +722,13 @@ Template: Status, Context, Decision, Consequences, Revisit when.
     beyond the gateway limit, which is the ceiling that matters; 50/100 admits a site build and a
     traffic spike a person would cause while still capping a runaway client; 20 of the account's 1000
     executions leaves 880 for the pipeline and `api_confirmed_concurrency_limit >= 100 + 20` holds.
+    **Second burst, same day (21:06Z, 144 requests in 3 s, 47 answered 503 by Lambda throttling).**
+    All eight line pages were regenerated at once, 16 calls each. Warm requests took 40 to 100 ms but 22
+    of the 97 that were served were cold starts of 1.2 to 1.7 s (the container downloaded a dozen gold
+    tables one after the other on its first request), and every cold start held one of the 20 reserved
+    executions. The reservation is therefore 50 (the validated maximum, of the account's 1000), the
+    cold download is parallel (`DOWNLOAD_WORKERS = 8`), and the site no longer publishes a render that
+    contains a transient failure (below). The gateway limits stay at 50/100.
     The site is also the cause, so it is fixed there: its API client allows 4 requests in flight,
     retries a 429/5xx once after a short pause and shares the answer of identical requests in flight
     (`web/src/lib/api.ts`), so the build stays well inside the new limits and would stay inside the

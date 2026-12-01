@@ -15,12 +15,15 @@ import threading
 import time
 import urllib.request
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any
 
 from headway_mcp import config, runner
 
 log = logging.getLogger("headway_api.cache")
+
+DOWNLOAD_WORKERS = 8
 
 
 @dataclass(frozen=True)
@@ -104,15 +107,21 @@ class GoldSource:
         os.makedirs(os.path.join(tmp, "gold"))
         try:
             present = set(manifest.get("row_counts", {}))
-            for table in self.tables:
-                if table not in present:
-                    continue
+            wanted = [t for t in self.tables if t in present]
+
+            def fetch(table: str) -> None:
                 url = f"{self.remote}/{gold}/{table}.parquet"
                 with (
                     urllib.request.urlopen(url, timeout=config.HTTP_TIMEOUT_S * 3) as resp,  # noqa: S310
                     open(os.path.join(tmp, "gold", f"{table}.parquet"), "wb") as out,
                 ):
                     shutil.copyfileobj(resp, out)
+
+            # A cold container waits for this on its first request, with a request per table: they
+            # are independent, so they go in parallel (the site review's burst of 144 requests had
+            # 22 cold starts of 1.2 to 1.7 s each, which held the reserved concurrency).
+            with ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS) as pool:
+                list(pool.map(fetch, wanted))  # re-raises the first failure
             with open(os.path.join(tmp, "gold", "manifest.json"), "w") as f:
                 json.dump(manifest, f)
             os.replace(tmp, final)
