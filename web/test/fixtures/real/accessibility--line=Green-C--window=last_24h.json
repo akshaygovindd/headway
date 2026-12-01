@@ -20,6 +20,7 @@
       "Copley Elevator 977 (Kenmore & West, Heath Street platform to Boylston Street) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Green-B",
       "Green-C",
@@ -42,6 +43,7 @@
       "Arlington Elevator 962 (Copley & West platform to lobby) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Green-B",
       "Green-C",
@@ -62,6 +64,7 @@
      "coverage_pct": 83.3,
      "current_outage_text": [],
      "currently_out": false,
+     "evaluated_hours": 20,
      "lines": [
       "Green-B",
       "Green-C",
@@ -101,7 +104,7 @@
    "served_from": "remote",
    "sql": [
     "select distinct station_id as id, station_name as name from read_parquet('<gold_snapshot>/gold/agg_accessibility_outages.parquet') order by name, id",
-    "select station_id, station_name, lines, case when coalesce(coverage_pct, 0) >= 50 then n_outages end as n_outages, case when coalesce(coverage_pct, 0) >= 50 then n_elevator_outages end as n_elevator_outages, case when coalesce(coverage_pct, 0) >= 50 then n_escalator_outages end as n_escalator_outages, round(case when coalesce(coverage_pct, 0) >= 50 then outage_hours end, 1) as outage_hours, currently_out, n_currently_out, round(longest_open_outage_h, 1) as longest_open_outage_h, current_outage_text, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_accessibility_outages.parquet') where window_label = 'last_24h' and list_contains(lines, 'Green-C') and (currently_out or coalesce(n_outages, 0) > 0) order by currently_out desc, outage_hours desc nulls last, station_name, station_id limit 501"
+    "select station_id, station_name, lines, case when coalesce(coverage_pct, 0) >= 50 then n_outages end as n_outages, case when coalesce(coverage_pct, 0) >= 50 then n_elevator_outages end as n_elevator_outages, case when coalesce(coverage_pct, 0) >= 50 then n_escalator_outages end as n_escalator_outages, round(case when coalesce(coverage_pct, 0) >= 50 then outage_hours end, 1) as outage_hours, currently_out, n_currently_out, round(longest_open_outage_h, 1) as longest_open_outage_h, current_outage_text, case when coalesce(coverage_pct, 0) >= 50 then coverage_numerator end as evaluated_hours, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_accessibility_outages.parquet') where window_label = 'last_24h' and list_contains(lines, 'Green-C') and (currently_out or coalesce(n_outages, 0) > 0) order by currently_out desc, outage_hours desc nulls last, station_name, station_id limit 501"
    ],
    "tables": [
     "agg_accessibility_outages"

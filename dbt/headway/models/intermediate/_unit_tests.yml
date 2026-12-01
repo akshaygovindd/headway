@@ -92,10 +92,212 @@ unit_tests:
           - {capture_id: p3, feed: vehicle_positions, status: ok, is_duplicate_capture: true, capture_minute: "2026-11-22 13:00:00+00", service_date: "2026-11-22", hour_local: 8}
           - {capture_id: q0, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:01:00+00", service_date: "2026-11-22", hour_local: 8}
           - {capture_id: t0, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:00:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: n0, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:00:00+00", service_date: "2026-11-22", hour_local: 9}
     expect:
       rows:
         - {service_date: "2026-11-22", hour_local: 8, feed: vehicle_positions, capture_minutes: 2, window_complete: false}
         - {service_date: "2026-11-22", hour_local: 8, feed: trip_updates, capture_minutes: 1, window_complete: false}
+
+  - name: observation_window_leaves_out_the_hour_in_progress
+    description: >-
+      The hour of the latest capture is still in progress while any feed's window in it is
+      incomplete: it is not an observed hour, so it is not a data outage either (it had fewer than
+      55 capture minutes and was flagged one, and counted as "our own capture had a gap", until the
+      site review of 2026-12-01). Hour 8 is closed and incomplete (kept: the outage rule applies to
+      it). Hour 9 is the latest and incomplete (left out).
+    model: int_observation_window
+    given:
+      - input: ref('int_captures')
+        rows:
+          - {capture_id: a0, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:00:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: a1, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:00:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: b0, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:00:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: b1, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:01:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: b2, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:01:00+00", service_date: "2026-11-22", hour_local: 9}
+    expect:
+      rows:
+        - {service_date: "2026-11-22", hour_local: 8, feed: vehicle_positions, capture_minutes: 1, window_complete: false}
+        - {service_date: "2026-11-22", hour_local: 8, feed: trip_updates, capture_minutes: 1, window_complete: false}
+
+  - name: observation_window_keeps_a_complete_latest_hour_and_leaves_out_one_incomplete_feed
+    description: >-
+      The latest hour is kept when every feed's window in it is complete (a replay that ends on the
+      hour). When only one feed is complete, the hour is still in progress for both: the vehicle
+      and trip window rows of an hour are kept or dropped together, so no table sees half an hour.
+    model: int_observation_window
+    given:
+      - input: ref('int_captures')
+        rows:
+          - {capture_id: v8_0, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:00:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_0, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:00:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_1, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:01:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_1, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:01:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_2, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:02:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_2, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:02:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_3, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:03:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_3, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:03:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_4, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:04:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_4, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:04:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_5, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:05:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_5, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:05:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_6, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:06:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_6, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:06:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_7, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:07:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_7, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:07:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_8, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:08:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_8, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:08:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_9, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:09:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_9, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:09:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_10, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:10:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_10, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:10:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_11, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:11:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_11, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:11:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_12, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:12:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_12, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:12:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_13, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:13:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_13, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:13:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_14, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:14:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_14, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:14:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_15, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:15:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_15, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:15:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_16, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:16:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_16, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:16:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_17, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:17:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_17, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:17:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_18, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:18:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_18, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:18:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_19, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:19:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_19, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:19:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_20, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:20:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_20, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:20:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_21, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:21:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_21, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:21:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_22, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:22:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_22, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:22:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_23, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:23:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_23, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:23:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_24, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:24:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_24, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:24:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_25, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:25:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_25, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:25:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_26, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:26:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_26, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:26:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_27, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:27:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_27, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:27:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_28, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:28:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_28, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:28:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_29, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:29:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_29, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:29:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_30, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:30:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_30, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:30:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_31, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:31:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_31, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:31:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_32, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:32:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_32, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:32:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_33, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:33:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_33, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:33:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_34, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:34:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_34, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:34:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_35, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:35:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_35, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:35:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_36, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:36:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_36, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:36:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_37, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:37:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_37, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:37:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_38, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:38:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_38, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:38:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_39, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:39:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_39, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:39:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_40, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:40:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_40, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:40:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_41, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:41:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_41, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:41:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_42, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:42:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_42, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:42:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_43, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:43:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_43, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:43:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_44, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:44:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_44, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:44:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_45, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:45:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_45, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:45:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_46, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:46:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_46, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:46:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_47, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:47:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_47, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:47:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_48, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:48:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_48, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:48:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_49, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:49:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_49, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:49:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_50, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:50:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_50, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:50:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_51, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:51:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_51, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:51:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_52, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:52:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_52, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:52:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_53, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:53:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_53, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:53:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v8_54, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:54:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: t8_54, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 13:54:00+00", service_date: "2026-11-22", hour_local: 8}
+          - {capture_id: v9_0, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:00:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_1, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:01:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_2, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:02:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_3, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:03:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_4, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:04:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_5, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:05:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_6, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:06:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_7, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:07:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_8, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:08:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_9, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:09:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_10, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:10:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_11, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:11:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_12, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:12:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_13, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:13:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_14, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:14:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_15, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:15:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_16, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:16:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_17, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:17:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_18, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:18:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_19, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:19:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_20, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:20:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_21, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:21:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_22, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:22:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_23, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:23:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_24, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:24:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_25, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:25:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_26, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:26:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_27, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:27:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_28, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:28:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_29, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:29:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_30, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:30:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_31, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:31:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_32, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:32:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_33, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:33:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_34, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:34:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_35, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:35:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_36, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:36:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_37, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:37:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_38, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:38:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_39, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:39:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_40, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:40:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_41, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:41:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_42, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:42:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_43, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:43:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_44, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:44:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_45, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:45:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_46, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:46:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_47, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:47:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_48, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:48:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_49, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:49:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_50, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:50:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_51, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:51:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_52, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:52:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_53, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:53:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: v9_54, feed: vehicle_positions, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:54:00+00", service_date: "2026-11-22", hour_local: 9}
+          - {capture_id: t9_0, feed: trip_updates, status: ok, is_duplicate_capture: false, capture_minute: "2026-11-22 14:00:00+00", service_date: "2026-11-22", hour_local: 9}
+    expect:
+      rows:
+        - {service_date: "2026-11-22", hour_local: 8, feed: vehicle_positions, capture_minutes: 55, window_complete: true}
+        - {service_date: "2026-11-22", hour_local: 8, feed: trip_updates, capture_minutes: 55, window_complete: true}
 
   - name: captures_flag_a_repeated_payload_across_polls_of_one_minute
     description: >-

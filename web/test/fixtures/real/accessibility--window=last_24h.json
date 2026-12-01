@@ -21,6 +21,7 @@
       "Alewife Escalator 353 (Main concourse to busway) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -41,6 +42,7 @@
       "Andrew Escalator 124 (Ashmont/Braintree platform to busway) is unavailable."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -60,6 +62,7 @@
       "Ashmont Escalator 438 (Ashmont platform to Mattapan Line, busway) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Mattapan",
       "Red"
@@ -80,6 +83,7 @@
       "Back Bay Elevator 854 (Commuter Rail track 2 to lobby) is unavailable."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Orange"
      ],
@@ -99,6 +103,7 @@
       "Bowdoin Escalator 125 (Lobby to street) is unavailable until further notice, pending replacement."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Blue"
      ],
@@ -118,6 +123,7 @@
       "The Central Avenue mini-high platform (Ashmont side) is out of service. "
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Mattapan"
      ],
@@ -137,6 +143,7 @@
       "Charles/MGH Escalator 426 (Lobby to Alewife platform) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -156,6 +163,7 @@
       "Copley Elevator 977 (Kenmore & West, Heath Street platform to Boylston Street) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Green-B",
       "Green-C",
@@ -178,6 +186,7 @@
       "Davis Escalator 337 (College Avenue street to landing) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -197,6 +206,7 @@
       "Downtown Crossing Elevator 869 (Alewife platform to Summer Street Concourse) is unavailable due to maintenance through Tuesday, December 1."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Orange",
       "Red"
@@ -217,6 +227,7 @@
       "JFK/UMass Escalator 322 (Ashmont platform to Columbia Road) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -236,6 +247,7 @@
       "Malden Center Escalator 312 (Street level to Commuter Rail platform) unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Orange"
      ],
@@ -257,6 +269,7 @@
       "Maverick Escalator 434 (Maverick Square to unpaid lobby) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Blue"
      ],
@@ -276,6 +289,7 @@
       "Oak Grove Escalator 105 (Commuter Rail platform to unpaid lobby) is unavailable."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Orange"
      ],
@@ -295,6 +309,7 @@
       "Prudential Escalator 503 (Lobby to Huntington Avenue) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Green-E"
      ],
@@ -314,6 +329,7 @@
       "Ruggles Escalator 136 (Orange Line platform to upper lobby) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Orange"
      ],
@@ -333,6 +349,7 @@
       "South Station Escalator 388 (Lobby to CSA area) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -354,6 +371,7 @@
       "State Escalator 6 (Oak Grove platform to Old State House lobby) is unavailable."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Blue",
       "Orange"
@@ -374,6 +392,7 @@
       "Arlington Elevator 962 (Copley & West platform to lobby) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Green-B",
       "Green-C",
@@ -394,6 +413,7 @@
      "coverage_pct": 83.3,
      "current_outage_text": [],
      "currently_out": false,
+     "evaluated_hours": 20,
      "lines": [
       "Blue"
      ],
@@ -411,6 +431,7 @@
      "coverage_pct": 83.3,
      "current_outage_text": [],
      "currently_out": false,
+     "evaluated_hours": 20,
      "lines": [
       "Blue"
      ],
@@ -428,6 +449,7 @@
      "coverage_pct": 83.3,
      "current_outage_text": [],
      "currently_out": false,
+     "evaluated_hours": 20,
      "lines": [
       "Blue"
      ],
@@ -445,6 +467,7 @@
      "coverage_pct": 83.3,
      "current_outage_text": [],
      "currently_out": false,
+     "evaluated_hours": 20,
      "lines": [
       "Orange"
      ],
@@ -462,6 +485,7 @@
      "coverage_pct": 83.3,
      "current_outage_text": [],
      "currently_out": false,
+     "evaluated_hours": 20,
      "lines": [
       "Orange"
      ],
@@ -479,6 +503,7 @@
      "coverage_pct": 83.3,
      "current_outage_text": [],
      "currently_out": false,
+     "evaluated_hours": 20,
      "lines": [
       "Green-B",
       "Green-C",
@@ -518,7 +543,7 @@
    "served_from": "remote",
    "sql": [
     "select distinct station_id as id, station_name as name from read_parquet('<gold_snapshot>/gold/agg_accessibility_outages.parquet') order by name, id",
-    "select station_id, station_name, lines, case when coalesce(coverage_pct, 0) >= 50 then n_outages end as n_outages, case when coalesce(coverage_pct, 0) >= 50 then n_elevator_outages end as n_elevator_outages, case when coalesce(coverage_pct, 0) >= 50 then n_escalator_outages end as n_escalator_outages, round(case when coalesce(coverage_pct, 0) >= 50 then outage_hours end, 1) as outage_hours, currently_out, n_currently_out, round(longest_open_outage_h, 1) as longest_open_outage_h, current_outage_text, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_accessibility_outages.parquet') where window_label = 'last_24h' and (currently_out or coalesce(n_outages, 0) > 0) order by currently_out desc, outage_hours desc nulls last, station_name, station_id limit 501"
+    "select station_id, station_name, lines, case when coalesce(coverage_pct, 0) >= 50 then n_outages end as n_outages, case when coalesce(coverage_pct, 0) >= 50 then n_elevator_outages end as n_elevator_outages, case when coalesce(coverage_pct, 0) >= 50 then n_escalator_outages end as n_escalator_outages, round(case when coalesce(coverage_pct, 0) >= 50 then outage_hours end, 1) as outage_hours, currently_out, n_currently_out, round(longest_open_outage_h, 1) as longest_open_outage_h, current_outage_text, case when coalesce(coverage_pct, 0) >= 50 then coverage_numerator end as evaluated_hours, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_accessibility_outages.parquet') where window_label = 'last_24h' and (currently_out or coalesce(n_outages, 0) > 0) order by currently_out desc, outage_hours desc nulls last, station_name, station_id limit 501"
    ],
    "tables": [
     "agg_accessibility_outages"

@@ -12,6 +12,11 @@ export function ageText(hours: number): string {
   return months < 24 ? `${Math.round(months)} months` : `${(days / 365.25).toFixed(1)} years`;
 }
 
+/** An outage that covered every evaluated service hour of the window: "all 22 service hours". */
+export function coversWindow(s: AccessibilityStation): boolean {
+  return s.evaluated_hours != null && s.evaluated_hours > 0 && s.outage_hours != null && s.outage_hours >= s.evaluated_hours - 0.05;
+}
+
 /**
  * One row per station with an announced outage or one out now. "Out now" is the latest alerts
  * capture and is a word, not a colour; the window figures are withheld under 50% coverage.
@@ -41,7 +46,10 @@ export function AccessibilityTable({ rows, window }: { rows: AccessibilityStatio
               {s.outage_hours == null ? (
                 <Withheld coverage={s.coverage_pct} reason={s.withheld_reason} />
               ) : (
-                <Metric cell={cell} unit="h" info={{ k: "outage_hours", window, n: s.n_outages, label: `Outage hours, ${s.station_name}` }} />
+                <>
+                  <Metric cell={cell} unit="h" info={{ k: "outage_hours", window, n: s.n_outages, label: `Outage hours, ${s.station_name}` }} />
+                  {coversWindow(s) ? <span className="block text-xs text-muted" data-testid="whole-window">all {s.evaluated_hours} service hours</span> : null}
+                </>
               )}
             </Td>
             <Td>

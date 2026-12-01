@@ -857,6 +857,7 @@ class Query:
                 "select station_id, station_name, lines, "
                 f"{counts}, {hours}, currently_out, n_currently_out, "
                 "round(longest_open_outage_h, 1) as longest_open_outage_h, current_outage_text, "
+                f"case when {ok} then coverage_numerator end as evaluated_hours, "
                 f"round(coverage_pct, 1) as coverage_pct, not ({ok}) as withheld "
                 f"from read_parquet('{p}') where {' and '.join(where)} "
                 "order by currently_out desc, outage_hours desc nulls last, station_name, "

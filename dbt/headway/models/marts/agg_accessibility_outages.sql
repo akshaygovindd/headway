@@ -7,7 +7,10 @@
 --   n_outages     alerts that overlapped those hours, split by facility
 --   currently_out / n_currently_out / current_outage_text   in the latest alerts capture, whatever the window
 --   longest_open_outage_h   hours since the start of the oldest open outage (no end time), not clipped
---   coverage_pct  window hours with data and not a data outage, over the hours of the window (24, 168)
+--   coverage_pct  window hours observed and not in a data outage, over the service hours the timetable
+--                 has in the window (24 or 168 hours back from the latest complete hour, minus the
+--                 night hours with no service). The hour in progress is neither: it is after the
+--                 latest complete hour. A history shorter than the window still lowers it.
 -- Announced outages, not the facility's own status.
 with windows as (
     select * from (values ('last_24h', 24), ('last_7d', 168)) as w (window_label, n_hours)
@@ -24,14 +27,39 @@ win_hours as (
     left join {{ ref('int_hour_flags') }} f on f.service_date = h.service_date and f.hour_local = h.hour_local
 ),
 
+as_of as (
+    select max(hour_start) as t from {{ ref('int_window_hours') }}
+),
+
+-- service hours the timetable has in each window: the hours with a scheduled stop time, ending at
+-- the latest complete hour; the night hours without service are not expected
+scheduled_hours as (
+    select
+        w.window_label,
+        count(*) as n_hours
+    from windows w
+    cross join as_of a
+    join (
+        select
+            (
+                cast(service_date as timestamp)
+                + to_hours(hour_local + case when hour_local < {{ var('service_day_cutoff_hour') }} then 24 else 0 end)
+            ) at time zone '{{ var("timezone") }}' as hour_start
+        from {{ ref('int_scheduled_stop_times') }}
+        group by service_date, hour_local
+    ) sh on sh.hour_start > a.t - to_hours(w.n_hours) and sh.hour_start <= a.t
+    group by 1
+),
+
 coverage as (
     select
         w.window_label,
-        w.n_hours,
-        count(*) filter (where not h.data_outage) as evaluated_hours
+        coalesce(sh.n_hours, 0) as n_hours,
+        count(*) filter (where h.hour_start is not null and not h.data_outage) as evaluated_hours
     from windows w
+    left join scheduled_hours sh on sh.window_label = w.window_label
     left join win_hours h on h.window_label = w.window_label
-    group by 1, 2
+    group by w.window_label, sh.n_hours
 ),
 
 stations as (

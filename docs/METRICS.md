@@ -16,6 +16,13 @@ a 03:00 service-day cutoff. A trip stop is one scheduled stop time of one trip i
   `capture_minutes` counts distinct minutes with such a capture; `window_complete` is true
   at 55 or more. Coverage is never reported for hours the pipeline was not observing.
   Partial hours are reported with `window_complete = false`.
+  **The hour in progress is not an observed hour.** The hour of the latest capture, while any feed's
+  window in it is incomplete, is left out of `int_observation_window`, so every hourly table, every
+  rolling window and every flag ends at the last complete hour (before 2 Dec 2026 that hour had
+  fewer than 55 capture minutes, was flagged a data outage and was counted as a gap in our own
+  capture: the elevator page showed "21 h, 88% cov." for every long outage, the popovers said
+  "left out: N headways in hours when our own capture had a gap" while capture was 100%). Closed
+  hours are unchanged, so no metric version changes and no closed day is rebuilt.
 - **Duplicates.** A capture whose payload hash equals the previous successful capture of
   the same feed is a duplicate (`is_duplicate_capture`). Duplicate captures never count
   towards prior snapshots, eligible predictions, coverage or capture minutes.
@@ -670,8 +677,12 @@ measure: they re-cut the headways, trip times, alerts, reconstructed arrivals an
   unknown), `outage_hours` (hours of the window covered by an outage; hours that are data outages
   are left out like everywhere else), `currently_out`, `n_currently_out`, `longest_open_outage_h`
   and `current_outage_text` (the public MBTA alert text).
-- **Coverage:** window hours with data that are not a data outage, over the hours of the window (24
-  or 168): a 7-day window with only 27 hours of data is 16 % and is withheld. The API withholds the
+- **Coverage:** the window's hours that were observed and are not a data outage, over the service
+  hours the timetable has in the window (24 or 168 hours back from the latest complete hour, minus
+  the night hours with no service), not over 24 or 168 wall-clock hours. The hour in progress is
+  after the latest complete hour, so it is neither. A history shorter than the window still lowers
+  it: a 7-day window with 27 hours of history is under 50 % and is withheld. A whole-window outage
+  reads "all N service hours" (`evaluated_hours` in the API). The API withholds the
   station figures below 50 %. `currently_out` and the text describe the latest capture, not a window.
 - **Grain:** station_id x window_label, for every station of the scheduled subway network, so "no
   outage announced" is a row.

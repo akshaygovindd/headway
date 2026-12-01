@@ -2273,8 +2273,8 @@ models:
       - name: current_outage_text
         description: "Public MBTA alert text of the outages in the latest capture."
       - name: coverage_numerator
-        description: "Window hours with data that are not a data outage."
+        description: "Service hours of the window that are not a data outage (the hours still in progress are not in the window)."
       - name: coverage_denominator
-        description: "Hours of the window: 24 or 168."
+        description: "Service hours of the window (int_window_hours): complete hours with service, not 24 or 168 wall-clock hours."
       - name: coverage_pct
         description: "coverage_numerator over coverage_denominator as a percentage (0-100)."

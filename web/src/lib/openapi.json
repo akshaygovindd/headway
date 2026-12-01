@@ -87,6 +87,17 @@
       "title": "Currently Out",
       "type": "boolean"
      },
+     "evaluated_hours": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evaluated Hours"
+     },
      "lines": {
       "items": {
        "type": "string"
@@ -185,6 +196,7 @@
      "n_currently_out",
      "longest_open_outage_h",
      "current_outage_text",
+     "evaluated_hours",
      "coverage_pct",
      "withheld_reason"
     ],

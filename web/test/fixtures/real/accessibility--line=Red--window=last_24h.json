@@ -21,6 +21,7 @@
       "Alewife Escalator 353 (Main concourse to busway) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -41,6 +42,7 @@
       "Andrew Escalator 124 (Ashmont/Braintree platform to busway) is unavailable."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -60,6 +62,7 @@
       "Ashmont Escalator 438 (Ashmont platform to Mattapan Line, busway) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Mattapan",
       "Red"
@@ -80,6 +83,7 @@
       "Charles/MGH Escalator 426 (Lobby to Alewife platform) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -99,6 +103,7 @@
       "Davis Escalator 337 (College Avenue street to landing) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -118,6 +123,7 @@
       "Downtown Crossing Elevator 869 (Alewife platform to Summer Street Concourse) is unavailable due to maintenance through Tuesday, December 1."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Orange",
       "Red"
@@ -138,6 +144,7 @@
       "JFK/UMass Escalator 322 (Ashmont platform to Columbia Road) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -157,6 +164,7 @@
       "South Station Escalator 388 (Lobby to CSA area) is unavailable due to maintenance."
      ],
      "currently_out": true,
+     "evaluated_hours": 20,
      "lines": [
       "Red"
      ],
@@ -192,7 +200,7 @@
    "served_from": "remote",
    "sql": [
     "select distinct station_id as id, station_name as name from read_parquet('<gold_snapshot>/gold/agg_accessibility_outages.parquet') order by name, id",
-    "select station_id, station_name, lines, case when coalesce(coverage_pct, 0) >= 50 then n_outages end as n_outages, case when coalesce(coverage_pct, 0) >= 50 then n_elevator_outages end as n_elevator_outages, case when coalesce(coverage_pct, 0) >= 50 then n_escalator_outages end as n_escalator_outages, round(case when coalesce(coverage_pct, 0) >= 50 then outage_hours end, 1) as outage_hours, currently_out, n_currently_out, round(longest_open_outage_h, 1) as longest_open_outage_h, current_outage_text, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_accessibility_outages.parquet') where window_label = 'last_24h' and list_contains(lines, 'Red') and (currently_out or coalesce(n_outages, 0) > 0) order by currently_out desc, outage_hours desc nulls last, station_name, station_id limit 501"
+    "select station_id, station_name, lines, case when coalesce(coverage_pct, 0) >= 50 then n_outages end as n_outages, case when coalesce(coverage_pct, 0) >= 50 then n_elevator_outages end as n_elevator_outages, case when coalesce(coverage_pct, 0) >= 50 then n_escalator_outages end as n_escalator_outages, round(case when coalesce(coverage_pct, 0) >= 50 then outage_hours end, 1) as outage_hours, currently_out, n_currently_out, round(longest_open_outage_h, 1) as longest_open_outage_h, current_outage_text, case when coalesce(coverage_pct, 0) >= 50 then coverage_numerator end as evaluated_hours, round(coverage_pct, 1) as coverage_pct, not (coalesce(coverage_pct, 0) >= 50) as withheld from read_parquet('<gold_snapshot>/gold/agg_accessibility_outages.parquet') where window_label = 'last_24h' and list_contains(lines, 'Red') and (currently_out or coalesce(n_outages, 0) > 0) order by currently_out desc, outage_hours desc nulls last, station_name, station_id limit 501"
    ],
    "tables": [
     "agg_accessibility_outages"

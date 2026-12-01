@@ -707,6 +707,7 @@ def test_accessibility_lists_stations_with_an_outage_or_out_now(client: TestClie
     a, b = d["stations"]
     assert a["currently_out"] is True and a["n_currently_out"] == 1
     assert a["longest_open_outage_h"] == 41142.0 and a["outage_hours"] == 22.5
+    assert a["evaluated_hours"] == 22  # the window's service hours not in a data outage
     assert a["n_elevator_outages"] == 1 and a["current_outage_text"][0].startswith(
         "Alpha Elevator 801"
     )
@@ -727,6 +728,7 @@ def test_accessibility_withholds_window_counts_below_half_coverage_but_not_who_i
     a = d["stations"][0]
     assert a["coverage_pct"] == 16.1 and "coverage 16.1% is below 50%" in a["withheld_reason"]
     assert a["outage_hours"] is None and a["n_outages"] is None and a["n_elevator_outages"] is None
+    assert a["evaluated_hours"] is None  # withheld with the rest of the window's figures
     assert a["currently_out"] is True and a["longest_open_outage_h"] == 41142.0  # latest capture
     b = d["stations"][1]  # had an outage in the window: still listed, with its figures withheld
     assert b["station_id"] == "place-b" and b["currently_out"] is False

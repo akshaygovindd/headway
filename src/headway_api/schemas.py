@@ -497,6 +497,7 @@ class AccessibilityStation(Row):
     n_currently_out: int
     longest_open_outage_h: float | None
     current_outage_text: list[str]
+    evaluated_hours: int | None
     coverage_pct: float | None
     withheld_reason: str | None
 

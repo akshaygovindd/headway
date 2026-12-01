@@ -388,6 +388,8 @@ export interface components {
             current_outage_text: string[];
             /** Currently Out */
             currently_out: boolean;
+            /** Evaluated Hours */
+            evaluated_hours: number | null;
             /** Lines */
             lines: string[];
             /** Longest Open Outage H */

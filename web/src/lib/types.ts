@@ -429,6 +429,8 @@ export type AccessibilityStation = {
   n_currently_out: number;
   longest_open_outage_h: number | null;
   current_outage_text: string[];
+  /** The window's service hours that were evaluated (not a data outage); null when withheld. */
+  evaluated_hours: number | null;
   coverage_pct: number | null;
   withheld_reason: string | null;
 };

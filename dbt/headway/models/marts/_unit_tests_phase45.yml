@@ -405,8 +405,8 @@ unit_tests:
       escalator outages that overlap from 10:30: 10:20 to 11:40 and 10:30 to 12:30, so 40 minutes at 10:00
       once (not 40 + 30) plus 30 minutes at 12:00, 1.17 h, two outages, still out through the second.
       place-c had a 30 minute outage of an unknown facility. place-d has no outage and still has a row.
-      Coverage is the hours with data and not a data outage over the hours of the window: 2 of 24 and 3
-      of 168.
+      Coverage is the service hours not in a data outage over the window's service hours (the hours of
+      int_window_hours, not 24 or 168): 2 of 3 and 3 of 4.
     model: agg_accessibility_outages
     given:
       - input: ref('int_window_hours')
@@ -438,6 +438,10 @@ unit_tests:
           - {stop_id: b1, line: Red}
           - {stop_id: c1, line: Red}
           - {stop_id: d1, line: Blue}
+          - {stop_id: zz, line: Red, service_date: "2026-11-22", hour_local: 5}
+          - {stop_id: zz, line: Red, service_date: "2026-11-23", hour_local: 5}
+          - {stop_id: zz, line: Red, service_date: "2026-11-23", hour_local: 6}
+          - {stop_id: zz, line: Red, service_date: "2026-11-23", hour_local: 7}
       - input: ref('int_accessibility_outages')
         rows:
           - {alert_id: A1, station_id: place-a, facility: elevator, header_text: "Alpha Elevator 801 is unavailable.", start_ts: "2026-11-01 00:00:00+00", end_ts: "2026-11-23 12:30:00+00", still_active: true, is_open: true, age_h: 540.5}
@@ -446,11 +450,86 @@ unit_tests:
           - {alert_id: A4, station_id: place-c, facility: unknown, header_text: "Gate 5 is unavailable.", start_ts: "2026-11-23 10:00:00+00", end_ts: "2026-11-23 10:30:00+00", still_active: false, is_open: false, age_h: null}
     expect:
       rows:
-        - {station_id: place-a, window_label: last_24h, lines: [Red], n_outages: 1, n_elevator_outages: 1, n_escalator_outages: 0, outage_hours: 1.5, currently_out: true, n_currently_out: 1, longest_open_outage_h: 540.5, coverage_numerator: 2, coverage_denominator: 24, coverage_pct: 8.3}
-        - {station_id: place-a, window_label: last_7d, lines: [Red], n_outages: 1, n_elevator_outages: 1, n_escalator_outages: 0, outage_hours: 2.5, currently_out: true, n_currently_out: 1, longest_open_outage_h: 540.5, coverage_numerator: 3, coverage_denominator: 168, coverage_pct: 1.8}
-        - {station_id: place-b, window_label: last_24h, lines: [Orange, Red], n_outages: 2, n_elevator_outages: 0, n_escalator_outages: 2, outage_hours: 1.17, currently_out: true, n_currently_out: 1, longest_open_outage_h: null, coverage_numerator: 2, coverage_denominator: 24, coverage_pct: 8.3}
-        - {station_id: place-b, window_label: last_7d, lines: [Orange, Red], n_outages: 2, n_elevator_outages: 0, n_escalator_outages: 2, outage_hours: 1.17, currently_out: true, n_currently_out: 1, longest_open_outage_h: null, coverage_numerator: 3, coverage_denominator: 168, coverage_pct: 1.8}
-        - {station_id: place-c, window_label: last_24h, lines: [Red], n_outages: 1, n_elevator_outages: 0, n_escalator_outages: 0, outage_hours: 0.5, currently_out: false, n_currently_out: 0, longest_open_outage_h: null, coverage_numerator: 2, coverage_denominator: 24, coverage_pct: 8.3}
-        - {station_id: place-c, window_label: last_7d, lines: [Red], n_outages: 1, n_elevator_outages: 0, n_escalator_outages: 0, outage_hours: 0.5, currently_out: false, n_currently_out: 0, longest_open_outage_h: null, coverage_numerator: 3, coverage_denominator: 168, coverage_pct: 1.8}
-        - {station_id: place-d, window_label: last_24h, lines: [Blue], n_outages: 0, n_elevator_outages: 0, n_escalator_outages: 0, outage_hours: 0.0, currently_out: false, n_currently_out: 0, longest_open_outage_h: null, coverage_numerator: 2, coverage_denominator: 24, coverage_pct: 8.3}
-        - {station_id: place-d, window_label: last_7d, lines: [Blue], n_outages: 0, n_elevator_outages: 0, n_escalator_outages: 0, outage_hours: 0.0, currently_out: false, n_currently_out: 0, longest_open_outage_h: null, coverage_numerator: 3, coverage_denominator: 168, coverage_pct: 1.8}
+        - {station_id: place-a, window_label: last_24h, lines: [Red], n_outages: 1, n_elevator_outages: 1, n_escalator_outages: 0, outage_hours: 1.5, currently_out: true, n_currently_out: 1, longest_open_outage_h: 540.5, coverage_numerator: 2, coverage_denominator: 3, coverage_pct: 66.7}
+        - {station_id: place-a, window_label: last_7d, lines: [Red], n_outages: 1, n_elevator_outages: 1, n_escalator_outages: 0, outage_hours: 2.5, currently_out: true, n_currently_out: 1, longest_open_outage_h: 540.5, coverage_numerator: 3, coverage_denominator: 4, coverage_pct: 75.0}
+        - {station_id: place-b, window_label: last_24h, lines: [Orange, Red], n_outages: 2, n_elevator_outages: 0, n_escalator_outages: 2, outage_hours: 1.17, currently_out: true, n_currently_out: 1, longest_open_outage_h: null, coverage_numerator: 2, coverage_denominator: 3, coverage_pct: 66.7}
+        - {station_id: place-b, window_label: last_7d, lines: [Orange, Red], n_outages: 2, n_elevator_outages: 0, n_escalator_outages: 2, outage_hours: 1.17, currently_out: true, n_currently_out: 1, longest_open_outage_h: null, coverage_numerator: 3, coverage_denominator: 4, coverage_pct: 75.0}
+        - {station_id: place-c, window_label: last_24h, lines: [Red], n_outages: 1, n_elevator_outages: 0, n_escalator_outages: 0, outage_hours: 0.5, currently_out: false, n_currently_out: 0, longest_open_outage_h: null, coverage_numerator: 2, coverage_denominator: 3, coverage_pct: 66.7}
+        - {station_id: place-c, window_label: last_7d, lines: [Red], n_outages: 1, n_elevator_outages: 0, n_escalator_outages: 0, outage_hours: 0.5, currently_out: false, n_currently_out: 0, longest_open_outage_h: null, coverage_numerator: 3, coverage_denominator: 4, coverage_pct: 75.0}
+        - {station_id: place-d, window_label: last_24h, lines: [Blue], n_outages: 0, n_elevator_outages: 0, n_escalator_outages: 0, outage_hours: 0.0, currently_out: false, n_currently_out: 0, longest_open_outage_h: null, coverage_numerator: 2, coverage_denominator: 3, coverage_pct: 66.7}
+        - {station_id: place-d, window_label: last_7d, lines: [Blue], n_outages: 0, n_elevator_outages: 0, n_escalator_outages: 0, outage_hours: 0.0, currently_out: false, n_currently_out: 0, longest_open_outage_h: null, coverage_numerator: 3, coverage_denominator: 4, coverage_pct: 75.0}
+
+  - name: accessibility_whole_window_outage_equals_the_evaluated_hours
+    config:
+      tags: [r4]
+    description: >-
+      The window has two service hours (the night hours without service are not in the timetable,
+      so they are not expected) and an outage that covers both. Its outage hours equal the evaluated hours
+      (2 of 2) and coverage is 100%, not 2 of 24: the site can say "all 2 service hours". The hour
+      still in progress is not in int_window_hours or int_hour_flags, so it is neither an outage
+      hour nor a missing one.
+    model: agg_accessibility_outages
+    given:
+      - input: ref('int_window_hours')
+        rows:
+          - {window_label: last_24h, service_date: "2026-11-23", hour_local: 5, hour_start: "2026-11-23 10:00:00+00"}
+          - {window_label: last_24h, service_date: "2026-11-23", hour_local: 6, hour_start: "2026-11-23 11:00:00+00"}
+          - {window_label: last_7d, service_date: "2026-11-23", hour_local: 5, hour_start: "2026-11-23 10:00:00+00"}
+          - {window_label: last_7d, service_date: "2026-11-23", hour_local: 6, hour_start: "2026-11-23 11:00:00+00"}
+      - input: ref('int_hour_flags')
+        rows:
+          - {service_date: "2026-11-23", hour_local: 5, data_outage: false}
+          - {service_date: "2026-11-23", hour_local: 6, data_outage: false}
+      - input: ref('int_stop_stations')
+        rows:
+          - {stop_id: a1, station_id: place-a, station_name: Alpha}
+      - input: ref('int_scheduled_stop_times')
+        rows:
+          - {stop_id: a1, line: Red}
+          - {stop_id: zz, line: Red, service_date: "2026-11-23", hour_local: 5}
+          - {stop_id: zz, line: Red, service_date: "2026-11-23", hour_local: 6}
+      - input: ref('int_accessibility_outages')
+        rows:
+          - {alert_id: A1, station_id: place-a, facility: escalator, header_text: "Alpha Escalator 1 is unavailable.", start_ts: "2026-01-01 00:00:00+00", end_ts: "2026-11-23 12:30:00+00", still_active: true, is_open: true, age_h: 7000.0}
+    expect:
+      rows:
+        - {station_id: place-a, window_label: last_24h, outage_hours: 2.0, coverage_numerator: 2, coverage_denominator: 2, coverage_pct: 100.0}
+        - {station_id: place-a, window_label: last_7d, outage_hours: 2.0, coverage_numerator: 2, coverage_denominator: 2, coverage_pct: 100.0}
+
+
+  - name: accessibility_a_short_history_still_lowers_coverage
+    config:
+      tags: [r4]
+    description: >-
+      The timetable has three service hours in the window (22 Nov hour 20, 23 Nov hours 5 and 6) but
+      the pipeline observed only the last two: the history is shorter than the window. Coverage is 2
+      of 3, not 2 of 2, so a window with little history is still withheld below 50%. The hour in
+      progress (23 Nov hour 7, after the latest complete hour) is not expected.
+    model: agg_accessibility_outages
+    given:
+      - input: ref('int_window_hours')
+        rows:
+          - {window_label: last_24h, service_date: "2026-11-23", hour_local: 5, hour_start: "2026-11-23 10:00:00+00"}
+          - {window_label: last_24h, service_date: "2026-11-23", hour_local: 6, hour_start: "2026-11-23 11:00:00+00"}
+          - {window_label: last_7d, service_date: "2026-11-23", hour_local: 5, hour_start: "2026-11-23 10:00:00+00"}
+          - {window_label: last_7d, service_date: "2026-11-23", hour_local: 6, hour_start: "2026-11-23 11:00:00+00"}
+      - input: ref('int_hour_flags')
+        rows:
+          - {service_date: "2026-11-23", hour_local: 5, data_outage: false}
+          - {service_date: "2026-11-23", hour_local: 6, data_outage: false}
+      - input: ref('int_stop_stations')
+        rows:
+          - {stop_id: a1, station_id: place-a, station_name: Alpha}
+      - input: ref('int_scheduled_stop_times')
+        rows:
+          - {stop_id: a1, line: Red}
+          - {stop_id: zz, line: Red, service_date: "2026-11-22", hour_local: 20}
+          - {stop_id: zz, line: Red, service_date: "2026-11-23", hour_local: 5}
+          - {stop_id: zz, line: Red, service_date: "2026-11-23", hour_local: 6}
+          - {stop_id: zz, line: Red, service_date: "2026-11-23", hour_local: 7}
+      - input: ref('int_accessibility_outages')
+        rows: []
+    expect:
+      rows:
+        - {station_id: place-a, window_label: last_24h, coverage_numerator: 2, coverage_denominator: 3, coverage_pct: 66.7}
+        - {station_id: place-a, window_label: last_7d, coverage_numerator: 2, coverage_denominator: 3, coverage_pct: 66.7}
