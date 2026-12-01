@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,8 +19,33 @@ Plan: 2 to add, 0 to change, 0 to destroy.
 """
 
 
+# A terraform that validates like variables.tf: an enabled switch needs its image URI, from
+# terraform.tfvars or a -var (which wins), or the plan fails before it plans anything.
+TERRAFORM_STUB = """#!PYTHON
+import os, re, sys
+args = sys.argv[1:]
+open(os.environ["TF_LOG_FILE"], "a").write(" ".join(args) + "\\n")
+if args[0] == "plan":
+    tfvars = {}
+    if os.path.exists("terraform.tfvars"):
+        for line in open("terraform.tfvars"):
+            m = re.match(r'\\s*(\\w+)\\s*=\\s*"?([^"\\n]*)"?\\s*$', line)
+            if m:
+                tfvars[m.group(1)] = m.group(2)
+    for a in args:
+        m = re.match(r"-var=(\\w+)=(.*)$", a)
+        if m:
+            tfvars[m.group(1)] = m.group(2)
+    for switch, var in (("enable_r3", "train_image_uri"), ("enable_r4", "api_image_uri")):
+        if tfvars.get(switch) == "true" and not tfvars.get(var):
+            print("Error: Invalid value for variable: " + switch + " deploys a Lambda: set " + var)
+            sys.exit(1)
+    sys.stdout.write(open(os.environ["PLAN_FILE"]).read())
+"""
+
+
 def run(
-    tmp_path: Path, missing: list[str], plan: str, *images: str
+    tmp_path: Path, missing: list[str], plan: str, *images: str, tfvars: str = ""
 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -27,17 +53,17 @@ def run(
     (bin_dir / "aws").write_text(
         '#!/bin/sh\nfor m in $MISSING; do [ "$4" = "headway-$m" ] && exit 254; done\nexit 0\n'
     )
-    (bin_dir / "terraform").write_text(
-        f'#!/bin/sh\necho "$@" >> {log}\n[ "$1" = plan ] && cat "$PLAN_FILE"\nexit 0\n'
-    )
+    (bin_dir / "terraform").write_text(TERRAFORM_STUB.replace("PYTHON", sys.executable))
     for tool in ("aws", "terraform"):
         (bin_dir / tool).chmod(0o755)
     tf_dir = tmp_path / "tf"
     tf_dir.mkdir()
+    (tf_dir / "terraform.tfvars").write_text(tfvars)
     (tmp_path / "plan.txt").write_text(plan)
     env = {
         **os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "ECR_TF_DIR": str(tf_dir),
-        "MISSING": " ".join(missing), "PLAN_FILE": str(tmp_path / "plan.txt"),
+        "MISSING": " ".join(missing), "TF_LOG_FILE": str(log),
+        "PLAN_FILE": str(tmp_path / "plan.txt"),
     }  # fmt: skip
     done = subprocess.run(
         [str(SCRIPT), "us-east-1", *images], capture_output=True, text=True, env=env, check=False
@@ -61,7 +87,8 @@ def test_a_missing_train_repository_is_planned_alone_and_applied(tmp_path: Path)
     assert plan.startswith("plan ") and "-out=ecrplan" in plan
     assert 'aws_ecr_repository.pipeline["train"]' in plan
     assert 'aws_ecr_lifecycle_policy.pipeline["train"]' in plan
-    assert "curate" not in plan and "transform" not in plan and "api" not in plan
+    targeted = " ".join(a for a in plan.split() if a.startswith("-target="))
+    assert "curate" not in targeted and "transform" not in targeted and "api" not in targeted
     assert apply == "apply -input=false ecrplan"  # the plan that was shown is the one applied
     assert "Plan: 2 to add, 0 to change, 0 to destroy." in done.stdout  # and it was shown
 
@@ -79,6 +106,45 @@ def test_both_new_repositories_in_one_targeted_plan(tmp_path: Path) -> None:
     done, calls = run(tmp_path, ["train", "api"], plan, "curate", "transform", "train", "api")
     assert done.returncode == 0
     assert 'pipeline["train"]' in calls[0] and 'pipeline["api"]' in calls[0] and len(calls) == 2
+
+
+SWITCHES = 'enable_r3 = true\nenable_r4 = true\ntrain_image_uri = "x/headway-train:t"\n'
+
+
+def test_a_first_switch_on_plans_with_a_placeholder_for_the_empty_image_uri(
+    tmp_path: Path,
+) -> None:
+    # enable_r4 with no api_image_uri yet: variables.tf refuses a plan without the placeholder
+    done, calls = run(
+        tmp_path, ["api"], PLAN_OK.replace("{n}", "api"), "curate", "transform", "train", "api",
+        tfvars=SWITCHES,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "-var=api_image_uri=placeholder.invalid/headway-api:placeholder" in calls[0]
+    assert "-var=train_image_uri" not in calls[0]  # set in tfvars: the real value stands
+    assert not (tmp_path / "tf/terraform.tfvars").read_text().count("api_image_uri")  # not written
+
+
+def test_an_image_uri_set_in_tfvars_is_not_overridden(tmp_path: Path) -> None:
+    tfvars = SWITCHES + 'api_image_uri = "x/headway-api:t"\n'
+    done, calls = run(
+        tmp_path, ["api"], PLAN_OK.replace("{n}", "api"), "train", "api", tfvars=tfvars
+    )
+    assert done.returncode == 0 and "-var=api_image_uri" not in calls[0]
+
+
+def test_the_stub_fails_like_variables_tf_without_the_placeholder(tmp_path: Path) -> None:
+    # guard on the test itself: the same switches and no image URI fail when nothing supplies one
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "terraform").write_text(TERRAFORM_STUB.replace("PYTHON", sys.executable))
+    (bin_dir / "terraform").chmod(0o755)
+    (tmp_path / "terraform.tfvars").write_text("enable_r4 = true\n")
+    done = subprocess.run(
+        [str(bin_dir / "terraform"), "plan"], cwd=tmp_path, capture_output=True, text=True,
+        env={**os.environ, "TF_LOG_FILE": str(tmp_path / "l"), "PLAN_FILE": str(tmp_path / "l")},
+    )  # fmt: skip
+    assert done.returncode == 1 and "api_image_uri" in done.stdout
 
 
 @pytest.mark.parametrize(

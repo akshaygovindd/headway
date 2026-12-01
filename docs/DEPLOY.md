@@ -1138,7 +1138,11 @@ event and POSTs it to `http://127.0.0.1:<port>/2015-03-31/functions/function/inv
 1. `terraform.tfvars`: `enable_r4 = true`, `api_confirmed_concurrency_limit = 1000`, a placeholder
    `api_image_uri`, `api_cors_origins` (set the real Vercel domain later; see below).
 2. ~~Targeted apply of the `headway-api` repository, then `make images-push`~~: `make deploy` now
-   creates the repository first and adds `api_image_uri` itself (see the R4 launch checklist).
+   creates the repository first and adds `api_image_uri` itself (see the R4 launch checklist). The
+   repository step's targeted plan passes a placeholder `-var` for any image URI not yet set in
+   `terraform.tfvars`, because `variables.tf` refuses an enabled switch with an empty URI (found on
+   1 Dec: `enable_r4` with `api_image_uri = ""` failed that plan, and a hand-added placeholder line
+   was needed); a first switch-on needs no manual `tfvars` line.
 3. `make deploy ENABLE_R4=true` (plan must show 0 to destroy).
 4. Checks: the commands in the R4 section above (`/v1/meta`, 422 for Purple, CORS header, `/docs`,
    reserved concurrency 3, one JSON access line per request). Then wait one transform run and
@@ -1194,6 +1198,12 @@ site build needs the API live; axe findings above; reserved concurrency 3 and th
 cap a traffic spike (5xx alarm fires at 5 in 5 minutes).
 
 ## R4 launch checklist: API, site, smoke checks, rollback
+
+**R4 switched on, 2026-12-01:** the API is deployed (`make deploy ENABLE_R4=true`, image tag
+`68190bc`). `api_url` is `https://zwapm6y771.execute-api.us-east-1.amazonaws.com`. Post-deploy
+smoke (`scripts/smoke_api.sh --allow-not-available`): **38 passed, 0 failed**. The site is not
+deployed yet. The one manual step needed (a placeholder `api_image_uri` line, before the repository
+step) is removed: `scripts/ensure_ecr_repos.sh` supplies it.
 
 The API and the site are built and tested; neither is deployed. This is the order for the day, with
 what to run and what it must show. It replaces the shorter "Go-live order (R4)" above where they
