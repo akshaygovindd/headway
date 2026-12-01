@@ -18,6 +18,7 @@ import type { CsvRow, CsvSpec } from "@/lib/csv";
 import { headwayCell, lineSections, onTimeCell } from "@/lib/data";
 import { getApi } from "@/lib/api";
 import { docUrl } from "@/lib/definitions";
+import { WindowHash } from "@/components/line/WindowHash";
 import { lineName, LINE_STYLE } from "@/lib/lines";
 import { isHeavyRail, isLine, LINES, shown, trend, type Cell, type Trend } from "@/lib/map";
 import { disruptionLabel, lineDisruptionHeader, termini } from "@/lib/network";
@@ -56,7 +57,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ line: string }> }): Promise<Metadata> {
   const { line } = await params;
   if (!isLine(line)) return { title: "Line" };
-  const name = line === "Mattapan" ? "Mattapan trolley" : `${line} line`;
+  // The page's own name ("Green Line B"), as its h1 says: the raw id read "Green-B line | Headway".
+  const name = lineName(line);
   return pageMeta(name, `How reliable the ${name} is right now: headway adherence, on-time share and prediction accuracy, each with its coverage.`, `/lines/${line}`);
 }
 
@@ -347,6 +349,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
               7 d{daysAvailable != null ? ` (${daysAvailable} ${daysAvailable === 1 ? "day" : "days"} available)` : ""}
             </label>
           </fieldset>
+          <WindowHash />
         </div>
         <p className="mt-3 flex flex-wrap items-center gap-3">
           {disrupted ? <DisruptionChip open label={chipLabel.text} /> : null}

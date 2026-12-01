@@ -37,7 +37,7 @@ export default async function ForecastPage() {
       ) : (
       <>
       <p className="mb-4 text-sm text-muted" data-testid="forecast-key">
-        Delays are in seconds: positive is later than scheduled, negative is earlier. Direction 0 and 1 are the two directions of travel on the line.
+        Delays are in seconds: positive is later than scheduled, negative is earlier. Direction 0 and 1 are the two directions of travel on the line. A coverage badge here counts how many of the forecast&apos;s own rows could be computed, not how many days of history stand behind a baseline: until the gate is passed that is only a few service days, whatever the badge says.
       </p>
       <div className="grid gap-4">
         {LINES.map((line, i) => {

@@ -37,7 +37,11 @@ export default async function BudgetPage({
   const to = one(q.to);
   const window = one(q.window) === "last_24h" ? "last_24h" : "last_7d";
   const stations = await getApi<BudgetData>(`/lines/${line}/trip-time-budget`);
-  const pair = from && to ? await getApi<BudgetData>(`/lines/${line}/trip-time-budget?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&window=${window}`) : null;
+  // A station id that is not on this line (a mistyped or stale link) used to give the empty form and
+  // nothing else; say which one, and skip the request that cannot answer.
+  const known = stations.ok ? (stations.body.data.stations ?? []) : null;
+  const unknown = known ? [from, to].filter((id): id is string => !!id && !known.some((s) => s.id === id)) : [];
+  const pair = from && to && !unknown.length ? await getApi<BudgetData>(`/lines/${line}/trip-time-budget?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&window=${window}`) : null;
   return (
     <div className="grid gap-6">
       <div>
@@ -52,7 +56,12 @@ export default async function BudgetPage({
           <ErrorState failure={stations} what="Trip-time budget" />
         )}
       </Card>
-      {pair ? (
+      {unknown.length ? (
+        <div role="status" className="rounded-lg border border-line bg-card p-4" data-testid="budget-unknown-station">
+          <p className="font-semibold">{unknown.length === 1 ? `“${unknown[0]}” is not a station on the ${lineName(line)}` : `“${unknown.join("” and “")}” are not stations on the ${lineName(line)}`}</p>
+          <p className="mt-1 text-sm text-muted">Pick the stations from the lists above.</p>
+        </div>
+      ) : pair ? (
         pair.ok ? (
           <BudgetResult line={line} data={pair.body.data} now={new Date()} />
         ) : pair.kind === "invalid" ? (

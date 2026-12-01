@@ -81,6 +81,17 @@ describe("budget pages", () => {
     expect(screen.getByTestId("budget-invalid")).toBeInTheDocument();
   });
 
+  it("names a station that is not on the line instead of showing the bare form", async () => {
+    const el = await (await import("@/app/lines/[line]/budget/page")).default({
+      params: Promise.resolve({ line: "Red" }),
+      searchParams: Promise.resolve({ from: "place-davis", to: "place-nowhere" }),
+    });
+    render(await shell(el));
+    expect(screen.getByTestId("budget-unknown-station")).toHaveTextContent("“place-nowhere” is not a station on the Red Line");
+    expect(screen.queryByTestId("budget-invalid")).toBeNull();
+    expect(screen.queryByTestId("budget-sentence")).toBeNull();
+  });
+
   it("is a plain GET form on the line page (no client JavaScript) that posts to the budget page", async () => {
     const el = await (await import("@/app/lines/[line]/page")).default({ params: Promise.resolve({ line: "Red" }) });
     render(await shell(el));

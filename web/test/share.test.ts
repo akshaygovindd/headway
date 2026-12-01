@@ -13,6 +13,8 @@ describe("share metadata", () => {
     expect(urls).toContain("https://headway.example/");
     expect(urls).toContain("https://headway.example/data");
     expect(urls).toContain("https://headway.example/lines/Green-B");
+    // every page of the main navigation is in the sitemap (slow zones and elevators were missing)
+    for (const p of ["/slow-zones", "/accessibility", "/pipeline", "/forecast", "/incidents"]) expect(urls).toContain(`https://headway.example${p}`);
     expect(urls.every((u) => u.startsWith("https://headway.example/"))).toBe(true);
     expect(robots().sitemap).toBe("https://headway.example/sitemap.xml");
   });
