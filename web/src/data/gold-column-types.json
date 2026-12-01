@@ -13,7 +13,7 @@
   "longest_open_outage_h": "DOUBLE",
   "current_outage_text": "VARCHAR[]",
   "coverage_numerator": "BIGINT",
-  "coverage_denominator": "INTEGER",
+  "coverage_denominator": "BIGINT",
   "coverage_pct": "DOUBLE"
  },
  "agg_accuracy_window": {

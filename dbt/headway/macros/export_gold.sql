@@ -12,8 +12,9 @@
 
   agg_pipeline_health is limited to the 30 days before its latest run.
   dbt_run_at is the start time of this dbt invocation (run the export right after
-  `dbt build`). metrics_as_of is the start of the latest service hour in
-  agg_line_reliability_hourly, in UTC.
+  `dbt build`). metrics_as_of is the end of the latest complete service hour in
+  agg_line_reliability_hourly (the hour in progress is not in it), in UTC: hours starting at or after it
+  are not finished.
   Provenance: run_id and git_sha come from the vars of the transform run (null for a local export),
   metric_versions lists the metric version of every table the run versions: the history-backed
   aggregates and the closed-day facts (FACT_VERSIONS) they are built from (the
@@ -136,7 +137,7 @@
                 (cast(service_date as timestamp)
                     + to_hours(hour_local + case when hour_local < {{ cutoff }} then 24 else 0 end))
                 at time zone '{{ tz }}'
-            ) at time zone 'UTC',
+            ) at time zone 'UTC' + interval 1 hour,
             '%Y-%m-%dT%H:%M:%SZ'
         ) from {{ ref('agg_line_reliability_hourly') }}
     {% endset %}

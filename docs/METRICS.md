@@ -555,8 +555,8 @@ measure: they re-cut the headways, trip times, alerts, reconstructed arrivals an
 
 ### Last hour of arrivals (`agg_marey_last_hour`)
 - **What:** reconstructed arrivals (section 5) of the last complete hour, one row per trip and
-  stop, for the Marey chart. The hour is the one before the latest hour of the export: the latest
-  hour (`metrics_as_of`) is still running. `observed` stays `observed`; `bracketed` becomes
+  stop, for the Marey chart. The hour is the latest hour of the export, which is complete
+  (`metrics_as_of` is its end: the hour in progress is not an observed hour). `observed` stays `observed`; `bracketed` becomes
   `estimated`; `missing` stops are dropped. Confidence and the scheduled time are kept.
 - **Grain:** line x direction_id x trip_instance_key x segment x stop_sequence.
 

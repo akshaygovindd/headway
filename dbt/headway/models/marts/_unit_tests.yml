@@ -1470,16 +1470,16 @@ unit_tests:
     config:
       tags: [r4]
     description: >-
-      The latest hour of the export starts at 14:00 UTC (hour 9 local), so the last complete hour is
-      13:00 to 14:00. An observed arrival at 13:20 stays as observed, a bracketed one at 13:40
-      becomes estimated; a missing stop, an arrival at 14:05 (the running hour) and one at 12:50
-      (the hour before) are left out.
+      The latest hour of the export starts at 13:00 UTC (hour 8 local): the hour in progress is not in
+      int_window_hours, so this is the last complete hour, 13:00 to 14:00. An observed arrival at 13:20
+      stays as observed, a bracketed one at 13:40 becomes estimated; a missing stop, an arrival at
+      14:05 (the running hour) and one at 12:50 (the hour before) are left out.
     model: agg_marey_last_hour
     given:
       - input: ref('int_window_hours')
         rows:
+          - {window_label: last_24h, service_date: "2026-11-22", hour_local: 7, hour_start: "2026-11-22 12:00:00+00"}
           - {window_label: last_24h, service_date: "2026-11-22", hour_local: 8, hour_start: "2026-11-22 13:00:00+00"}
-          - {window_label: last_24h, service_date: "2026-11-22", hour_local: 9, hour_start: "2026-11-22 14:00:00+00"}
       - input: ref('dim_stop')
         rows:
           - {stop_id: s1, stop_name: Alpha}

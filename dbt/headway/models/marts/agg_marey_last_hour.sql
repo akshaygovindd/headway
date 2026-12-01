@@ -1,12 +1,12 @@
 -- Reconstructed arrivals of the last complete hour, for the Marey (time-distance) chart of a line
--- page (Release 4). The hour is the one before the latest hour of the export: hour_start is
--- max(int_window_hours.hour_start) minus one hour, because the latest hour is still running at
--- metrics_as_of. One row per line, direction, run of a trip instance and stop whose arrival_ts
+-- page (Release 4). The hour is the latest hour of the export, hour_start = max(int_window_hours.hour_start):
+-- the hour in progress is not in int_window_hours, so the latest hour there is a complete one (before
+-- 2 Dec 2026 the latest hour was the one running, and this took the hour before it). One row per line, direction, run of a trip instance and stop whose arrival_ts
 -- falls inside [hour_start, hour_start + 1 hour). method is observed (the vehicle was seen at the
 -- stop) or estimated (the reconstruction's bracketed arrival, interpolated along the shape);
 -- stops with no arrival ('missing') are dropped. Small by design: one hour of trips.
 with latest as (
-    select max(hour_start) - interval 1 hour as hour_start
+    select max(hour_start) as hour_start
     from {{ ref('int_window_hours') }}
 )
 
