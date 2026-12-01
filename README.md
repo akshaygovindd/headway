@@ -192,7 +192,7 @@ Deploying a copy is described in [DEPLOY](docs/DEPLOY.md); failure handling in [
 | `config/cities/` | city configuration (feeds, lines, timezone) |
 | `samples/boston/` | one-hour sample with expected results |
 | `scripts/`, `tests/`, `evals/` | benchmarks and reports; unit, replay and simulation tests; analyst evals |
-| `docs/` | [status](docs/STATUS.md), [operations log](docs/OPERATIONS.md), [architecture](docs/architecture.md), [metrics](docs/METRICS.md), [decisions](docs/ARCHITECTURE_DECISIONS.md), [lineage](docs/LINEAGE.md), [data quality](docs/DATA_QUALITY.md), [incidents](docs/INCIDENTS.md), [measurements](docs/MEASUREMENTS.md), [validation](docs/VALIDATION.md) |
+| `docs/` | [status](docs/STATUS.md), [operations log](docs/OPERATIONS.md), [architecture](docs/architecture.md), [metrics](docs/METRICS.md), [metric contracts](docs/METRIC_CONTRACTS.md), [data dictionary](docs/DATA_DICTIONARY.md), [data lifecycle](docs/DATA_LIFECYCLE.md), [decisions](docs/ARCHITECTURE_DECISIONS.md), [lineage](docs/LINEAGE.md), [data quality](docs/DATA_QUALITY.md), [incidents](docs/INCIDENTS.md), [measurements](docs/MEASUREMENTS.md), [validation](docs/VALIDATION.md) |
 
 Python 3.12, AWS Lambda, EventBridge Scheduler, S3, CloudWatch, Terraform, dbt Core with DuckDB,
 Parquet, MotherDuck, FastAPI, Next.js, Streamlit.
