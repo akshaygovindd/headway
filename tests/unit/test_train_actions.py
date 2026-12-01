@@ -107,11 +107,56 @@ def _resources(sid: str, source: str) -> set[str]:
     )
 
 
+def _subjects() -> list[str]:
+    """The subjects the trust accepts, with the variables' defaults substituted."""
+    default = {
+        name: re.search(rf'variable "{name}" \{{[^}}]*default\s+= "([^"]+)"', VARS_TF, re.S)
+        for name in ("github_repository", "github_owner_id", "github_repository_id")
+    }
+    assert all(default.values()), default
+    owner, name = default["github_repository"].group(1).split("/")  # type: ignore[union-attr]
+    ids = {
+        "var.github_repository": default["github_repository"].group(1),  # type: ignore[union-attr]
+        "var.github_owner_id": default["github_owner_id"].group(1),  # type: ignore[union-attr]
+        "var.github_repository_id": default["github_repository_id"].group(1),  # type: ignore[union-attr]
+        "local.github_owner": owner,
+        "local.github_repo_name": name,
+    }
+    block = ACTIONS_TF[ACTIONS_TF.index("github_main_subjects = [") :].split("]", 1)[0]
+    out = []
+    for raw in re.findall(r'"(repo:[^"]+)"', block):
+        out.append(re.sub(r"\$\{([^}]+)\}", lambda m: ids[m.group(1)], raw))
+    return out
+
+
+def test_the_trust_accepts_no_subject_but_this_repositorys_main_branch() -> None:
+    subjects = _subjects()
+    assert len(subjects) == 2 and len(set(subjects)) == 2
+    for sub in subjects:
+        assert "*" not in sub and "?" not in sub
+        assert sub.endswith(":ref:refs/heads/main")
+        assert re.fullmatch(r"repo:akshaygovindd(@\d+)?/headway(@\d+)?:ref:refs/heads/main", sub)
+    rejected = [
+        "repo:akshaygovindd/headway:ref:refs/heads/*",
+        "repo:akshaygovindd/*",
+        "repo:akshaygovindd/headway:ref:refs/heads/dev",
+        "repo:akshaygovindd/headway:pull_request",
+        "repo:other/headway:ref:refs/heads/main",
+        "repo:akshaygovindd@97725846/headway@1:ref:refs/heads/main",  # another repository id
+    ]
+    for sub in rejected:
+        assert sub not in subjects, sub
+
+
 def test_the_trust_is_this_repository_main_branch_through_github_oidc() -> None:
     trust = ACTIONS_TF[ACTIONS_TF.index("train_actions_trust") :].split("\n}\n", 1)[0]
     assert "sts:AssumeRoleWithWebIdentity" in trust
     assert 'values   = ["sts.amazonaws.com"]' in trust
-    assert 'values   = ["repo:${var.github_repository}:ref:refs/heads/main"]' in trust
+    assert "values   = local.github_main_subjects" in trust
+    assert _subjects() == [
+        "repo:akshaygovindd/headway:ref:refs/heads/main",
+        "repo:akshaygovindd@97725846/headway@1466700770:ref:refs/heads/main",
+    ]
     assert "StringEquals" in trust and "StringLike" not in trust  # no wildcard in the subject
     assert '"*"' not in trust
     assert re.search(

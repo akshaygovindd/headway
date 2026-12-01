@@ -189,6 +189,18 @@ variable "github_repository" {
   default     = "akshaygovindd/headway"
 }
 
+variable "github_owner_id" {
+  description = "Numeric id of the repository owner: the immutable form of the OIDC subject (`gh api repos/<owner>/<repo> -q .owner.id`)."
+  type        = string
+  default     = "97725846"
+}
+
+variable "github_repository_id" {
+  description = "Numeric id of the repository: the immutable form of the OIDC subject (`gh api repos/<owner>/<repo> -q .id`)."
+  type        = string
+  default     = "1466700770"
+}
+
 variable "github_oidc_provider_arn" {
   description = "ARN of the account's existing GitHub OIDC provider (token.actions.githubusercontent.com), if there is one; empty creates it. An account can have one."
   type        = string

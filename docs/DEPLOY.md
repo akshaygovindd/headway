@@ -518,7 +518,11 @@ killed. Everything below is `plan only` until you run it.
 **One flag:** `training_host = "lambda"` (default) or `"github_actions"` in `terraform.tfvars`. With
 `github_actions`, Terraform creates the GitHub OIDC provider (unless `github_oidc_provider_arn`
 names the account's existing one: `aws iam list-open-id-connect-providers`), the role
-`headway-train-actions-role` (trust: this repository's `main` branch only; permissions: read
+`headway-train-actions-role` (trust: this repository's `main` branch only, in both subject spellings, the classic
+`repo:<owner>/<repo>:ref:refs/heads/main` and the immutable
+`repo:<owner>@<owner id>/<repo>@<repo id>:ref:refs/heads/main` that a repository with
+`use_immutable_subject` receives (`gh api repos/<owner>/<repo>/actions/oidc/customization/sub`; ids in
+`github_owner_id`, `github_repository_id`); permissions: read
 `state/forecast_*`, read and write `mlflow/*` and `models/forecast/*`, list those three prefixes,
 nothing else; no logging, no gold, no CloudWatch) and `headway-train-job-failed`, and **disables the
 Lambda's weekly schedule** (the function stays for a manual small run). Nothing exists without

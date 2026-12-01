@@ -7,6 +7,16 @@
 # no permission, and the job reads none.
 
 locals {
+  # The two spellings of this repository's main branch in the token's subject: the classic one, and
+  # the immutable one (owner and repository ids) that a repository with use_immutable_subject, as
+  # this one, receives (`gh api repos/<owner>/<repo>/actions/oidc/customization/sub`). Exact
+  # strings: no wildcard, no other branch, no other repository.
+  github_owner     = split("/", var.github_repository)[0]
+  github_repo_name = split("/", var.github_repository)[1]
+  github_main_subjects = [
+    "repo:${var.github_repository}:ref:refs/heads/main",
+    "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo_name}@${var.github_repository_id}:ref:refs/heads/main",
+  ]
   train_on_actions = var.enable_r3 && var.training_host == "github_actions"
   github_oidc_arn = local.train_on_actions ? (
     var.github_oidc_provider_arn != "" ? var.github_oidc_provider_arn : aws_iam_openid_connect_provider.github[0].arn
@@ -41,11 +51,12 @@ data "aws_iam_policy_document" "train_actions_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # This repository, its main branch: a fork, a pull request or another branch cannot assume it.
+    # This repository, its main branch, in either subject format: a fork, a pull request or another
+    # branch cannot assume it.
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values   = local.github_main_subjects
     }
   }
 }

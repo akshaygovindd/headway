@@ -502,10 +502,15 @@ Format, one entry per drill, newest last:
   The failure step also depended on that import. (2) The login: the deployed role trusts
   `repo:akshaygovindd/headway:ref:refs/heads/main`, but the repository has
   `use_immutable_subject: true` (`sub_claim_prefix` `repo:akshaygovindd@97725846/headway@1466700770`),
-  so the token's subject probably differs. Not yet confirmed from a token or fixed: open.
+  so the token's subject is the immutable form
+  `repo:akshaygovindd@97725846/headway@1466700770:ref:refs/heads/main` (GitHub's documented
+  `repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:...`, matching the repository's `sub_claim_prefix`).
 - **Fix:** the workflow's default working directory is `ml/`; the failure step is
   `ml/scripts/record_train_failure.py`, standard library and the runner's AWS CLI only, and it warns
-  instead of failing when it has no credentials.
+  instead of failing when it has no credentials. The trust (`infra/main/train_actions.tf`) accepts
+  exactly two subjects, both this repository's `main` branch: the classic one and the immutable one
+  (ids in `github_owner_id` and `github_repository_id`); `terraform apply` is still to be run.
 - **Guard:** `tests/unit/test_train_workflow_clean_clone.py` runs the workflow's install and train
-  commands (`--help`) in a clean clone, and the failure script with a fake AWS CLI.
+  commands (`--help`) in a clean clone, and the failure script with a fake AWS CLI;
+  `test_train_actions.py` pins both subjects and rejects wildcard, other-branch and other-repository ones.
 
