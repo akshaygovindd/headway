@@ -1,4 +1,4 @@
-"""docs/DATA_DICTIONARY.md is generated from the project, is current and names every published table."""
+"""docs/DATA_DICTIONARY.md is generated from the project, is current and names every table."""
 
 import importlib.util
 from pathlib import Path

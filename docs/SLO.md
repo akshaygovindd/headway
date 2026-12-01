@@ -29,7 +29,7 @@ same 90 minutes: `fresh` is an export at most 90 minutes old, `delayed` up to 18
   measurement. A minute with a failed or missing feed, or a run that never happened, is bad.
   Duplicate payloads are not failures: only the capture status matters. A minute's status for each
   feed is that of its poll-0 fetch, which every run makes for all three feeds; the extra vehicle
-  vehicle polls are counted apart (`agg_pipeline_health.vehicle_polls_ok` and
+  polls are counted apart (`agg_pipeline_health.vehicle_polls_ok` and
   `vehicle_polls_error`, one per poll even when two polls returned the same payload), so a failed
   poll 3 does not make a minute bad and a missing poll 0 does.
 - **Gold freshness** compares each hour start with the `gold_exported_at` of the runs recorded in

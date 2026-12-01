@@ -406,7 +406,7 @@ The metrics below (6-10) are computed from reconstructed arrivals.
 - **Grain:** `agg_countdown_accuracy_window`: line x station x countdown_min x window_label
   (`last_24h`, `last_7d`; exact over every countdown in the window). `agg_countdown_accuracy_daily`:
   line x station x service_date x countdown_min, kept as immutable history (family
-  `countdown_accuracy`, version 1). A station is the parent station of a stop (platforms count
+  `countdown_accuracy`, version 4: see [METRIC_CONTRACTS](METRIC_CONTRACTS.md)). A station is the parent station of a stop (platforms count
   once). The service date and window hours are those of the predicted arrival. Every figure is a
   count, so rows add up exactly across the stations of a line.
 - **Numerator / denominator (coverage):** counted countdowns in the bucket (`n`: arrived plus
