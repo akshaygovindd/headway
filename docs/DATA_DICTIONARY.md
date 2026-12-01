@@ -1221,8 +1221,8 @@ Announced elevator and escalator outages per station over the last 24 hours and 
 | `n_currently_out` | BIGINT | Outages in the latest alerts capture. |
 | `longest_open_outage_h` | DOUBLE | Hours since the start of the oldest open outage (no end time); null when none is open. Not clipped to the window. |
 | `current_outage_text` | VARCHAR[] | Public MBTA alert text of the outages in the latest capture. |
-| `coverage_numerator` | BIGINT | Window hours with data that are not a data outage. |
-| `coverage_denominator` | INTEGER | Hours of the window: 24 or 168. |
+| `coverage_numerator` | BIGINT | Service hours of the window that are not a data outage (the hours still in progress are not in the window). |
+| `coverage_denominator` | INTEGER | Service hours of the window (int_window_hours): complete hours with service, not 24 or 168 wall-clock hours. |
 | `coverage_pct` | DOUBLE | coverage_numerator over coverage_denominator as a percentage (0-100). |
 
 ## Closed-day facts and forecast state
