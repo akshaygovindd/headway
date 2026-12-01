@@ -3,18 +3,41 @@ import { expect, test } from "@playwright/test";
 test.describe("375px phone", () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
-  test("the nav is one row of tabs that scrolls sideways inside itself", async ({ page }) => {
+  test("the nav wraps: every tab is on screen, none is cut off, and the page does not scroll sideways", async ({ page }) => {
     await page.goto("/");
     const m = await page.getByRole("navigation", { name: "Main" }).locator("ul").evaluate((ul) => ({
       scroll: ul.scrollWidth,
       client: ul.clientWidth,
-      overflowX: getComputedStyle(ul).overflowX,
-      tops: [...ul.querySelectorAll("li")].map((li) => Math.round(li.getBoundingClientRect().top)),
+      rights: [...ul.querySelectorAll("li")].map((li) => Math.round(li.getBoundingClientRect().right)),
+      tops: new Set([...ul.querySelectorAll("li")].map((li) => Math.round(li.getBoundingClientRect().top))).size,
+      vw: window.innerWidth,
+      doc: document.documentElement.scrollWidth,
     }));
-    expect(m.overflowX).toBe("auto");
-    expect(m.scroll).toBeGreaterThan(m.client);
-    expect(new Set(m.tops).size).toBe(1);
+    expect(m.scroll).toBeLessThanOrEqual(m.client);
+    expect(Math.max(...m.rights)).toBeLessThanOrEqual(m.vw);
+    expect(m.tops).toBeGreaterThan(1); // two rows
+    expect(m.doc).toBeLessThanOrEqual(m.vw);
   });
+
+  for (const path of ["/pipeline", "/accessibility", "/slow-zones", "/forecast", "/lines/Red", "/lines/Red/budget?from=place-davis&to=place-harsq"]) {
+    test(`tables on ${path} are cards: every column is on screen, with its label`, async ({ page }) => {
+      await page.goto(path, { waitUntil: "networkidle" });
+      const found = await page.evaluate(() => {
+        const out: { rows: number; cut: number; labels: number; cells: number }[] = [];
+        for (const t of document.querySelectorAll("table.stack-table")) {
+          const cells = [...t.querySelectorAll("tbody td:not([colspan])")];
+          const cut = cells.filter((c) => c.getBoundingClientRect().right > window.innerWidth + 1).length;
+          const labelled = cells.filter((c, i) => i > -1 && getComputedStyle(c, "::before").content !== "none" && getComputedStyle(c, "::before").content !== "normal").length;
+          out.push({ rows: t.querySelectorAll("tbody tr").length, cut, labels: labelled, cells: cells.length });
+        }
+        return out;
+      });
+      for (const t of found) {
+        expect(t.cut).toBe(0);
+        expect(t.labels).toBeGreaterThan(0);
+      }
+    });
+  }
 
   test("line cards are departure-board rows, with chips on their own line", async ({ page }) => {
     await page.goto("/");

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { ApiFailure } from "@/lib/api";
 import { docUrl } from "@/lib/definitions";
 import { methodologyUrl, pendingStatus } from "@/lib/map";
@@ -87,7 +87,12 @@ export function Table({
 }) {
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${caption}, scrollable`}>
-      <table className="w-full min-w-[34rem] text-left text-sm">
+      {/* Below 640 px each row is a card: the cells take their labels from --h1..--hN (globals.css),
+          so the deciding column is on screen instead of past the edge of a scroll region. */}
+      <table
+        className="stack-table w-full min-w-[34rem] text-left text-sm"
+        style={Object.fromEntries(head.map((h, i) => [`--h${i + 1}`, JSON.stringify(h)])) as CSSProperties}
+      >
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-line">
