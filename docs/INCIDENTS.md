@@ -532,3 +532,49 @@ Format, one entry per drill, newest last:
   once, has more than 4 requests in flight, if identical requests are not shared, or if a 429/5xx is
   not retried exactly once (and a 404 or 422 never).
 
+## The site review's page regenerations throttled the API again, and the pages kept the errors (1 Dec, 21:06Z)
+
+- **Symptom:** `headway-api-5xx` fired (47 in 5 minutes) while the site was being reviewed. For about
+  25 minutes afterwards the line pages (Red, Orange, Green B to E) showed "Data unavailable" in
+  several sections: the failed render was cached and served.
+- **Root cause:** at 21:06:31Z eight line pages were regenerated at once: 144 requests in 3 seconds
+  (16 per page). The Lambda has a reservation (20 then); warm requests took 40 to 100 ms, but 22 of
+  the 97 requests served were cold starts of 1.2 to 1.7 s (a container downloaded a dozen gold tables
+  one after the other on its first request), and each held an execution. 47 requests found none and
+  were answered 503 by Lambda throttling ("The Lambda function is being throttled"). The site's
+  client limits itself to 4 requests per process, but regenerations run in many processes, and a
+  render that had a failure was published like any other (a page cached for 300 s).
+  Lambda `Errors` stayed 0 and the longest request was 1.7 s: nothing was slow or broken, only
+  saturated.
+- **Fix:** the cold download is parallel (`headway_api/cache.py`, 8 workers); the reservation is 50
+  (the validated maximum; ADR-023); the site throws on a transient API failure after its retry
+  (`ApiTransientError`), so Next keeps the last good page, or fails the build, instead of caching an
+  error state. Not deployed: `make deploy` (image and `terraform apply`) is pending.
+- **Guard:** `tests/unit/test_api_cache.py` (parallel, and a failed table falls back to remote reads),
+  `web/test/api.test.tsx` (a 429, 503 or unreachable service throws in strict mode; a 404 or 422 never
+  does). `scripts/load_api.py` at the review's rate (a burst of 144, then 48 requests/s for 20 s): 0
+  errors, p99 137 ms locally; it cannot show Lambda concurrency or S3 latency.
+
+## Elevator outages showed "21 h · 88% cov." and every number said capture had a gap (1 Dec)
+
+- **Symptom:** the elevators page showed 21 h and 88% coverage for every outage longer than a day,
+  while capture was 100%; every popover said "left out: N headways in hours when our own capture had a
+  gap".
+- **Root cause:** `int_hour_flags` flags an hour with fewer than 55 capture minutes as a data outage,
+  and the hour in progress always has fewer. It was therefore an outage hour, left out of every
+  window and counted as our gap. The accessibility coverage was also over a fixed 24 hours, so the
+  night hours with no service counted as missing data (22 service hours, minus the open one, over 24).
+- **Fix:** the hour in progress is not in `int_observation_window` (so it is in no hourly table,
+  window or flag); accessibility coverage is over the timetable's service hours in the window; a
+  whole-window outage reads "all N service hours". Closed hours are unchanged: no metric version
+  changes and no closed day is rebuilt.
+- **Did it contribute to the `headway-arrival-coverage-low` alarm today (14:29 to 15:28 ET)? No.**
+  `ArrivalCoveragePct` is computed by the transform from `int_usable_arrivals` over the last complete
+  local hour, not from hour flags: 64.3, 56.8 and 69.7% at 16:28, 17:28 and 18:28Z (three in a row
+  under 70), then 72.6 at 19:28Z. That is real thin coverage at midday, in line with the 77% arrival
+  coverage SLO that is not met, and unrelated to this bug.
+- **Guard:** dbt unit tests `observation_window_leaves_out_the_hour_in_progress`,
+  `observation_window_keeps_a_complete_latest_hour_and_leaves_out_one_incomplete_feed`,
+  `accessibility_whole_window_outage_equals_the_evaluated_hours`,
+  `accessibility_a_short_history_still_lowers_coverage`.
+

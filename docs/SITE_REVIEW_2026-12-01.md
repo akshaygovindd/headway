@@ -249,3 +249,15 @@ matched it exactly.
 Lighthouse/performance timings, keyboard-only walkthrough beyond axe, screen-reader output,
 Safari/Firefox, the Streamlit app, the 375 px popover for all 154 buttons, and `from == to` in
 the budget form.
+
+## Status after the fixes (2 Dec)
+
+Fixed in the repository, not deployed (`make deploy` and a site deploy are pending): 1 (hour in
+progress, accessibility coverage, "all N service hours"), 2 and 3 (phone tables as cards, wrapping
+nav), 4 (loading is a status region), 5 (incidents grouped by day, heading is line and direction),
+6 (names once, trunk once), 7 (slow zones match by station name: the real cause was platform ids that
+differ by direction), 8 and 9 (quarantine reasons, notes), 10 (forecast note), 11 (unknown station
+message), 12 (`#7d`), 13 (sitemap), 14 (titles, 404). Not done: 15 (HTML weight), 17 (popover buttons
+that cannot be scrolled to, not root-caused), the 04:00 checks question above. New cause found for the
+5xx of the review (INCIDENTS, 1 Dec 21:06Z): page regenerations in parallel, saturated reservation,
+cold starts, and failed renders cached.
