@@ -30,6 +30,8 @@ stable: other documents and code comments cite them as `ADR-NNN`.
 | 023 | Public read-only metric API | Accepted (R4) |
 | 024 | Account Lambda memory cap | Accepted |
 | 025 | Official slow-zone list: a hand-captured snapshot | Accepted (R4, Phase 4.5) |
+| 026 | Dwell correction of bracketed arrivals from our own data | Accepted (R2), amended 2026-11-26 |
+| 027 | Gold is published as validated, immutable releases behind a pointer | Accepted (2026-11-30); built and rehearsed, not deployed |
 
 Template: Status, Context, Decision, Consequences, Revisit when.
 

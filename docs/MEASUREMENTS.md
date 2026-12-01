@@ -682,6 +682,18 @@ better than real ones, the runner is x86_64 and the container arm64, and a runne
 The job also has not run on GitHub: the first `workflow_dispatch` after the role exists is the real
 measurement.
 
+## Forecast-state backfill rehearsal (30 Nov to 1 Dec 2026)
+
+`rebuild_forecast_examples` for 22-29 Nov at metric version 1, on a read-only production copy
+(curated, manifests, closed-day facts v3, the existing forecast state), image built from this branch,
+`docker --memory=3008m --memory-swap=3008m --cpus=1.7`, production environment (R2 and R3 on, R4 off), moto S3,
+nothing written to AWS. Day 22 Nov was written (45,638 examples, both tables), the 14 existing objects of
+23-29 Nov were left alone and are byte-identical to production's; 144 s wall, 1,991 MB resident (66 %
+of 3,008 MB), 2.7 GB of spill. A scheduled run after it: 177 s, 1,920 MB (63.8 %), `tests_failed` 0. The
+decision it serves, the gate dates and the sequence are in
+[DEPLOY](DEPLOY.md#forecast-gate-when-it-can-open-and-the-22-nov-backfill). Local seconds scale by about
+3.4 on Lambda: the call is about 8 minutes against a 15 minute limit.
+
 ## API load and cold start (local, 30 Nov 2026)
 
 `scripts/load_api.py` over a read-only copy of the production gold taken **30 Nov 2026 20:27Z**

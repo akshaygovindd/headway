@@ -686,6 +686,18 @@ See [web/README.md](../web/README.md).
 
 ## Sunday 2026-11-29 deploy runbook (dry run, 2026-11-27)
 
+> **Completed (history, kept as written below).** Executed on 29-30 Nov 2026. The first attempt
+> (image 81c15c1, live 18:38Z) deadlocked and was rolled back at 19:38Z (the note below). The corrected
+> sequence then ran with the fixed image `fbbfdbd`: `rebuild_facts` v3 at 20:56Z (7 days, 158 s, run
+> record `success`) and `rebuild_history` v4 at 21:34Z (330 s, `success`), with the facts and history
+> at v3 and v4 since (22-28 Nov SLO figures equal the manifests). `backfill_manifests` (A2) was run
+> before the capture-completeness figures were corrected in public gold ([MEASUREMENTS](MEASUREMENTS.md#capture-completeness-in-the-public-slo-cause-and-corrected-figures-2026-11-28)).
+> Step D, the Release 3 switch-on, was done on 30 Nov (9 added, 5 changed, 0 destroyed:
+> [Release 3 switch-on record](#release-3-switch-on-record-30-nov)). One failing data test,
+> `capture_slo_matches_manifests`, ran on every run from 29 Nov 21:23Z until its fix (`8a905a0`, image
+> `bd75546`) went live on 30 Nov at 20:35Z; the six scheduled runs since (30 Nov 21:20Z to 1 Dec
+> 02:20Z) have `tests_failed` 0 and take 318 to 463 s. What follows is the plan as it stood on 27-29 Nov.
+
 > **Status after the first attempt (29 Nov), read this first.** Image 81c15c1 was deployed at 18:38Z
 > and every transform run on it timed out (two `rebuild_facts` calls and the 19:20Z scheduled run,
 > [INCIDENTS](INCIDENTS.md#facts-v3-migration-deadlock-after-the-81c15c1-deploy-29-nov)); gold was
@@ -874,12 +886,129 @@ under `state/forecast_*`, `mlflow/`, `models/` stays).
 - *Budget:* $15 per month with alerts at $12 and $15 on the `project=headway` tag; R3 adds a
   weekly job and a few storage prefixes.
 
-**Corrected arrivals, decide before the first service day closes.** `forecast_examples` v1 days
-are written once and never replaced. Examples for four-poll days (27 Nov onwards) are therefore
-frozen uncorrected, while 22-25 Nov are corrected: a bias in whatever trains on them. ADR-026's
-refit trigger is at least three full days of the *post-guard* cadence. The guard went live on 30 Nov 19:21Z (`make deploy` had not shipped the ingest zip: INCIDENTS), so 27-29 Nov and 30 Nov are four-poll data with repeats and the trigger is **not met**: it counts from 1 Dec (the first full UTC day), so the earliest refit is after 3 Dec. The measured cadence before the guard was four polls a minute, about 3.2 distinct, not a uniform 15 s; the spacing guard removes only repeats and the poll 1 sample taken 0.4 s after poll 0, so those days stay comparable with later ones. Either accept that, or bump
-`forecast_state.TABLES` after the refit and run `rebuild_forecast_examples` with the new version
-(it rejects v3 today, and at v1 it skips existing days). Do not run a v1 backfill on Sunday.
+### Forecast gate: when it can open, and the 22 Nov backfill
+
+Reviewed 30 Nov to 1 Dec 2026 against production state (read-only). **Everything here is a plan:
+no `rebuild_forecast_examples` has been invoked; the invoke is yours.**
+
+**How the gate counts (the code, checked on production).**
+- The weekly **training job** is the only thing that evaluates the gate. Per line it counts the
+  service days of the last 56 in `state/forecast_gate_days/metric_version=1/` whose `meets_coverage`
+  is true (the line's arrival coverage that day, both directions, is at least 70 %: sum of
+  `coverage_numerator` over sum of `coverage_denominator` of `agg_actual_deviation_daily`), and the
+  gate passes at **21 such days, at least 3 of them Saturdays or Sundays**. The days need not be
+  consecutive.
+- A day gets its partition from the first scheduled transform run after it **closes** (06:00 local
+  on the next day, 11:00Z in winter) **and** only if it is inside the lookback (7 days:
+  `history.is_covered`). It is **not** limited to days closed after the switch-on: the 16:20Z run of
+  30 Nov wrote 23-29 Nov for both tables (14 objects, 16:28Z). 22 Nov was outside the lookback, so it
+  has no partition. (Earlier text said "only days that close after the switch" and "the first
+  service day closes after the switch": wrong, corrected above.)
+- The public `agg_forecast_gate_status` shows the job's count only after the job has run. Until then
+  it shows `transform_build`'s count over the build's history, which **includes 22 Nov and the open
+  day**: on 1 Dec UTC it says 9 of 21 for Blue, Green-B, Green-E and Mattapan, where the job would count 7.
+- The site's earlier text "earliest 12 Dec" was the export date plus the days still missing (a
+  formula that ignores which days qualify, the 06:00 close and the weekly run); it was removed.
+
+**Qualifying days now** (state for 23-29 Nov; 22 Nov from public gold with the same formula, which the
+rehearsal reproduced exactly):
+
+| Line | Qualifying days 23-29 Nov | Missed | 22 Nov coverage |
+| --- | --- | --- | --- |
+| Blue, Green-B, Green-C, Green-E, Mattapan | 7 | none | 92, 76, 83, 79, 80 % (qualifies) |
+| Green-D | 6 | 24 Nov (67 %) | 82 % (qualifies) |
+| Orange | 7 | none | 65 % (does not) |
+| Red | 4 | 23 Nov (52 %), 25 Nov (60 %), 27 Nov (66 %) | 13 % (does not) |
+
+**Earliest dates.** Counting forward from the 30 Nov service day and **assuming every later day
+qualifies** (one miss moves a line by a day; the 3-weekend-day condition is met long before). The 21st
+qualifying day closes the next morning; the weekly run is Monday 06:00 UTC; a manual run
+(`workflow_dispatch` or a Lambda invoke) can follow the close.
+
+| Lines | 21st day without a backfill | First weekly run | 21st day with the 22 Nov backfill | First weekly run |
+| --- | --- | --- | --- | --- |
+| Blue, Green-B, Green-C, Green-E, Mattapan | Sun 13 Dec (closes Mon 14 Dec 11:00Z) | **Mon 21 Dec** | **Sat 12 Dec** (closes Sun 13 Dec 11:00Z) | **Mon 14 Dec** |
+| Green-D | Mon 14 Dec | Mon 21 Dec | Sun 13 Dec | Mon 21 Dec |
+| Orange | Sun 13 Dec | Mon 21 Dec | Sun 13 Dec (22 Nov does not qualify) | Mon 21 Dec |
+| Red | Wed 16 Dec | Mon 21 Dec | Wed 16 Dec | Mon 21 Dec |
+
+"12 Dec" is therefore the service date of five lines' 21st day **if** the backfill is run **and** every
+day from 30 Nov to 12 Dec qualifies; the gate can first be evaluated on **Mon 14 Dec**, and for the
+other lines on Mon 21 Dec. Red qualified on 4 of its first 7 days: at that rate 17 more qualifying days
+take about 30 days, so mid-January is the realistic date for Red, not 16 Dec.
+
+**The training Lambda cannot do those runs.** The production volume is 101,000 examples a day (710,000
+for 23-29 Nov). The Lambda holds about 1.8 million
+([MEASUREMENTS](MEASUREMENTS.md#training-memory-under-the-3008-mb-account-cap-2026-11-28)): the
+Monday 7 Dec window (14 days, about 1.4 million) fits; **the Monday 14 Dec window (20 days, about 2.0
+million) does not**, and that is the first run that can pass the gate. Training must run on
+`training_host = "github_actions"` before then ([TRAINING_GITHUB_ACTIONS](TRAINING_GITHUB_ACTIONS.md)).
+Shortening `TRAIN_WINDOW_DAYS` is not a way out: the gate counts days inside the window, so a window
+under 21 days can never pass.
+
+**The decision: backfill 22 Nov or not.** 22 Nov is the only day that is missing, and it is outside the
+7-day lookback, so only `rebuild_forecast_examples` can write it (cap 14 days, `from` 2026-11-22).
+The v1 partitions of 23-29 Nov are already written and cannot be replaced (a v1 call leaves them).
+Their arrivals are of three kinds (ADR-026): 22-25 Nov observed about once a minute, corrected
+for dwell; 26 Nov mixed; 27-29 Nov four polls a minute, uncorrected (and from 30 Nov 19:21Z three polls,
+uncorrected until a refit has at least three full post-guard days: 1-3 Dec, so 4 Dec at the earliest).
+
+| Option | What it does | Gate | Bias in the training targets | Cost and risk |
+| --- | --- | --- | --- | --- |
+| **A. No backfill** | the gate counts 23 Nov onward | every line opens Mon 21 Dec at the earliest | none added; 23-25 Nov (corrected) and 27-29 Nov (uncorrected) are already mixed in v1 | none; but the public status (9 days) and the job (7) disagree until the first training run |
+| **B. Backfill 22 Nov at v1 (recommended)** | writes the one missing day (45,638 examples, a partial day: capture began 11:35 local) | five lines open Mon 14 Dec, a week earlier; Orange and Red unchanged | one more day of the corrected regime, the same kind as 23-25 Nov; see below | one invoke, rehearsed: below. Fails safe: nothing is written until the end, an existing day is never rewritten |
+| **C. Wait for a refit, bump to v2, backfill all** | all days rebuilt with one definition | same dates as B if the v2 backfill (22 Nov to 12 Dec, two calls of at most 14 days) is done by 13 Dec | none from regimes, if the refit covers the three-poll cadence | a code change in `forecast_state`, `ml` and the training job, a refit validated on later days, a rehearsal per call; may miss 14 Dec; the refit cannot start before 4 Dec |
+| D. Backfill the gate days only | counts the day without its examples | the same as B | a line would pass on days the model cannot train on | rejected: the gate and the examples must agree |
+
+**Bias, estimated, not measured on the targets.** From the held-out comparison with LAMP (ADR-026,
+[VALIDATION](VALIDATION.md)): the median bias of bracketed stops is +12.4 s uncorrected and -3.8 s
+corrected at one-minute sampling, and +2.9 s uncorrected at four polls a minute (856 stops, four
+hours). The two regimes therefore differ by about 7 s on bracketed stops, which are about a quarter
+of stops (76 % of scored rows are observed stops and unchanged): about 1.6 s on the average target of
+a day in the other regime, against forecast errors of tens of seconds. Observed arrivals are the same
+in all regimes. It is a systematic offset between days, not noise, and the model has no feature for the
+regime. B adds a fourth corrected-regime day to the three already persisted (23-25 Nov), which does not
+change the kind of mixing v1 already has.
+
+**Recommendation: B.** It moves five of the eight lines a week earlier, makes the job's count agree
+with the page, costs one invoke, and does not make the already-frozen mix worse in kind. C is the
+better definition and the worse schedule: do it when the refit exists, as a v2 that replaces v1 for training,
+without holding the gate for it. Red and Orange are not helped by B (22 Nov does not qualify for them).
+
+**Rehearsal of B** (30 Nov to 1 Dec, read-only production copy of curated, manifests, closed-day facts
+v3 and the existing forecast state; image built from this branch; `docker --memory=3008m --memory-swap=3008m --cpus=1.7`,
+disk-backed `/tmp`, production environment with R2 and R3 on and R4 off; moto S3, nothing written to AWS;
+`scripts/measure_transform.py` with the event
+`{"task":"rebuild_forecast_examples","from":"2026-11-22","to":"2026-11-29","metric_version":1}`
+then a scheduled run):
+
+| Invocation | Result | Wall (local) | Peak resident | Notes |
+| --- | --- | --- | --- | --- |
+| `rebuild_forecast_examples` 22-29 Nov v1 | `written`: 22 Nov in both tables; `existing`: 14 | 144 s | 1,991 MB (66 % of 3,008) | 2.7 GB of spill (10 GB ephemeral); 23-29 Nov objects byte-identical to production's |
+| next scheduled run | `tests_failed` 0 | 177 s | 1,920 MB (63.8 %) | the MotherDuck publish failed only because the rehearsal has no token |
+
+The written day: 45,638 examples; coverage by line 76 % Green-B, 79 Green-E, 80 Mattapan, 13 Red, 65 Orange,
+92 Blue, 83 Green-C, 82 Green-D, the same figures as the public gold. Scaled by the usual factor of about
+3.4 the call is about 8 minutes on Lambda against the 15 minute limit: inside it, with less margin than a
+scheduled run. A scheduled run that holds the transform lock makes the call return `{"skipped":"locked"}`;
+a call that holds it makes the next scheduled run skip: invoke right after a :20 run has finished (about
+:28 now; those runs take 5 to 8 minutes) and the call has about 45 minutes.
+
+**Sequence.**
+1. Decide A or B (recommended B) by Tuesday 1 Dec. B: wait for a :20 run to finish, then
+   `aws lambda invoke --function-name headway-transform --cli-read-timeout 930 --cli-binary-format raw-in-base64-out --payload '{"task":"rebuild_forecast_examples","from":"2026-11-22","to":"2026-11-29","metric_version":1}' out.json`.
+   Check `written` lists 2026-11-22 for both tables and `existing` is 14 or more; `aws s3 ls
+   s3://<raw>/state/forecast_gate_days/metric_version=1/` shows 2026-11-22; the next scheduled run is clean.
+   If the call times out nothing is written and A stands.
+2. Mon 7 Dec 06:00Z: the Lambda's first run (about 1.4 million examples) fits and returns
+   `baselines_only`; read the Lambda's log (the run record `models/forecast/last_run.json` exists only
+   once the training branch is deployed).
+3. From 4 Dec (three full post-guard days): the ADR-026 refit decision; do not hold the gate for it.
+4. **Before Mon 14 Dec 06:00Z:** `training_host = "github_actions"` deployed and one manual
+   `gh workflow run train.yml` completed, so that the 14 Dec run is not an out-of-memory failure.
+5. Sun 13 Dec 11:20Z: the first transform run after 12 Dec closes persists it. Mon 14 Dec 06:00Z: the first
+   weekly run that can pass the gate for Blue, Green-B, Green-C, Green-E and Mattapan (with B and every day
+   qualifying); read the gate status and `models/forecast/latest.json` afterwards.
 
 ### Order, in one list (corrected after 29 Nov)
 

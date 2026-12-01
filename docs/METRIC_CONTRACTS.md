@@ -281,4 +281,4 @@ configuration. **Changing a definition means changing the code, this file and th
 - **Coverage rule:** `n_<method> / n_trips`; withheld under 50 %.
 - **Window:** the next hour; backtest folds of one week.
 - **Version:** none for the table; the model has its own registry version (`models/forecast/v<N>`), and the examples are persisted as `forecast_examples` v1.
-- **Limitations:** errors are against reconstructed arrivals, so they include that error; experimental and not running in production ([STATUS](STATUS.md)).
+- **Limitations:** errors are against reconstructed arrivals, so they include that error; experimental: running in production since 30 Nov as baselines only, with no model and no line past the gate ([STATUS](STATUS.md)).

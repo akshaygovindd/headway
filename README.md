@@ -133,25 +133,31 @@ Reported per criterion; additional checks are separate and are not counted among
 | --- | --- | --- | --- |
 | 1 | A1-A12 (`make acceptance`) | 11 PASS, 1 MANUAL (A8, the deploy walkthrough, recorded by hand), 0 FAIL; signed off 26 Nov | [DEPLOY](docs/DEPLOY.md#release-sign-offs) |
 | 2 | B1-B12 (`make acceptance-r2`) | 12 PASS, signed off 29 Nov. Additional checks X1-X5 are not criteria: X1 (transform success at least 99 %) was 98.6 % at sign-off | [DEPLOY](docs/DEPLOY.md#release-2-sign-off-record-29-nov) |
-| 3 | C1-C13 (`make acceptance-r3`) | not signed off; Release 3 is not switched on | [DEPLOY](docs/DEPLOY.md#release-sign-offs) |
+| 3 | C1-C13 (`make acceptance-r3`) | not signed off; Release 3 was switched on in production on 30 Nov (9 added, 5 changed, 0 destroyed) | [DEPLOY](docs/DEPLOY.md#release-sign-offs) |
 | 4 | none defined | go-live checklist only; not deployed | [DEPLOY](docs/DEPLOY.md#release-4-switch-public-metric-api-off-by-default) |
 
-Known open items on 30 Nov: the dbt test `capture_slo_matches_manifests` has failed on every run
-since 29 Nov 21:23Z (fix in the repository, not deployed; gold is still exported); the
-alert-versus-reality hand check is pending.
+Known open items on 30 Nov: the alert-versus-reality hand check is pending; the first weekly
+training run that can pass the forecast gate is Mon 14 Dec at the earliest and the training Lambda
+cannot hold that window ([DEPLOY](docs/DEPLOY.md#forecast-gate-when-it-can-open-and-the-22-nov-backfill)).
+The dbt test `capture_slo_matches_manifests` that failed from 29 Nov 21:23Z is fixed and deployed (image
+`bd75546`, live 30 Nov 20:35Z); the six runs since have `tests_failed` 0.
 
 ## Experimental
 
-Built and tested, **not switched on in production** (Release 3 is off), and not needed by anything
-above. Status per item in [docs/STATUS.md](docs/STATUS.md#experimental).
+Not needed by anything above, and not validated. The Release 3 parts (forecast, incidents, alert
+matching, weather comparison) are **switched on in production since 30 Nov** and publish to gold;
+the rest is built and tested only. Status per item in [docs/STATUS.md](docs/STATUS.md#experimental).
 
 - **Next-hour delay forecast.** A line trains only after a data gate: per line, at least 21 service
   days with coverage of 70 % or more, of which at least 3 are Saturdays or Sundays (the days need not
   be consecutive; the model's margin over the baselines is reported, not a condition). No line has
-  passed it ([METRICS](docs/METRICS.md)).
-- **Weekly training on GitHub Actions.** The training Lambda cannot hold a real 56-day window; the
-  workflow, its OIDC role and run record are built and measured on synthetic data, not deployed.
-- **Incident detection, alert matching, weather comparison.** Built; the alert hand check is pending.
+  passed it: 7 days of 21 are counted (Red 4), the gate can first be evaluated on Mon 14 Dec, and
+  only the baselines are published ([DEPLOY](docs/DEPLOY.md#forecast-gate-when-it-can-open-and-the-22-nov-backfill)).
+- **Weekly training on GitHub Actions.** The training Lambda (deployed, never run) cannot hold the
+  window of 14 Dec or a real 56-day window; the workflow, its OIDC role and run record are built and
+  measured on synthetic data, not deployed.
+- **Incident detection, alert matching, weather comparison.** Running in production, not validated;
+  the alert hand check is pending.
 - **Alert classifier.** A pilot on 50 hand labels; nothing depends on it ([ALERT_CLASSIFIER](docs/ALERT_CLASSIFIER.md)).
 - **AI analyst and LLM incident summaries.** Five read-only tools over gold; tested with scripted
   models, the evaluation with a real key has not been run. Without a key the analyst serves cached
