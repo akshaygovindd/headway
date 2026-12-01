@@ -1565,6 +1565,22 @@
       "title": "Duplicate Deliveries",
       "type": "integer"
      },
+     "quarantined_invalid_coordinates": {
+      "title": "Quarantined Invalid Coordinates",
+      "type": "integer"
+     },
+     "quarantined_missing_trip_id": {
+      "title": "Quarantined Missing Trip Id",
+      "type": "integer"
+     },
+     "quarantined_other": {
+      "title": "Quarantined Other",
+      "type": "integer"
+     },
+     "quarantined_protobuf_parse_error": {
+      "title": "Quarantined Protobuf Parse Error",
+      "type": "integer"
+     },
      "quarantined_records": {
       "title": "Quarantined Records",
       "type": "integer"
@@ -1593,6 +1609,10 @@
      "vehicle_polls_error",
      "duplicate_deliveries",
      "quarantined_records",
+     "quarantined_invalid_coordinates",
+     "quarantined_missing_trip_id",
+     "quarantined_protobuf_parse_error",
+     "quarantined_other",
      "trip_update_failures"
     ],
     "title": "HealthDay",

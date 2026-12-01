@@ -224,6 +224,10 @@ class HealthDay(Row):
     vehicle_polls_error: int
     duplicate_deliveries: int
     quarantined_records: int
+    quarantined_invalid_coordinates: int
+    quarantined_missing_trip_id: int
+    quarantined_protobuf_parse_error: int
+    quarantined_other: int
     trip_update_failures: int
 
 

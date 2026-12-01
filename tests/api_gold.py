@@ -627,6 +627,8 @@ def build(base: Path, exported_at: str = EXPORTED_AT, shift: float = 0.0) -> str
         "agg_pipeline_health": (
             f"select timestamptz '{DAY} 10:00:00-05' scheduled_at, 1 vehicle_polls_ok,"
             " 0 vehicle_polls_error, 0 duplicate_delivery_count, 3 quarantine_total,"
+            " 2 quarantine_invalid_coordinates, 0 quarantine_missing_trip_id,"
+            " 0 quarantine_protobuf_parse_error, 1 quarantine_other,"
             " 'ok' trip_updates_status"
         ),
     }

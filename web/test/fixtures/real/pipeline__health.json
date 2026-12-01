@@ -12,6 +12,10 @@
     {
      "date": "2026-11-22",
      "duplicate_deliveries": 4,
+     "quarantined_invalid_coordinates": 0,
+     "quarantined_missing_trip_id": 0,
+     "quarantined_other": 11,
+     "quarantined_protobuf_parse_error": 0,
      "quarantined_records": 11,
      "runs": 747,
      "trip_update_failures": 0,
@@ -21,6 +25,10 @@
     {
      "date": "2026-11-23",
      "duplicate_deliveries": 0,
+     "quarantined_invalid_coordinates": 0,
+     "quarantined_missing_trip_id": 0,
+     "quarantined_other": 36,
+     "quarantined_protobuf_parse_error": 0,
      "quarantined_records": 36,
      "runs": 1440,
      "trip_update_failures": 0,
@@ -30,6 +38,10 @@
     {
      "date": "2026-11-24",
      "duplicate_deliveries": 0,
+     "quarantined_invalid_coordinates": 0,
+     "quarantined_missing_trip_id": 0,
+     "quarantined_other": 312,
+     "quarantined_protobuf_parse_error": 0,
      "quarantined_records": 312,
      "runs": 1440,
      "trip_update_failures": 0,
@@ -39,6 +51,10 @@
     {
      "date": "2026-11-25",
      "duplicate_deliveries": 0,
+     "quarantined_invalid_coordinates": 0,
+     "quarantined_missing_trip_id": 0,
+     "quarantined_other": 48,
+     "quarantined_protobuf_parse_error": 0,
      "quarantined_records": 48,
      "runs": 1440,
      "trip_update_failures": 0,
@@ -48,6 +64,10 @@
     {
      "date": "2026-11-26",
      "duplicate_deliveries": 0,
+     "quarantined_invalid_coordinates": 0,
+     "quarantined_missing_trip_id": 0,
+     "quarantined_other": 161,
+     "quarantined_protobuf_parse_error": 0,
      "quarantined_records": 161,
      "runs": 1360,
      "trip_update_failures": 0,
@@ -75,7 +95,7 @@
    "run_id": null,
    "served_from": "remote",
    "sql": [
-    "with t as (select cast(scheduled_at at time zone 'America/New_York' as date) as d, * from read_parquet('<gold_snapshot>/gold/agg_pipeline_health.parquet')) select strftime(d, '%Y-%m-%d') as date, count(*) as runs, sum(vehicle_polls_ok) as vehicle_polls_ok, sum(vehicle_polls_error) as vehicle_polls_error, sum(duplicate_delivery_count) as duplicate_deliveries, sum(quarantine_total) as quarantined_records, count(*) filter (where trip_updates_status <> 'ok') as trip_update_failures from t where d > (select max(d) from t) - 7 group by d order by d limit 501"
+    "with t as (select cast(scheduled_at at time zone 'America/New_York' as date) as d, * from read_parquet('<gold_snapshot>/gold/agg_pipeline_health.parquet')) select strftime(d, '%Y-%m-%d') as date, count(*) as runs, sum(vehicle_polls_ok) as vehicle_polls_ok, sum(vehicle_polls_error) as vehicle_polls_error, sum(duplicate_delivery_count) as duplicate_deliveries, sum(quarantine_total) as quarantined_records, sum(quarantine_invalid_coordinates) as quarantined_invalid_coordinates, sum(quarantine_missing_trip_id) as quarantined_missing_trip_id, sum(quarantine_protobuf_parse_error) as quarantined_protobuf_parse_error, sum(quarantine_other) as quarantined_other, count(*) filter (where trip_updates_status <> 'ok') as trip_update_failures from t where d > (select max(d) from t) - 7 group by d order by d limit 501"
    ],
    "tables": [
     "agg_pipeline_health"

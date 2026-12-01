@@ -193,6 +193,10 @@ export type HealthDay = {
   vehicle_polls_error: number;
   duplicate_deliveries: number;
   quarantined_records: number;
+  quarantined_invalid_coordinates: number;
+  quarantined_missing_trip_id: number;
+  quarantined_protobuf_parse_error: number;
+  quarantined_other: number;
   trip_update_failures: number;
 };
 

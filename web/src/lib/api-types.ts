@@ -850,6 +850,14 @@ export interface components {
             date: string;
             /** Duplicate Deliveries */
             duplicate_deliveries: number;
+            /** Quarantined Invalid Coordinates */
+            quarantined_invalid_coordinates: number;
+            /** Quarantined Missing Trip Id */
+            quarantined_missing_trip_id: number;
+            /** Quarantined Other */
+            quarantined_other: number;
+            /** Quarantined Protobuf Parse Error */
+            quarantined_protobuf_parse_error: number;
             /** Quarantined Records */
             quarantined_records: number;
             /** Runs */

@@ -159,6 +159,11 @@ def test_forecast_withholds_methods_below_half_coverage(client: TestClient) -> N
 def test_slo_health_metrics_meta(client: TestClient) -> None:
     assert client.get("/v1/slo").json()["data"]["slos"][0]["slo_name"] == "transform_success"
     assert client.get("/v1/pipeline/health?days=3").json()["data"]["daily"][0]["runs"] == 1
+    day = client.get("/v1/pipeline/health?days=3").json()["data"]["daily"][0]
+    # the total and its reasons: the pipeline page shows why records were quarantined
+    assert day["quarantined_records"] == 3
+    assert day["quarantined_invalid_coordinates"] == 2 and day["quarantined_other"] == 1
+    assert day["quarantined_missing_trip_id"] == 0 and day["quarantined_protobuf_parse_error"] == 0
     metrics = client.get("/v1/metrics").json()["data"]
     assert any(m["name"] == "on_time_pct" and "#7-actual" in m["metrics_md"] for m in metrics)
     meta = client.get("/v1/meta").json()["data"]

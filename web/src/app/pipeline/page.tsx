@@ -6,6 +6,7 @@ import { sloTitle } from "@/lib/definitions";
 import { formatNumber } from "@/lib/map";
 import { OwnMetric } from "@/components/trust";
 import { capturePct } from "@/lib/heartbeat";
+import { quarantineReasons } from "@/lib/health-days";
 import type { HealthData, HeartbeatData, SloData } from "@/lib/types";
 
 export const revalidate = 300;
@@ -66,11 +67,17 @@ export default async function PipelinePage() {
                   <Td>{d.vehicle_polls_error} of {d.vehicle_polls_ok + d.vehicle_polls_error}</Td>
                   <Td>{d.trip_update_failures} of {d.runs}</Td>
                   <Td>{d.duplicate_deliveries}</Td>
-                  <Td>{formatNumber(d.quarantined_records)}</Td>
+                  <Td>
+                    {formatNumber(d.quarantined_records)}
+                    {quarantineReasons(d).length ? <span className="block text-xs text-muted" data-testid="quarantine-reasons">{quarantineReasons(d).join(", ")}</span> : null}
+                  </Td>
                 </tr>
               ))}
             </Table>
           )}
+          <p className="mt-2 text-sm text-muted" data-testid="pipeline-notes">
+            Quarantined records failed validation and are kept aside with the reason, never dropped silently. Rejecting is the pipeline working: on 30 November, 1,366 of the 1,557 were shuttle-bus positions reported in New York and Newark, far outside the Boston area, and the rest were Green Line B predictions more than six hours old. &quot;Vehicle polls failed&quot; counts polls, not runs, so its denominator follows how often vehicles were polled (once a minute at first, about three times a minute since 30 November).
+          </p>
         </Card>
       </div>
     </>
