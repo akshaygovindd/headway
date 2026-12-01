@@ -8,6 +8,8 @@ import pytest
 from streamlit.testing.v1 import AppTest
 from withheld import rendered_text
 
+from headway_mcp.client import InProcessMcp
+from headway_mcp.tools import Tools
 from lib import analyst
 
 APP = Path(__file__).resolve().parents[1]
@@ -62,16 +64,21 @@ def test_without_a_key_only_the_cached_examples_show(
     assert not at.text_input and not at.button
 
 
+def _fixture_value(root: Path) -> float:
+    """The figure the tool returns for CALL on this export, so the fake answer cannot drift."""
+    result = InProcessMcp(Tools(f"file://{root}")).call("get_line_reliability", CALL)
+    return float(result["rows"][0][CALL["metric"]])
+
+
 def test_with_a_key_a_verified_answer_shows_badge_and_provenance(
     export_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        analyst, "make_client", lambda key: FakeChat("Red's median deviation was 3 s.")
-    )
+    answer = f"Red's median deviation was {_fixture_value(export_root):g} s."
+    monkeypatch.setattr(analyst, "make_client", lambda key: FakeChat(answer))
     at = _ask(_run(export_root, monkeypatch, "k"), "How is Red?")
     text = rendered_text(at)
     assert "verified: every number" in text
-    assert "Red's median deviation was 3 s." in text
+    assert answer in text
     for label in ("Metric definition", "Comparison period", "Coverage", "Freshness"):
         assert label in text
     assert any("select" in c.value for c in at.code)  # the SQL, in the sources expander

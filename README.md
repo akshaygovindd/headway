@@ -169,7 +169,7 @@ the rest is built and tested only. Status per item in [docs/STATUS.md](docs/STAT
 ```sh
 make demo         # replay the bundled one-hour Boston sample, build the marts, start the app (no AWS account)
 make check        # lint, types, unit tests
-scripts/prepush.sh # make check and make e2e in a clean checkout, as CI runs them (see CONTRIBUTING.md)
+scripts/prepush.sh # make check, make e2e, make app-test and the web checks in a clean checkout, as CI runs them (see CONTRIBUTING.md)
 make app-test     # Streamlit page and policy tests
 make acceptance   # PASS / FAIL / MANUAL for the Release 1 acceptance tests (reads public data and read-only AWS)
 make validate     # compare reconstructed arrivals with MBTA LAMP (see docs/VALIDATION.md)

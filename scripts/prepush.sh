@@ -6,16 +6,17 @@
 # that exists only on this machine can make it pass: uncommitted or ignored files, a stale venv or
 # dbt_packages, the checkout's absolute path. Commit first; uncommitted changes are not tested.
 #
-#   scripts/prepush.sh              # make check, make e2e, then the web checks
+#   scripts/prepush.sh              # make check, make e2e, make app-test, then the web checks
 #   scripts/prepush.sh check        # only one of them
 #   scripts/prepush.sh e2e
+#   scripts/prepush.sh app-test     # the Streamlit app tests (CI job app-test)
 #   scripts/prepush.sh web          # npm ci; lint, typecheck, contracts:check, fixtures:check,
 #                                   # api-types:check, unit tests (not the Next build or Playwright)
 #   ln -s ../../scripts/prepush.sh .git/hooks/pre-push   # run it on every push
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
-targets=("${@:-check e2e web}")
+targets=("${@:-check e2e app-test web}")
 # shellcheck disable=SC2206
 targets=(${targets[@]})
 
@@ -46,6 +47,9 @@ for target in "${targets[@]}"; do
       && npm run contracts:check && npm run fixtures:check && npm run api-types:check \
       && npm test)
     continue
+  fi
+  if [ "$target" = app-test ]; then
+    uv sync --frozen --group app   # the app group is not in the default sync
   fi
   echo "prepush: make $target ($(git -C "$root" rev-parse --short HEAD), clean checkout)"
   make "$target"
