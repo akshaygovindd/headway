@@ -64,10 +64,12 @@ def test_it_is_skipped_until_the_role_exists_and_cannot_overlap_itself() -> None
 
 def test_it_runs_the_same_training_code_and_records_a_failure() -> None:
     runs = [s.get("run", "") for s in steps()]
-    assert any("python -m headway_ml.train_job" in r and "--record-failure" not in r for r in runs)
-    failure = next(s for s in steps() if "--record-failure" in s.get("run", ""))
+    assert any("python -m headway_ml.train_job" in r for r in runs)
+    failure = next(s for s in steps() if "record_train_failure.py" in s.get("run", ""))
     assert failure["if"] == "${{ failure() }}"
-    assert any("uv sync --project ml --frozen" in r for r in runs)  # the ml lockfile, as the image
+    assert "headway_ml" not in failure["run"]  # it must not need what may have failed to import
+    assert any("uv sync --frozen" in r for r in runs)  # ml/uv.lock, as the image
+    assert workflow()["defaults"]["run"]["working-directory"] == "ml"
 
 
 def test_it_sets_no_gate_or_sampling_override() -> None:

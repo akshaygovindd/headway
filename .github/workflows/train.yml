@@ -30,6 +30,13 @@ permissions:
   contents: read
   id-token: write
 
+# The ml package lives in ml/ and is not installed (package = false; the Lambda image copies
+# ml/headway_ml next to the dependencies): `python -m headway_ml...` finds it only with ml/ as the
+# working directory. The first run failed with ModuleNotFoundError from the repository root.
+defaults:
+  run:
+    working-directory: ml
+
 jobs:
   train:
     if: ${{ vars.AWS_TRAIN_ROLE_ARN != '' }}
@@ -55,14 +62,13 @@ jobs:
           aws-region: us-east-1
           role-session-name: headway-train-${{ github.run_id }}
       - name: Install the training environment
-        run: uv sync --project ml --frozen
+        run: uv sync --frozen
       - name: Train
         # GNU time prints "Maximum resident set size" in the log: the real peak on a real runner.
-        run: /usr/bin/time -v uv run --project ml python -m headway_ml.train_job
+        run: /usr/bin/time -v uv run python -m headway_ml.train_job
       # The job's own run record is written by train_job; when the process was killed (out of
-      # memory) or never started, this writes the failed one the alarm reads.
+      # memory), never started or could not import, this writes the failed one the alarm reads. It
+      # needs only python3 and the runner's AWS CLI, not the training environment.
       - name: Record the failure
         if: ${{ failure() }}
-        run: >-
-          uv run --project ml python -m headway_ml.train_job
-          --record-failure "workflow run ${{ github.run_id }} failed before it wrote a record"
+        run: python3 scripts/record_train_failure.py "workflow run ${{ github.run_id }} failed before it wrote a record"

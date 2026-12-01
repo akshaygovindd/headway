@@ -490,3 +490,22 @@ Format, one entry per drill, newest last:
   runner for the analyst's examples (autoload on, network and `HOME` available; the step never fails the
   run): unchanged by this fix.
 
+## First run of the training workflow: no login, and no `headway_ml` (1 Dec)
+
+- **Symptom:** run 46692358890 of `.github/workflows/train.yml` failed. The log shows two faults:
+  `configure-aws-credentials` was refused (`Not authorized to perform sts:AssumeRoleWithWebIdentity`),
+  so the install and train steps never ran; and "Record the failure" died with
+  `ModuleNotFoundError: No module named 'headway_ml'`, so no failed run record was written.
+- **Root cause:** (1) the workflow ran `python -m headway_ml.train_job` from the repository root;
+  the ml project has `package = false`, so the package is importable only from `ml/` (the Lambda
+  image copies it next to the dependencies). The training step would have failed the same way.
+  The failure step also depended on that import. (2) The login: the deployed role trusts
+  `repo:akshaygovindd/headway:ref:refs/heads/main`, but the repository has
+  `use_immutable_subject: true` (`sub_claim_prefix` `repo:akshaygovindd@97725846/headway@1466700770`),
+  so the token's subject probably differs. Not yet confirmed from a token or fixed: open.
+- **Fix:** the workflow's default working directory is `ml/`; the failure step is
+  `ml/scripts/record_train_failure.py`, standard library and the runner's AWS CLI only, and it warns
+  instead of failing when it has no credentials.
+- **Guard:** `tests/unit/test_train_workflow_clean_clone.py` runs the workflow's install and train
+  commands (`--help`) in a clean clone, and the failure script with a fake AWS CLI.
+
