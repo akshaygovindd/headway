@@ -38,3 +38,8 @@ export function dayMonthET(iso: string | null | undefined, plusDays = 0): string
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? null : dayMonth.format(new Date(d.getTime() + plusDays * 86400000));
 }
+
+/** "Tue, Dec 1": the Eastern day of an instant, for grouping a list by day. */
+export function dayLabelET(iso: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
+}

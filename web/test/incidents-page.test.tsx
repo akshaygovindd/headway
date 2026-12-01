@@ -22,12 +22,32 @@ describe("incidents page", () => {
 
   it("lists measured incidents first and folds the low-coverage ones into a closed section", async () => {
     await page();
-    const open = within(screen.getByRole("list", { name: "Incidents" }));
+    const open = within(screen.getByTestId("incident-days"));
     expect(open.queryAllByTestId("incident-withheld")).toHaveLength(0); // nothing withheld in the main list
     const fold = screen.getByTestId("low-coverage-incidents");
     expect(fold).not.toHaveAttribute("open");
     expect(fold.querySelector("summary")).toHaveTextContent(/\d+ incidents? with too little data to measure/);
     expect(within(fold).getAllByTestId("incident-withheld").length).toBeGreaterThan(0);
     expect(fold).toHaveTextContent(/under half of the service/);
+  });
+});
+
+describe("incident headings and grouping", () => {
+  it("groups by day with the newest days open and the rest closed", async () => {
+    await page();
+    const days = screen.getAllByTestId("incident-day");
+    expect(days.length).toBeGreaterThan(0);
+    days.forEach((d, n) => (n < 2 ? expect(d).toHaveAttribute("open") : expect(d).not.toHaveAttribute("open")));
+    for (const d of days) expect(d.querySelector("summary h2")?.textContent).toMatch(/^\w{3}, \w{3} \d+$/);
+  });
+
+  it("has a heading that is only the line and direction, with the times in text beside it", async () => {
+    await page();
+    const items = screen.getAllByRole("heading", { level: 3 }).filter((h) => h.closest("[data-testid=incident-days]"));
+    expect(items.length).toBeGreaterThan(0);
+    for (const h of items) {
+      expect(h.textContent).toMatch(/^[A-Za-z-]+( ?Direction \d)?$/); // no times, no chips, no "Open" run into it
+      expect(h.textContent).not.toMatch(/\d{4}|Open/);
+    }
   });
 });

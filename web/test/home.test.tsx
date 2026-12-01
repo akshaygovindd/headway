@@ -162,7 +162,7 @@ describe("data outages are never incidents", () => {
     }));
     const page = PAGES.find((p) => p.name === "/incidents")!;
     render(await shell(await page.load()));
-    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(3); // i1, i2, i3 only
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(3); // i1, i2, i3 only (an incident is an h3 under its day)
   });
 
   it("the incidents fixture is internally consistent: evaluated plus outage hours fit the span", async () => {

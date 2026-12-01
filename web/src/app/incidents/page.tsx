@@ -7,6 +7,7 @@ import { realIncidents } from "@/lib/site-data";
 import { getApi } from "@/lib/api";
 import type { CsvSpec } from "@/lib/csv";
 import { shown } from "@/lib/map";
+import { byDay, OPEN_DAYS } from "@/lib/incident-days";
 import { dateTimeET } from "@/lib/time";
 import type { IncidentsData } from "@/lib/types";
 
@@ -46,15 +47,17 @@ function IncidentItem({ i }: { i: IncidentsData["incidents"][number] }) {
   const summaryOk = shown({ value: 1, coverage_pct: i.coverage_pct }).kind === "value";
   return (
     <li className="rounded-lg border border-line bg-card p-4">
-      <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+      {/* The heading is the line and direction only: the times and chips beside it were part of the
+          heading text, run together without separators in the outline. */}
+      <h3 className="text-lg font-semibold">
         <LineLink line={i.line} />
-        {i.direction_id != null ? <span className="text-sm font-normal text-muted">Direction {i.direction_id}</span> : null}
-        <span className="text-sm font-normal text-muted">
-          {when(i.start_ts)} to {when(i.end_ts)}
-        </span>
+        {i.direction_id != null ? <span className="ml-2 text-sm font-normal text-muted">Direction {i.direction_id}</span> : null}
+      </h3>
+      <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+        <span>{when(i.start_ts)} to {when(i.end_ts)}</span>
         {i.is_open ? <DisruptionChip open label="Open" /> : null}
         <OutageLabel hours={i.n_outage_hours_inside} />
-      </h2>
+      </p>
       {summaryOk ? (
         <>
           <p className="mt-2 text-sm">
@@ -100,11 +103,21 @@ export default async function IncidentsPage() {
         <p className="mb-4">
           <CsvButton spec={csvFor(list, r.body.freshness.exported_at)} filename="headway-incidents.csv" />
         </p>
-        <ul className="grid gap-4" aria-label="Incidents">
-          {measured.map((i) => (
-            <IncidentItem key={i.incident_id} i={i} />
+        <div className="grid gap-4" data-testid="incident-days">
+          {byDay(measured).map(([day, items], n) => (
+            <details key={day} open={n < OPEN_DAYS} className="rounded-lg border border-line p-4" data-testid="incident-day">
+              <summary className="cursor-pointer">
+                <h2 className="inline text-lg font-semibold">{day}</h2>
+                <span className="ml-2 text-sm text-muted">{items.length} {items.length === 1 ? "incident" : "incidents"}</span>
+              </summary>
+              <ul className="mt-3 grid gap-4" aria-label={`Incidents, ${day}`}>
+                {items.map((i) => (
+                  <IncidentItem key={i.incident_id} i={i} />
+                ))}
+              </ul>
+            </details>
           ))}
-        </ul>
+        </div>
         {thin.length ? (
           <details className="mt-6 rounded-lg border border-line p-4" data-testid="low-coverage-incidents">
             <summary className="cursor-pointer font-semibold">

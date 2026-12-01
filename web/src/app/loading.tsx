@@ -1,11 +1,7 @@
 import { Skeleton } from "@/components/ui";
 
+// A role="status" region, not a heading: the streamed HTML of every page used to start with an h1
+// "Loading" ahead of the page's own h1, which is what a crawler or a reader without JavaScript saw.
 export default function Loading() {
-  // A page that is still streaming has no heading of its own yet; keep exactly one h1 meanwhile.
-  return (
-    <>
-      <h1 className="sr-only">Loading</h1>
-      <Skeleton />
-    </>
-  );
+  return <Skeleton />;
 }
