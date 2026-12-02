@@ -29,9 +29,10 @@ ROW_RATIOS: dict[str, tuple[float, float]] = {
 }
 # Hour-scoped tables hold one hour of the network (the latest complete hour, the next hour), so
 # their size follows the service level: near zero overnight, ramping in the morning. They are
-# exempt from the relative row-count band (it fired on 522 -> 42 -> 0 -> 181 -> 827 rows of the forecast and
-# 1475 -> 279 -> 0 -> 806 -> 1963 of the Marey table) and instead must be non-empty while the
-# timetable has service in the hour. Every other table accumulates (days of history, dimensions).
+# exempt from the relative row-count band (it fired on 522 -> 42 -> 0 -> 181 -> 827 rows of the
+# forecast and 1475 -> 279 -> 0 -> 806 -> 1963 of the Marey table) and instead must be non-empty
+# while the timetable has service in the hour. Every other table accumulates (days of history,
+# dimensions).
 HOUR_SCOPED = ("agg_forecast_next_hour", "agg_marey_last_hour")
 SERVICE_TABLE = "agg_quality_checks_hourly"  # carries the no_service status per service hour
 SERVICE_DAY_CUTOFF_HOUR = 3  # dbt var service_day_cutoff_hour
