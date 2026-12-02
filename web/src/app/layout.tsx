@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AsOf, PopoverHost, StaleNotice } from "@/components/AsOf";
+import { DataStatus, PopoverHost, StaleNotice } from "@/components/AsOf";
 import { NavLinks } from "@/components/NavLinks";
 import { docUrl } from "@/lib/definitions";
 import { REPO_URL } from "@/lib/map";
@@ -26,10 +26,8 @@ export const metadata: Metadata = {
 
 const NAV = [
   ["/", "Lines"],
-  ["/#accuracy", "Accuracy"],
-  ["/slow-zones", "Slow zones"],
-  ["/accessibility", "Elevators"],
   ["/pipeline", "Pipeline"],
+  ["/#accuracy", "Accuracy"],
   ["/how-we-measure", "Methodology"],
 ] as const;
 
@@ -50,40 +48,34 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           Skip to content
         </a>
-        <header className="border-b border-line bg-card">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4 pt-3">
-            <div>
-              <Link href="/" className="font-display text-xl font-extrabold text-fg no-underline">
-                Headway
-              </Link>
-              <p className="text-xs text-muted">Independent project · not affiliated with the MBTA</p>
-            </div>
-            <div className="sm:ml-auto sm:text-right">
-              <AsOf />
-            </div>
-            <nav aria-label="Main" className="w-full min-w-0">
+        <header className="bg-card shadow-[0_1px_0_var(--hairline)]">
+          <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4">
+            <Link href="/" className="font-display text-xl font-extrabold text-fg no-underline">
+              Headway
+            </Link>
+            <nav aria-label="Main" className="order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
               <NavLinks items={NAV} repoUrl={REPO_URL} />
             </nav>
+            <div className="ml-auto sm:ml-0">
+              <DataStatus />
+            </div>
           </div>
         </header>
         <StaleNotice />
-        <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+        <main id="main" className="mx-auto max-w-6xl px-4 py-10 sm:py-16">
           {children}
         </main>
-        <footer className="mx-auto max-w-6xl border-t border-line px-4 py-6 text-sm text-muted">
-          <p>Headway approximates MBTA service from public feeds. It is not an official MBTA measure. Times in ET.</p>
+        <footer className="mx-auto max-w-6xl px-4 py-10 text-sm text-muted">
+          <p className="border-t border-hairline pt-6">Independent project, not affiliated with the MBTA. Headway approximates service from public feeds and is not an official measure. Times in ET.</p>
           <ul className="mt-2 flex flex-wrap gap-x-5">
-            <li><a href={REPO_URL} className="tap">GitHub</a></li>
-            <li><Link href="/how-we-measure" className="tap">Methodology</Link></li>
             <li><a href={docUrl("docs/API.md")} className="tap">API</a></li>
             <li><Link href="/data" className="tap">Data contracts</Link></li>
-            <li><Link href="/about" className="tap">About</Link></li>
             <li><a href={docUrl("docs/STATUS.md")} className="tap">Status</a></li>
           </ul>
-          <ul className="mt-1 flex flex-wrap gap-x-5" aria-label="Experimental pages">
-            <li data-testid="experimental-links">Experimental, not validated:</li>
+          <ul className="mt-1 flex flex-wrap gap-x-5" aria-label="Lab">
+            <li data-testid="experimental-links">Lab:</li>
             {EXPERIMENTAL.map(([href, label]) => (
-              <li key={href}><Link href={href} className="tap">{label}</Link></li>
+              <li key={href}><Link href={href} className="tap">{label}{label === "Forecast" ? " (not validated)" : ""}</Link></li>
             ))}
           </ul>
         </footer>

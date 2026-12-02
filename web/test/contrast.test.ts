@@ -50,7 +50,9 @@ const PAIRS: Pair[] = [
   { use: "body text", fg: "var(--fg)", bg: ["var(--bg)", "var(--card)", "#f4f5f7" /* popover note box */] },
   { use: "hero heading (24 to 36 px, 800)", fg: "var(--fg)", bg: ["var(--bg)"], large: true },
   { use: "large metric number (30 px, 800)", fg: "var(--fg)", bg: ["var(--card)"], large: true },
-  { use: "muted text, captions, coverage badge", fg: "var(--muted)", bg: ["var(--bg)", "var(--card)", "#f4f5f7"] },
+  { use: "muted text, captions, coverage badge", fg: "var(--muted)", bg: ["var(--bg)", "var(--card)", "#f4f5f7", "var(--tint)"] },
+  { use: "text on tinted cards and the header pill", fg: "var(--fg)", bg: ["var(--tint)"] },
+  { use: "links on tinted cards", fg: "var(--accent)", bg: ["var(--tint)"] },
   { use: "links and focus text", fg: "var(--accent)", bg: ["var(--bg)", "var(--card)"] },
   { use: "disruption chip and stretch label", fg: "var(--disrupt-ink)", bg: ["var(--disrupt-bg)", "var(--card)"] },
   { use: "selected 24 h / 7 d toggle (text-white on bg-fg)", fg: "#ffffff", bg: ["var(--fg)"] },
@@ -124,7 +126,7 @@ describe("site colour pairs", () => {
   it("classifies every token in :root, so a new colour cannot skip the check", () => {
     const textTokens = new Set(PAIRS.flatMap((p) => [p.fg, ...p.bg]).flatMap((v) => (/^var\((--[a-z-]+)\)$/.exec(v) ? [/--[a-z-]+/.exec(v)![0]] : [])));
     // Fills, borders and chart colours that never carry text; the ramp is checked as a graphic below.
-    const nonText = new Set(["--border", "--even", "--some", "--bunched"]);
+    const nonText = new Set(["--border", "--hairline", "--even", "--some", "--bunched"]);
     const unclassified = Object.keys(TOKENS).filter((t) => !textTokens.has(t) && !nonText.has(t));
     expect(unclassified, `tokens with no contrast pair: ${unclassified.join(", ")}`).toEqual([]);
   });

@@ -1,5 +1,6 @@
 import { MetricPopover } from "@/components/MetricPopover";
 import { Freshness, StaleBanner } from "@/components/trust";
+import { DataPill } from "@/components/trust/DataPill";
 import { getApi } from "@/lib/api";
 import { UNAVAILABLE_TEXT } from "@/lib/map";
 import { hhmmET } from "@/lib/time";
@@ -29,4 +30,10 @@ export async function StaleNotice() {
 export async function PopoverHost() {
   const meta = await getApi<MetaData>("/meta");
   return <MetricPopover provenance={meta.ok ? meta.body.data.provenance : undefined} />;
+}
+
+/** The header's status pill: the export age under the shared freshness rule, unavailable when /v1/meta is. */
+export async function DataStatus() {
+  const meta = await getApi<MetaData>("/meta");
+  return <DataPill exportedAt={meta.ok ? meta.body.freshness.exported_at : null} />;
 }

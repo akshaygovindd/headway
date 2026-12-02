@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { respond } from "../scripts/mock-api.mjs";
-import { asOf } from "./fixtures";
 import { PAGES, shell, stubFixtureApi } from "./helpers";
 
 beforeEach(stubFixtureApi);
@@ -15,10 +14,10 @@ describe("one shared as-of from /v1/meta", () => {
     const seen = new Set<string>();
     for (const page of PAGES) {
       render(await shell(await page.load()));
-      const el = screen.getAllByTestId("as-of");
+      const el = screen.getAllByTestId("data-pill");
       expect(el, page.name).toHaveLength(1);
-      expect(el[0]).toHaveTextContent(`Data as of ${asOf()}`);
-      seen.add(el[0]!.textContent!.replace(/exported.*|updated.*/, ""));
+      expect(el[0]).toHaveAttribute("title", expect.stringMatching(/^Exported \d/));
+      seen.add(el[0]!.getAttribute("title")!);
       cleanup();
     }
     expect(seen.size).toBe(1);
@@ -35,8 +34,8 @@ describe("one shared as-of from /v1/meta", () => {
       }),
     );
     render(await shell(<p>x</p>));
-    expect(screen.getByTestId("as-of")).toHaveTextContent("Data unavailable right now");
-    expect(screen.getByTestId("as-of")).not.toHaveTextContent(/too little|coverage/i);
+    expect(screen.getByTestId("data-pill")).toHaveTextContent("Data time unknown");
+    expect(screen.getByTestId("data-pill")).not.toHaveTextContent(/too little|coverage/i);
     // No meta, no age: the shared rule says unavailable, and the banner says so.
     expect(screen.getByTestId("stale-banner")).toHaveTextContent("Data status unavailable");
   });
@@ -47,6 +46,6 @@ describe("the freshness is not frozen in the built page", () => {
     const { renderToString } = await import("react-dom/server");
     const html = renderToString(await shell(<p>x</p>));
     expect(html).not.toMatch(/\d+ min ago|\d+ h ago|just now/);
-    expect(html).toContain("exported ");
+    expect(html).toContain("Data exported ");
   });
 });

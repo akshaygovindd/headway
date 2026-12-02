@@ -25,7 +25,7 @@ for (const width of [375, 1440]) {
     test("the main navigation still fits and has no overflow", async ({ page }) => {
       await page.goto("/accessibility");
       const nav = page.getByRole("navigation", { name: "Main" });
-      await expect(nav.getByRole("link", { name: "Elevators" })).toHaveAttribute("aria-current", "page");
+      await expect(nav.getByRole("link", { name: "Lines" })).toBeVisible();
       const m = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: window.innerWidth }));
       expect(m.doc).toBeLessThanOrEqual(m.win);
     });

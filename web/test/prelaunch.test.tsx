@@ -54,7 +54,10 @@ describe("home intro", () => {
     const el = await (await import("@/app/page")).default();
     render(await shell(el));
     const box = screen.getByTestId("how-it-works");
-    expect(box.textContent!.replace(/Read the methodology\.$/, "").trim().split(/(?<=\.)\s/).length).toBe(4); // run-in label + three sentences
+    const body = box.querySelector("p")!;
+    expect(body.textContent!.replace(/Read the methodology\.$/, "").trim().split(/(?<=\.)\s/).length).toBe(3);
+    expect(box.tagName).toBe("DETAILS"); // collapsed to one line, opened on demand
+    expect(box.querySelector("summary")).toHaveTextContent("How Headway works");
     expect(box.querySelector("a")).toHaveAttribute("href", "/how-we-measure");
   });
 });

@@ -8,7 +8,6 @@ for (const width of [375, 1440]) {
       await page.goto("/");
       const targets = [
         page.getByRole("navigation", { name: "Main" }).getByRole("link"),
-        page.getByRole("list", { name: "Lines" }).getByRole("link"),
         page.getByRole("contentinfo").getByRole("link"),
         page.getByRole("link", { name: "Pipeline health and checks" }),
       ];
@@ -17,6 +16,11 @@ for (const width of [375, 1440]) {
           const box = await el.boundingBox();
           expect(box?.height ?? 0, `${await el.textContent()}`).toBeGreaterThanOrEqual(43.5);
         }
+      }
+      // a line card is one tap target: the whole card, not its small name
+      for (const card of await page.getByTestId("line-card").all()) {
+        const box = await card.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
       }
       await page.goto("/lines/Blue");
       const csv = await page.getByRole("button", { name: "Download CSV" }).boundingBox();
@@ -52,33 +56,16 @@ test("line names on the home page are ink", async ({ page }) => {
   expect(color).toBe("rgb(16, 20, 26)");
 });
 
-test("the hero is regular weight with bold figures, at most about 60 characters a line", async ({ page }) => {
+test("the hero is the fixed headline at 44 px, the subhead 18 px, both within 66 characters a line", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const hero = page.getByTestId("hero");
-  expect(await hero.evaluate((h) => getComputedStyle(h).fontWeight)).toBe("400");
-  const strong = await hero.locator("strong").evaluateAll((els) => els.map((e) => ({ text: e.textContent, w: getComputedStyle(e).fontWeight })));
-  expect(strong.length).toBeGreaterThan(0);
-  for (const s of strong) {
-    expect(s.text).toMatch(/\d/);
-    expect(Number(s.w)).toBeGreaterThanOrEqual(700);
-  }
-  const longest = await hero.evaluate((h) => {
-    const counts = new Map<number, number>();
-    const walker = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const t = n as Text;
-      for (let i = 0; i < t.length; i++) {
-        const r = document.createRange();
-        r.setStart(t, i);
-        r.setEnd(t, i + 1);
-        const rect = r.getClientRects()[0];
-        if (rect) counts.set(Math.round(rect.top), (counts.get(Math.round(rect.top)) ?? 0) + 1);
-      }
-    }
-    return Math.max(...counts.values());
-  });
-  expect(longest).toBeLessThanOrEqual(66);
+  await expect(hero).toHaveText("Boston subway service, measured from public feeds.");
+  expect(await hero.evaluate((h) => getComputedStyle(h).fontSize)).toBe("44px");
+  expect(await page.getByTestId("subhead").evaluate((h) => getComputedStyle(h).fontSize)).toBe("18px");
+  expect((await page.getByTestId("subhead").boundingBox())!.width).toBeLessThanOrEqual(721);
+  await page.setViewportSize({ width: 375, height: 800 });
+  expect(await hero.evaluate((h) => getComputedStyle(h).fontSize)).toBe("32px");
 });
 
 test("the how-to-read key is a list with a fixed icon column", async ({ page }) => {

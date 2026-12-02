@@ -13,7 +13,7 @@ describe("keyboard-only navigation", () => {
     render(await shell(<p>content</p>));
     const order = [screen.getByRole("link", { name: "Skip to content" }), screen.getByRole("link", { name: "Headway" }), ...nav()];
     expect(order.map((l) => l.textContent)).toEqual([
-      "Skip to content", "Headway", "Lines", "Accuracy", "Slow zones", "Elevators", "Pipeline", "Methodology", "GitHub",
+      "Skip to content", "Headway", "Lines", "Pipeline", "Accuracy", "Methodology", "GitHub",
     ]);
     for (const el of order) {
       await user.tab();
@@ -25,7 +25,7 @@ describe("keyboard-only navigation", () => {
     render(await shell(<p>content</p>));
     expect(screen.getAllByRole("link", { name: "Methodology" })[0]).toHaveAttribute("href", "/how-we-measure");
     expect(screen.getByRole("link", { name: "Accuracy" })).toHaveAttribute("href", "/#accuracy");
-    expect(screen.getByText("Independent project · not affiliated with the MBTA")).toBeInTheDocument();
+    expect(screen.getByText(/Independent project, not affiliated with the MBTA/)).toBeInTheDocument();
     expect(screen.getByText(/Times in ET/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Data contracts" })).toHaveAttribute("href", "/data");
   });

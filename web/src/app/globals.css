@@ -8,6 +8,8 @@
   --muted: #566070;
   --card: #ffffff;
   --border: #d5d9e0;
+  --tint: #eceef4;
+  --hairline: #e1e4ea;
   --accent: #2b3ea8;
   --dark: #10141a;
   --even: #3346b8;
@@ -23,6 +25,8 @@
   --color-muted: var(--muted);
   --color-card: var(--card);
   --color-line: var(--border);
+  --color-tint: var(--tint);
+  --color-hairline: var(--hairline);
   --color-accent: var(--accent);
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-overpass), system-ui, sans-serif;
@@ -102,6 +106,25 @@ main :where(p, dd, dt, li, h1, h2, h3, figcaption) {
 .hatch-withheld {
   background: repeating-linear-gradient(45deg, #dde1e7 0 4px, #f4f5f7 4px 8px);
   border: 1px solid #c4cad3;
+}
+/* Spacing states that are not colour alone: chevrons (sparse = some bunching, dense = bunched or gaps). */
+.chev-some,
+.chev-bunched {
+  background-image: linear-gradient(135deg, rgb(255 255 255 / 0.55) 25%, transparent 25%), linear-gradient(225deg, rgb(255 255 255 / 0.55) 25%, transparent 25%);
+}
+.chev-some {
+  background-size: 14px 14px;
+}
+.chev-bunched {
+  background-size: 7px 7px;
+}
+.phone-only {
+  display: none;
+}
+@media (max-width: 640px) {
+  .phone-only {
+    display: block;
+  }
 }
 .hatch-outage {
   background: repeating-linear-gradient(45deg, #9aa3af 0 4px, #cdd2da 4px 8px);
@@ -316,5 +339,61 @@ dialog.metric-sheet::backdrop {
   * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Line cards: the whole card is the line page's link (the name's anchor is stretched over it). The
+   popover button below it is raised above the stretch so it stays its own control. */
+.line-card {
+  position: relative;
+  border: 1px solid transparent;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.line-card:hover {
+  border-color: var(--border);
+  background: var(--card);
+}
+.line-card-anchor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0.75rem;
+}
+.line-card:has(.line-card-anchor:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.line-card-anchor:focus-visible {
+  outline: none;
+}
+.line-card .metric-btn {
+  position: relative;
+  z-index: 1;
+}
+
+/* Interactive network: the transparent buttons over the bars take a 3 px ring on focus. */
+.seg-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+  z-index: 2;
+}
+.seg-btn:hover {
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+/* Detail panel: a bottom sheet on a phone. */
+@media (max-width: 640px) {
+  .seg-panel {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
+    max-height: 70vh;
+    overflow-y: auto;
+    margin: 0;
+    border-radius: 1rem 1rem 0 0;
+    background: var(--card);
+    box-shadow: 0 -8px 24px rgb(16 20 26 / 0.25);
+  }
+  .seg-tip {
+    display: none;
   }
 }

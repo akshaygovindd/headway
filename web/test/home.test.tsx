@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coverageState, covText } from "@/lib/coverage";
-import { asOf, headwayRow } from "./fixtures";
+import { headwayRow } from "./fixtures";
 import { PAGES, shell, stubFixtureApi } from "./helpers";
 
 // Renders whole pages: under load (prepush in a clean clone) a test can pass 5 s, so this suite
@@ -17,25 +17,22 @@ async function home() {
 }
 
 describe("home page", () => {
-  it("opens with the eyebrow and the generated sentence from the fixtures", async () => {
+  it("opens with the fixed headline, the 50% rule and how many lines are measured", async () => {
     await home();
-    expect(screen.getByTestId("eyebrow")).toHaveTextContent(`Boston subway · last 24 hours · as of ${asOf()}`);
-    const hero = screen.getByTestId("hero").textContent ?? "";
-    expect(hero).toMatch(/^Over the last 24 hours, 7 of 8 lines can be measured\. Heavy-rail trains were evenly spaced \d+–\d+% of the time; Green Line branches and Mattapan were on time \d+–\d+% of the time\./);
-    expect(hero).toMatch(/Red withheld \(35% coverage during a service disruption\)\.$/);
     expect(screen.getByRole("heading", { level: 1 })).toBe(screen.getByTestId("hero"));
+    expect(screen.getByTestId("hero")).toHaveTextContent("Boston subway service, measured from public feeds.");
+    expect(screen.getByTestId("subhead")).toHaveTextContent("Every figure shows how much data it rests on. Below 50%, we withhold it.");
+    // Seven lines have a figure the coverage rule lets us show; Red is withheld.
+    expect(screen.getByTestId("measured-pill")).toHaveTextContent("7 of 8 lines measured");
+    expect(screen.getByRole("link", { name: "How we measure →" })).toHaveAttribute("href", "/how-we-measure");
   });
 
-  it("shows a compact builder line with three links on the first screen", async () => {
+  it("shows a small builder line with GitHub, after the hero and before the explanation", async () => {
     await home();
     const b = screen.getByTestId("builder");
     expect(b).toHaveTextContent("Built by Akshay Govind · data engineering & analytics engineering");
-    expect(within(b).getByRole("link", { name: "Explore the data" })).toHaveAttribute("href", "/data");
-    expect(within(b).getByRole("link", { name: "How it's built" })).toHaveAttribute("href", "/how-we-measure");
     expect(within(b).getByRole("link", { name: "GitHub" })).toHaveAttribute("href", expect.stringContaining("github.com/"));
-    // It follows the hero and comes before the long explanation.
-    const hero = screen.getByTestId("hero");
-    expect(hero.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("hero").compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(b.compareDocumentPosition(screen.getByTestId("how-it-works")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -59,7 +56,23 @@ describe("home page", () => {
       expect(badge).toHaveTextContent(covText(row.coverage_pct));
     }
     const blue = headwayRow("Blue");
-    expect(within(cards[2]!).getByRole("button", { name: `${Math.round(blue.pct_within_band)}%` })).toBeInTheDocument();
+    expect(within(cards[2]!).getByTestId("figure")).toHaveTextContent(`${Math.round(blue.pct_within_band)}%`);
+  });
+
+  it("makes each card one link with the measured button outside it (nothing nested)", async () => {
+    await home();
+    for (const card of screen.getAllByTestId("line-card")) {
+      expect(within(card).getAllByRole("link")).toHaveLength(1);
+      expect(card.querySelector("a button, a [role=button]")).toBeNull();
+      const link = within(card).getByRole("link");
+      expect(link).toHaveAttribute("href", expect.stringMatching(/^\/lines\//));
+      const btn = within(card).queryByRole("button", { name: "How this was measured" });
+      if (btn) expect(link.contains(btn)).toBe(false);
+    }
+    // Red is withheld: its button says why instead; the others say how they were measured.
+    const cards = screen.getAllByTestId("line-card");
+    expect(within(cards[0]!).getByRole("button", { name: "Why this is withheld" })).toBeInTheDocument();
+    expect(within(cards[2]!).getByRole("button", { name: "How this was measured" })).toBeInTheDocument();
   });
 
   it("draws a dashed disruption stretch on Red and hatches its withheld segments", async () => {
@@ -73,11 +86,12 @@ describe("home page", () => {
     expect(document.querySelectorAll('[data-testid="network-row"] [data-state="even"]').length).toBeGreaterThan(10);
   });
 
-  it("shows the trust strip with the outage hour marked as ours", async () => {
+  it("shows our own signals (heartbeat, checks, segment split) with the outage hour marked as ours", async () => {
     await home();
-    const strip = screen.getByRole("region", { name: "Can you trust this page?" });
-    expect(strip).toHaveTextContent(asOf());
-    expect(strip).toHaveTextContent("our data, not the trains");
+    const strip = screen.getByRole("region", { name: "Our data, not the trains" });
+    expect(strip).toHaveTextContent("Capture heartbeat");
+    const mix = within(strip).getByTestId("segment-mix");
+    expect(mix.textContent).toMatch(/\d+ evenly spaced .* of \d+ stretches/);
     expect(strip.querySelector('[data-testid="checks"]')).toHaveTextContent(/\d+ failing · \d+ warning|all passing/);
     expect(strip.querySelector('[data-testid="checks"]')).toHaveTextContent("last 24 h");
     // The real fixture has failing checks: each is named, with why and the hours.

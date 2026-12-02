@@ -63,9 +63,10 @@ describe("site with Releases 3 and 4 off and no AI key", () => {
     const nav = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link").map((l) => l.textContent);
     expect(nav).not.toContain("Incidents");
     expect(nav).not.toContain("Forecast");
-    const footer = within(screen.getByRole("list", { name: "Experimental pages" })).getAllByRole("link").map((l) => l.getAttribute("href"));
+    const footer = within(screen.getByRole("list", { name: "Lab" })).getAllByRole("link").map((l) => l.getAttribute("href"));
     expect(footer).toEqual(["/incidents", "/forecast"]);
-    expect(screen.getByTestId("experimental-links")).toHaveTextContent("not validated");
+    expect(screen.getByTestId("experimental-links")).toHaveTextContent("Lab");
+    expect(screen.getByRole("list", { name: "Lab" })).toHaveTextContent("Forecast (not validated)");
   });
 
   it("the home page does not claim independent computation", async () => {

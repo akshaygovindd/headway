@@ -24,7 +24,7 @@ describe("line page", () => {
     expect(banner.style.borderBottom).toContain("rgb(0, 61, 165)");
     expect(within(banner).getByRole("heading", { level: 1 })).toHaveTextContent("Blue Line");
     expect(banner).toHaveTextContent("Wonderland to Bowdoin");
-    expect(banner).toHaveTextContent(`as of ${asOf()}`);
+    expect(banner).toHaveTextContent(`data to ${asOf().replace(/^as of /, "")}`);
     const toggle = screen.getByRole("group", { name: "Time window" });
     expect(within(toggle).getByLabelText("24 h")).toBeChecked();
     expect(within(toggle).getByLabelText(/^7 d \(\d+ days? available\)$/)).not.toBeChecked();
