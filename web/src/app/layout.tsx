@@ -62,7 +62,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </div>
         </header>
         <StaleNotice />
-        <main id="main" className="mx-auto max-w-6xl px-4 py-10 sm:py-16">
+        <main id="main" className="mx-auto max-w-6xl px-4 pb-10 pt-6 sm:pb-16 sm:pt-8">
           {children}
         </main>
         <footer className="mx-auto max-w-6xl px-4 py-10 text-sm text-muted">

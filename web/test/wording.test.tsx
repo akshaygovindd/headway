@@ -43,11 +43,11 @@ describe("wording", () => {
     if (text.startsWith("Steady")) expect(text).toContain("within 1 point of the 7-day figure");
   });
 
-  it("the Bunched · gaps card labels its two values", async () => {
+  it("the Bunched and Gaps tiles each label their value", async () => {
     await open("/lines/Blue");
     const keys = screen.getAllByTestId("key-numbers")[0]!;
-    expect(within(within(keys).getByTestId("bunched-value")).getByText("Bunched")).toBeInTheDocument();
-    expect(within(within(keys).getByTestId("gaps-value")).getByText("Gaps")).toBeInTheDocument();
+    expect(within(keys).getByTestId("bunched-value").closest("div")!.querySelector("dt")).toHaveTextContent("Bunched");
+    expect(within(keys).getByTestId("gaps-value").closest("div")!.querySelector("dt")).toHaveTextContent("Gaps");
   });
 
   it("says under 1 min, never 0 min, on the Marey notes", async () => {

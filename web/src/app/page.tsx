@@ -87,19 +87,19 @@ export default async function Home() {
   );
 
   return (
-    <div className="grid gap-16 max-sm:gap-10">
-      <section aria-labelledby="hero-h" className="pt-6">
-        <h1 id="hero-h" data-testid="hero" className="max-w-3xl text-[2rem] font-bold leading-9 sm:text-[2.75rem] sm:leading-[3rem]">
+    <div className="grid gap-12 max-sm:gap-8">
+      <section aria-labelledby="hero-h">
+        <h1 id="hero-h" data-testid="hero" className="max-w-5xl text-[2rem] font-bold leading-9 sm:text-[2.75rem] sm:leading-[3rem]">
           Boston subway service, measured from public feeds.
         </h1>
-        <p className="mt-4 max-w-[45rem] text-base leading-7 text-muted sm:text-lg sm:leading-7" data-testid="subhead">
+        <p className="mt-3 max-w-[45rem] text-base leading-7 text-muted sm:text-lg sm:leading-7" data-testid="subhead">
           Every figure shows how much data it rests on. Below 50%, we withhold it.
         </p>
-        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
           <LinesPill count={reportable.count} total={reportable.total} left={reportable.left.map((l) => l.text)} />
           <Link href="/how-we-measure" className="tap text-sm font-medium">How we measure →</Link>
         </div>
-        <p className="mt-3 flex flex-wrap items-baseline gap-x-4 text-xs text-muted" data-testid="builder">
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-4 text-xs text-muted" data-testid="builder">
           <span>Built by Akshay Govind · data engineering &amp; analytics engineering</span>
         </p>
       </section>
@@ -121,15 +121,15 @@ export default async function Home() {
         <p className="mt-1 text-sm text-muted">Always in the same order. Each card opens the line; the button on it shows how its number was measured.</p>
         <p className="mb-5 mt-1 text-sm text-muted" data-testid="judged-on">Red, Orange and Blue are judged on spacing; Green and Mattapan on on-time arrival.</p>
         <LineCards cards={cards} />
+        <details className="mt-6 max-w-3xl text-base" data-testid="how-it-works">
+          <summary className="tap cursor-pointer font-semibold">How Headway works</summary>
+          <p className="mt-2 text-muted">
+            Headway reads the MBTA&apos;s public real-time feeds every minute and compares where trains actually were with the schedule and with the MBTA&apos;s own predictions. Every number shows how much of the service it could observe, and a number backed by under half of it is withheld rather than guessed. Hours when Headway&apos;s own collection was down are marked and never counted against the trains.{" "}
+            <Link href="/how-we-measure">Read the methodology</Link>.
+          </p>
+        </details>
       </section>
 
-      <details className="max-w-3xl text-base" data-testid="how-it-works">
-        <summary className="tap cursor-pointer font-semibold">How Headway works</summary>
-        <p className="mt-2 text-muted">
-          Headway reads the MBTA&apos;s public real-time feeds every minute and compares where trains actually were with the schedule and with the MBTA&apos;s own predictions. Every number shows how much of the service it could observe, and a number backed by under half of it is withheld rather than guessed. Hours when Headway&apos;s own collection was down are marked and never counted against the trains.{" "}
-          <Link href="/how-we-measure">Read the methodology</Link>.
-        </p>
-      </details>
 
       <LiveSignals
         capture={d.heartbeat.ok ? capturePct(d.heartbeat.body.data.rows) : null}

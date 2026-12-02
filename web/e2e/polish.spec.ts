@@ -120,3 +120,28 @@ test("the Accuracy link leads to the accuracy section with one #accuracy, howeve
     await expect(page.getByRole("heading", { name: /How accurate are the MBTA/ })).toBeInViewport();
   }
 });
+
+// Audit V1/V3: the network and its key are on the first laptop screen, not below an empty hero.
+test("at 1440 x 800 the legend and the first lines of the network are visible without scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const h1 = (await page.getByTestId("hero").boundingBox())!;
+  const main = (await page.locator("main").boundingBox())!;
+  expect(h1.y - main.y, "space between the top of the page body and the headline").toBeLessThanOrEqual(40);
+  const legend = (await page.getByTestId("legend-terms").boundingBox())!;
+  expect(legend.y + legend.height).toBeLessThanOrEqual(800);
+  const rows = page.getByTestId("network-row");
+  for (let i = 0; i < 3; i++) {
+    const b = (await rows.nth(i).boundingBox())!;
+    expect(b.y + b.height, `network row ${i}`).toBeLessThanOrEqual(800);
+  }
+});
+
+test("on a phone the headline, the plain line and the legend come before the first bar", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const plain = (await page.getByTestId("network-plain").boundingBox())!;
+  const first = (await page.getByTestId("network-row").first().boundingBox())!;
+  expect(plain.y).toBeLessThan(first.y);
+  expect(first.y).toBeLessThan(1000);
+});

@@ -4,7 +4,7 @@ test.describe("375px phone", () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
   test("the nav is one row: every tab is on screen, none is cut off, and the page does not scroll sideways", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const m = await page.getByRole("navigation", { name: "Main" }).locator("ul").evaluate((ul) => ({
       scroll: ul.scrollWidth,
       client: ul.clientWidth,
@@ -40,7 +40,7 @@ test.describe("375px phone", () => {
   }
 
   test("line cards are compact rows (figure beside the name, chips under) and the card is one link", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const card = page.getByTestId("line-card").first();
     const parts = await card.evaluate((li) => {
       const name = li.querySelector("h3")!.getBoundingClientRect();

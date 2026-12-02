@@ -33,7 +33,7 @@ describe("line page", () => {
   it("leads with spacing on heavy rail and with on-time on light rail", async () => {
     await open("/lines/Blue");
     const first = () => within(screen.getAllByTestId("key-numbers")[0]!).getAllByRole("term").map((t) => t.textContent);
-    expect(first()).toEqual(["Evenly spaced", "Bunched · gaps", "On time (secondary)", "Countdown error, 0–5 min ahead"]);
+    expect(first()).toEqual(["Evenly spaced", "Bunched", "Gaps", "On time (secondary)", "Countdown error, 0–5 min ahead"]);
     expect(within(screen.getAllByTestId("key-numbers")[0]!).getByRole("button", { name: `${Math.round(headwayRow("Blue").pct_within_band)}%` })).toBeInTheDocument();
     expect(screen.getByTestId("line-note")).toHaveTextContent(/about .+ (behind|ahead of) the timetable|on the timetable/);
   });

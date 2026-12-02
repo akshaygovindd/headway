@@ -17,7 +17,7 @@ export function Withheld({
   return (
     <span
       data-testid="withheld"
-      className={`hatch-withheld inline-block rounded text-sm text-[#3A4350] ${block ? "w-full px-3 py-4" : "px-2 py-0.5"}`}
+      className={`hatch-withheld inline-block rounded text-sm text-[#3A4350] ${block ? "w-full px-3 py-4 max-sm:max-w-[10rem] max-sm:px-2 max-sm:py-2" : "px-2 py-0.5"}`}
       title={reason ?? undefined}
     >
       {withheldText(coverage, short)}

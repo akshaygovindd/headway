@@ -40,19 +40,13 @@ export function KeyNumbers({
     },
     {
       key: "bunched",
-      label: "Bunched · gaps",
-      body: (
-        <span className="flex flex-wrap items-start gap-x-4 gap-y-2">
-          <span className="flex flex-col items-start" data-testid="bunched-value">
-            <span className="text-xs text-muted">Bunched</span>
-            <Metric size="lg" cell={cell(h, h?.pct_bunched)} unit="pct0" info={{ ...hi, k: "bunched", label: `${nm}: bunched` }} />
-          </span>
-          <span className="flex flex-col items-start" data-testid="gaps-value">
-            <span className="text-xs text-muted">Gaps</span>
-            <Metric size="lg" cell={cell(h, h?.pct_gap)} unit="pct0" info={{ ...hi, k: "gap", label: `${nm}: gaps` }} />
-          </span>
-        </span>
-      ),
+      label: "Bunched",
+      body: <span data-testid="bunched-value"><Metric size="lg" cell={cell(h, h?.pct_bunched)} unit="pct0" info={{ ...hi, k: "bunched", label: `${nm}: bunched` }} /></span>,
+    },
+    {
+      key: "gaps",
+      label: "Gaps",
+      body: <span data-testid="gaps-value"><Metric size="lg" cell={cell(h, h?.pct_gap)} unit="pct0" info={{ ...hi, k: "gap", label: `${nm}: gaps` }} /></span>,
     },
     {
       key: "ontime",
@@ -73,12 +67,12 @@ export function KeyNumbers({
       ),
     },
   ];
-  const order = heavy ? tiles : [tiles[2], tiles[0], tiles[1], tiles[3]];
+  const order = heavy ? tiles : [tiles[3], tiles[0], tiles[1], tiles[2], tiles[4]];
   // The first tile is the line's primary figure, on its own row; the others are a smaller row under it.
   return (
-    <dl className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3" data-testid="key-numbers">
+    <dl className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4" data-testid="key-numbers">
       {order.map((t, i) => (
-        <div key={t!.key} className={i === 0 ? "rounded-xl bg-tint p-6 min-[480px]:col-span-3" : "rounded-xl bg-tint p-4"} data-primary={i === 0 ? "true" : undefined}>
+        <div key={t!.key} className={i === 0 ? "rounded-xl bg-tint p-6 min-[480px]:col-span-2 lg:col-span-4" : "rounded-xl bg-tint p-4"} data-primary={i === 0 ? "true" : undefined}>
           <dt className="mb-1 text-sm text-muted">{t!.label}</dt>
           <dd>{t!.body}</dd>
         </div>
