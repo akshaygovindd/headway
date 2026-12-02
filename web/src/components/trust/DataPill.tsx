@@ -28,14 +28,13 @@ const DOT: Record<FreshnessState, string> = { fresh: "#1F7A3A", delayed: "#B4530
  * The status pill in the header. Its state is the shared freshness rule's (fresh, delayed, stale,
  * unavailable) applied to the export time; the age is worked out in the browser, so the cached page
  * carries the clock time of the export and never an age. Colour is never the only signal: the word
- * "delayed" or "stale" is in the pill.
+ * of the state ("fresh", "delayed", "stale", "unknown") is always in the pill; "checking" only until the browser has its clock.
  */
 export function DataPill({ exportedAt }: { exportedAt: string | null | undefined }) {
   const now = useSyncExternalStore(subscribe, clientTick, serverTick);
   const age = now == null ? null : ageAt(exportedAt, now);
   const status: FreshnessState | null = now == null ? null : freshnessStatus(age);
   const at = hhmmET(exportedAt);
-  const shown = status ?? (exportedAt ? "fresh" : "unavailable");
   return (
     <p
       data-testid="data-pill"
@@ -47,8 +46,9 @@ export function DataPill({ exportedAt }: { exportedAt: string | null | undefined
       <time dateTime={exportedAt ?? undefined} suppressHydrationWarning>
         {now == null ? (at ? `Data exported ${at} ET` : "Data time unknown") : dataAgeText(age)}
       </time>
-      {status === "delayed" || status === "stale" ? <span className="text-xs font-semibold uppercase tracking-wide">{status}</span> : null}
-      <span className="sr-only">{shown === "unavailable" ? "Data status unavailable" : ""}</span>
+      <span className="text-xs font-semibold uppercase tracking-wide" data-testid="data-pill-word">
+        {status == null ? "checking" : status === "unavailable" ? "unknown" : status}
+      </span>
     </p>
   );
 }

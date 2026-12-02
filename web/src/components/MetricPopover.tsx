@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import notes from "@/data/metric-notes.json";
 import { commitUrl, definitionFor, docUrl, leftOutText, sqlUrl } from "@/lib/definitions";
-import { ageAt, freshnessStatus, freshnessText } from "@/lib/map";
+import { ageAt, freshnessStatus, freshnessText, TIMING_FLOOR_S } from "@/lib/map";
 import { hhmmET } from "@/lib/time";
 import type { MetaProvenance } from "@/lib/types";
 
@@ -19,13 +19,15 @@ type Info = {
   /** The figure is withheld: the popover explains why instead of defining a value. */
   withheld?: boolean;
   why?: string;
+  /** The measured median in seconds, set only when the figure reads "~20 s" (below the timing floor). */
+  floor?: string;
 };
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function read(b: HTMLElement): Info {
   const d = b.dataset;
-  return { k: d.k ?? "generic", line: d.line, n: d.n, win: d.win, ex: d.ex, cov: d.cov, label: d.label, value: d.value, withheld: d.withheld === "1", why: d.why };
+  return { k: d.k ?? "generic", line: d.line, n: d.n, win: d.win, ex: d.ex, cov: d.cov, label: d.label, value: d.value, withheld: d.withheld === "1", why: d.why, floor: d.floor };
 }
 
 const WINDOWS: Record<string, string> = { last_24h: "last 24 hours", last_7d: "last 7 days" };
@@ -119,6 +121,12 @@ export function MetricPopover({ provenance }: { provenance?: MetaProvenance }) {
             <h3 className="text-sm font-semibold">Meaning</h3>
             <p className="text-sm">{def.what}</p>
           </section>
+          {info.floor ? (
+            <section aria-label="Timing precision" className="mt-3" data-testid="floor-note">
+              <h3 className="text-sm font-semibold">Timing precision</h3>
+              <p className="text-sm">Below our ±{TIMING_FLOOR_S} s timing precision; the measured median was {info.floor} s.</p>
+            </section>
+          ) : null}
           <section aria-label="How it is calculated" className="mt-3" data-testid="calc-section">
             <h3 className="text-sm font-semibold">How it is calculated</h3>
             <p className="text-sm">

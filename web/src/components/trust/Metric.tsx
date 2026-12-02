@@ -1,4 +1,4 @@
-import { formatValue, shown, type Cell, type Unit } from "@/lib/map";
+import { formatValue, round, shown, TIMING_FLOOR_S, type Cell, type Unit } from "@/lib/map";
 import { CoverageBadge } from "./CoverageBadge";
 import { Unavailable, Withheld } from "./Withheld";
 
@@ -63,6 +63,7 @@ export function Metric({
         data-cov={s.coverage}
         data-label={info?.label}
         data-value={formatValue(s.value, unit)}
+        data-floor={unit === "s20" && s.value <= TIMING_FLOOR_S ? String(round(s.value, 1)) : undefined}
         aria-haspopup="dialog"
       >
         {formatValue(s.value, unit)}

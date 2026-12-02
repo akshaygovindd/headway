@@ -43,6 +43,7 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panelHead = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<HTMLElement | null>(null); // the control that opened the panel (a phone list row, or null for a bar)
   const [active, setActive] = useState<number[]>(() => lines.map(() => 0)); // roving tab stop per line
   const [tip, setTip] = useState<(Sel & { x: number }) | null>(null);
   const [open, setOpen] = useState<Sel | null>(null);
@@ -90,8 +91,7 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
         setTip(null);
       } else if (open) {
         e.preventDefault();
-        setOpen(null);
-        focusSeg(open.line, open.seg);
+        closePanel(open);
       }
       return;
     }
@@ -109,10 +109,19 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
     }
   };
 
-  const openPanel = (l: number, s: number) => {
+  const openPanel = (l: number, s: number, from?: HTMLElement) => {
     clearTimer();
     setTip(null);
+    opener.current = from ?? null;
     setOpen({ line: l, seg: s });
+  };
+  // Back to the control that opened the panel; on a phone that is the list row, as the bars are not shown.
+  const closePanel = (sel: Sel) => {
+    setOpen(null);
+    const from = opener.current;
+    opener.current = null;
+    if (from?.isConnected && from.getClientRects().length) from.focus();
+    else focusSeg(sel.line, sel.seg);
   };
   useEffect(() => {
     if (open) panelHead.current?.focus();
@@ -126,8 +135,7 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
       onKeyDown={(e) => {
         // Escape from the panel (focus is inside it)
         if (e.key === "Escape" && open && !(e.target as HTMLElement).closest("[data-seg]")) {
-          setOpen(null);
-          focusSeg(open.line, open.seg);
+          closePanel(open);
         }
       }}
     >
@@ -207,7 +215,7 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
                   <ol className="mt-1 grid gap-1">
                     {ln.segs.map((sg, s) => (
                       <li key={sg.id}>
-                        <button type="button" className="flex w-full items-start gap-2 py-1 text-left" onClick={() => openPanel(l, s)}>
+                        <button type="button" className="flex w-full items-start gap-2 py-1 text-left" onClick={(e) => openPanel(l, s, e.currentTarget)}>
                           <span aria-hidden="true" className={`mt-1 inline-block h-3 w-5 shrink-0 rounded-[2px] ${PATTERN[sg.state]}`} style={{ backgroundColor: fill(sg.state) }} />
                           <span>{sg.name}: {sg.w24.stateWord}, {sg.w24.value ?? "not enough data"}, {sg.w24.coverage}</span>
                         </button>
@@ -255,7 +263,7 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
               {sel.seg.name}
               <span className="block text-sm font-normal text-muted">{sel.line.name}</span>
             </h3>
-            <button type="button" className="tap shrink-0 rounded px-3 text-sm font-medium underline" onClick={() => { setOpen(null); focusSeg(open!.line, open!.seg); }}>
+            <button type="button" className="tap shrink-0 rounded px-3 text-sm font-medium underline" onClick={() => closePanel(open!)}>
               Close
             </button>
           </div>

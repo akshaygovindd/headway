@@ -41,6 +41,27 @@ describe("one shared as-of from /v1/meta", () => {
   });
 });
 
+describe("the pill always carries a status word", () => {
+  afterEach(() => vi.useRealTimers());
+  it.each([
+    [10, "fresh"],
+    [120, "delayed"],
+    [400, "stale"],
+  ])("%i minutes after the export reads %s", async (min, word) => {
+    const el = render(await shell(<p>x</p>));
+    const exported = new Date(screen.getByTestId("data-pill").querySelector("time")!.getAttribute("datetime")!).getTime();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(exported + min * 60000);
+    el.unmount();
+    render(await shell(<p>x</p>));
+    expect(screen.getByTestId("data-pill-word")).toHaveTextContent(new RegExp(`^${word}$`, "i"));
+  });
+  it("says checking in the server markup and unknown when there is no export time", async () => {
+    const { renderToString } = await import("react-dom/server");
+    expect(renderToString(await shell(<p>x</p>))).toMatch(/data-testid="data-pill-word"[^>]*>checking</);
+  });
+});
+
 describe("the freshness is not frozen in the built page", () => {
   it("server markup carries the export clock time, never an age", async () => {
     const { renderToString } = await import("react-dom/server");

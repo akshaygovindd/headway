@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe("375px phone", () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
-  test("the nav wraps: every tab is on screen, none is cut off, and the page does not scroll sideways", async ({ page }) => {
+  test("the nav is one row: every tab is on screen, none is cut off, and the page does not scroll sideways", async ({ page }) => {
     await page.goto("/");
     const m = await page.getByRole("navigation", { name: "Main" }).locator("ul").evaluate((ul) => ({
       scroll: ul.scrollWidth,
@@ -15,7 +15,7 @@ test.describe("375px phone", () => {
     }));
     expect(m.scroll).toBeLessThanOrEqual(m.client);
     expect(Math.max(...m.rights)).toBeLessThanOrEqual(m.vw);
-    expect(m.tops).toBeGreaterThan(1); // two rows
+    expect(m.tops).toBe(1); // one row (the header is Headway and the pill, then this row)
     expect(m.doc).toBeLessThanOrEqual(m.vw);
   });
 

@@ -10,6 +10,17 @@ newest data 09:50 ET) and served with `next start` on port 3977, against the liv
 Screenshots: `.local/redesign-review/old-*` and `new-*` (git-ignored), 375 and 1440 px. Raw results:
 `shots.json`, `inter1.json`, `inter2.json`, `pop.json`, `red.json` in the same folder.
 
+## Resolutions (after this review)
+
+| Finding | Resolution |
+|---|---|
+| (a) Lines pill | Wording is now "7 of 8 lines with a reportable figure". The pill is a disclosure that says what counts and names each line left out with its reason ("Red Line: spacing figure withheld, 43% coverage, below 50%"). The count is still the primary figure's `shown()` rule, so it agrees with the cards. METRICS.md ("How the site shows them") records why it differs from the API line summary. `src/lib/reportable.ts`, tests in `test/reportable.test.ts` and `test/home.test.tsx`. |
+| (b) "~20 s" | Every popover for a "~20 s" figure has a "Timing precision" section: "Below our ±20 s timing precision; the measured median was N s." N is the API's median (`data-floor`, rounded to one decimal for display only). Test in `test/popover.test.tsx`. |
+| (c) 375 px header | Row 1: Headway and the pill; row 2: the five links in one row, each at least 44 x 44 px, none cut off; header 133 -> under 100 px. The pill always carries a word: fresh, delayed, stale, unknown, and "checking" in the server HTML until the browser has its clock. Tests in `e2e/keyboard.spec.ts`, `e2e/phone.spec.ts`, `test/asof.test.tsx`. |
+| (d) Phone sheet focus | Closing the sheet (Escape or Close) returns focus to the tapped list row, or to the bar when it was a bar. Test in `e2e/keyboard.spec.ts`. |
+
+Sections 1-9 below are the review as run on 9e7e8b2, before these fixes.
+
 ## Result
 
 The redesign works against live data: 0 axe violations on 14 pages x 2 widths x 2 sites, no

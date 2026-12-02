@@ -23,7 +23,11 @@ describe("home page", () => {
     expect(screen.getByTestId("hero")).toHaveTextContent("Boston subway service, measured from public feeds.");
     expect(screen.getByTestId("subhead")).toHaveTextContent("Every figure shows how much data it rests on. Below 50%, we withhold it.");
     // Seven lines have a figure the coverage rule lets us show; Red is withheld.
-    expect(screen.getByTestId("measured-pill")).toHaveTextContent("7 of 8 lines measured");
+    const pill = screen.getByTestId("measured-pill");
+    expect(pill).toHaveTextContent("7 of 8 lines with a reportable figure");
+    // It names the line left out and why, in the words of the card.
+    expect(within(pill).getByTestId("measured-detail")).toHaveTextContent("Red Line: spacing figure withheld, 35% coverage, below 50%");
+    expect(within(pill).getByTestId("measured-detail").querySelectorAll("li")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "How we measure →" })).toHaveAttribute("href", "/how-we-measure");
   });
 

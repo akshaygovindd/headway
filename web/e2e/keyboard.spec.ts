@@ -93,4 +93,43 @@ test.describe("phone", () => {
     await page.getByRole("button", { name: "Close" }).click();
     await expect(panel).toHaveCount(0);
   });
+
+  test("focus returns to the tapped stretch when the sheet closes, from the list row and from the bar", async ({ page }) => {
+    await page.goto("/");
+    const list = page.getByTestId("segment-list").first();
+    await list.locator("summary").click();
+    const row = list.locator("ol button").nth(2);
+    await row.click();
+    await expect(page.getByTestId("segment-panel")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("segment-panel")).toHaveCount(0);
+    await expect(row).toBeFocused();
+    await row.click();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(row).toBeFocused();
+    const bar = page.getByTestId("network-row").nth(2).locator("[data-seg]").nth(1);
+    await bar.click();
+    await page.keyboard.press("Escape");
+    await expect(bar).toBeFocused();
+  });
+
+  test("the header is two rows: Headway and the pill (with a status word), then five 44 px links in one row", async ({ page }) => {
+    await page.goto("/");
+    const pill = page.getByTestId("data-pill");
+    await expect(page.getByTestId("data-pill-word")).toHaveText(/^(fresh|delayed|stale|unknown)$/i);
+    const nav = page.getByRole("navigation", { name: "Main" }).getByRole("link");
+    const boxes = await nav.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ y: Math.round(r.y), w: r.width, h: r.height, right: r.right })));
+    expect(boxes).toHaveLength(5);
+    expect(new Set(boxes.map((b) => b.y)).size).toBe(1); // one row
+    for (const b of boxes) {
+      expect(b.h).toBeGreaterThanOrEqual(43.5);
+      expect(b.w).toBeGreaterThanOrEqual(43.5);
+      expect(b.right).toBeLessThanOrEqual(375);
+    }
+    const brand = (await page.getByRole("link", { name: "Headway", exact: true }).first().boundingBox())!;
+    const p = (await pill.boundingBox())!;
+    expect(Math.abs(brand.y + brand.height / 2 - (p.y + p.height / 2))).toBeLessThan(20); // same row
+    expect(p.x + p.width).toBeLessThanOrEqual(375);
+    expect((await page.locator("header").boundingBox())!.height).toBeLessThanOrEqual(100);
+  });
 });

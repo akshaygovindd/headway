@@ -12,10 +12,11 @@ import { capturePct } from "@/lib/heartbeat";
 import { disruptedStretches, lineDisruptionHeader, stateCounts } from "@/lib/network";
 import { lineName } from "@/lib/lines";
 import { netSegs, type NetLine } from "@/lib/netview";
-import { LINES, REPO_URL, shown } from "@/lib/map";
+import { LINES, REPO_URL } from "@/lib/map";
 import type { SegmentState } from "@/lib/health";
 import { homeData, openIncidentsByLine, segmentsOf, thresholds } from "@/lib/site-data";
 import { hhmmET } from "@/lib/time";
+import { reportableLines } from "@/lib/reportable";
 
 export const revalidate = 300;
 export const metadata = pageMeta(
@@ -51,8 +52,8 @@ export default async function Home() {
     };
   };
   const cards = d.perLine.map((p) => ({ stat: p.stat, chips: chips(p) }));
-  // "Measured" is the site's own rule for showing a figure: coverage high enough to show it (value or partial).
-  const measuredLines = d.perLine.filter((p) => shown(p.stat.cell).kind === "value").length;
+  // Lines with a reportable figure: the site's own rule for showing a figure (the line cards use it too).
+  const reportable = reportableLines(d.perLine.map((p) => ({ line: p.line, kind: p.stat.kind, cell: p.stat.cell })));
   // The 7-day figure of a stretch only when the API published the 7-day rows for the line.
   const netLines: NetLine[] = d.perLine.map((p) => {
     const w = week[LINES.indexOf(p.line as (typeof LINES)[number])];
@@ -92,9 +93,26 @@ export default async function Home() {
           Every figure shows how much data it rests on. Below 50%, we withhold it.
         </p>
         <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="inline-flex min-h-8 items-center rounded-full bg-tint px-3 text-sm font-medium" data-testid="measured-pill">
-            {measuredLines} of {d.perLine.length} lines measured
-          </span>
+          <details className="relative" data-testid="measured-pill">
+            <summary className="tap inline-flex cursor-pointer items-center gap-2 rounded-full bg-tint px-3 text-sm font-medium">
+              {reportable.count} of {reportable.total} lines with a reportable figure
+              <span aria-hidden="true" className="text-muted">{reportable.left.length ? "?" : "✓"}</span>
+            </summary>
+            <div className="absolute z-10 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg bg-card p-4 text-sm shadow-lg ring-1 ring-black/10" data-testid="measured-detail">
+              <p className="font-medium">
+                A line counts when its main figure (spacing for heavy rail, on time for light rail) is shown: at least 50% of what could be observed was observed.
+              </p>
+              {reportable.left.length ? (
+                <ul className="mt-2 grid gap-1">
+                  {reportable.left.map((l) => (
+                    <li key={l.line}>{l.text}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2">No line is left out.</p>
+              )}
+            </div>
+          </details>
           <Link href="/how-we-measure" className="tap text-sm font-medium">How we measure →</Link>
         </p>
         <p className="mt-3 flex flex-wrap items-baseline gap-x-4 text-xs text-muted" data-testid="builder">

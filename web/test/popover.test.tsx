@@ -18,12 +18,25 @@ function Page() {
         info={{ k: "within_band", line: "Blue", n: 412, window: "last_24h", excluded: "2 outage hours", label: "Blue Line: evenly spaced" }}
       />
       <Metric cell={{ value: 70, coverage_pct: 68 }} unit="pct0" info={{ k: "on_time", line: "Orange" }} />
+      <Metric cell={{ value: 11, coverage_pct: 84 }} unit="s20" info={{ k: "accuracy", line: "Orange", label: "Orange Line: median error, 0-5 min ahead" }} />
+      <Metric cell={{ value: 27, coverage_pct: 84 }} unit="s20" info={{ k: "accuracy", line: "Orange", label: "Orange Line: median error, 10-20 min ahead" }} />
       <MetricPopover />
     </>
   );
 }
 
 describe("How this was measured popover", () => {
+  it("says plainly, with the real median, that a ~20 s figure is below the timing precision, and only then", async () => {
+    const user = userEvent.setup();
+    render(<Page />);
+    await user.click(screen.getByRole("button", { name: "~20 s" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByTestId("floor-note")).toHaveTextContent("Below our ±20 s timing precision; the measured median was 11 s.");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "27 s" }));
+    expect(screen.queryByTestId("floor-note")).toBeNull();
+  });
+
   it("opens with Enter, shows the meaning, n, coverage with its denominator, window, exclusions and links", async () => {
     const user = userEvent.setup();
     render(<Page />);
