@@ -941,3 +941,149 @@ records (`step_ms`), the Lambda `REPORT` lines and the curated prefetch sizes of
 - **Steady state:** at the window's peak, about 385 s on a slow host and about 230 s on a fast one,
   against the 900 s limit. A sawtooth of about 6 % over the day, no day-over-day trend.
   `Max Memory Used` reads 2996 of 3008 MB as before (page cache; see 26 Nov).
+
+## Arrival coverage against the 80 % target, 22 Nov to 1 Dec 2026 (measured 2 Dec)
+
+**Question.** The 7- and 30-day arrival-coverage objective reads 77.58 % and 77.16 % (published
+`agg_slo_rollup`, release `d77ba3b2…`, 2 Dec 00:27Z) against 80 %, and `headway-arrival-coverage-low`
+fired on 1 Dec. Where does the shortfall come from, did the poll spacing guard (live 30 Nov 19:21:33Z)
+lower it, and is 80 % realistic for this method?
+
+**Sources.** Public gold, read through the release pointer (`gold/current.json`; the files at the old
+root `gold/*.parquet` stopped at the 1 Dec 14:27Z export and are not current), for the published
+numbers; and a read-only copy of production (`aws s3 sync`, download only, of `curated/`,
+`manifests/` and `state/facts/`, taken 2 Dec 00:50Z) built with `dbt build` on this repository's
+models into scratch DuckDB files, which also gives 22 and 23 Nov (the public tables keep seven days).
+Coverage is the SLO's: usable (high or medium) arrivals over scheduled subway trip stops, hours with
+a data outage left out. The copy's totals agree with the published ones (e.g. 29 Nov 80.53 %).
+
+### By day
+
+| Service date | Polls, distinct per minute | Scheduled trip stops | Coverage | Never seen* | Seen, stop absent* | Missing* | Low* |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 22 Nov (from 06:00) | 1.00 | 22,359 | 69.7 % | 17.3 % | 6.0 % | 2.7 % | 3.8 % |
+| 23 Nov | 1.00 | 49,785 | 72.8 % | 13.2 % | 6.9 % | 3.4 % | 3.5 % |
+| 24 Nov | 1.00 | 49,785 | 78.4 % | 7.8 % | 6.3 % | 3.5 % | 3.7 % |
+| 25 Nov | 1.00 | 49,785 | 74.8 % | 10.9 % | 6.7 % | 3.5 % | 3.8 % |
+| 26 Nov (holiday) | 2.26 | 35,726 | 82.8 % | 5.0 % | 5.9 % | 3.5 % | 2.4 % |
+| 27 Nov | 3.21 | 45,011 | 76.7 % | 10.7 % | 6.9 % | 3.4 % | 2.0 % |
+| 28 Nov (Sat) | 3.26 | 39,366 | 80.7 % | 8.1 % | 6.2 % | 3.5 % | 1.3 % |
+| 29 Nov (Sun) | 3.15 | 33,763 | 80.5 % | 8.9 % | 5.5 % | 3.5 % | 1.4 % |
+| 30 Nov | 3.07 (3.00 after 14:21 ET) | 49,785 | 75.2 % | 12.7 % | 6.9 % | 3.3 % | 1.8 % |
+| 1 Dec (to 19:00 ET) | 3.00 | 35,827 | 72.9 % | 14.9 % | 6.8 % | 3.3 % | 1.7 % |
+
+\* Share of the scheduled trip stops (the classification counts stops at stations closed by an alert
+too, so its totals are about 1.7 % larger than the SLO's denominator and its usable share is within
+0.3 points of the coverage column). **Never seen**: the trip has no reconstructed row at all (no
+vehicle matched it). **Seen, stop absent**: the trip has rows but not for this stop (53 % of these are
+the first or last three stops of the trip, where the vehicle is not yet or no longer in the feed).
+**Missing** and **Low**: a row exists with method `missing` or confidence `low`.
+
+Ten days, 421,000 trip stops: usable 76.8 %, never seen 10.8 %, seen but stop absent 6.5 %, missing
+3.4 %, low confidence 2.6 %. Weekdays (24, 25, 27, 30 Nov and 1 Dec) 75.8 %; Thanksgiving, Saturday and Sunday 81.4 %.
+The five weekdays range from 72.9 to 78.4 % (standard deviation about 2 points), so one day below
+75 % is ordinary.
+
+### By line and by hour
+
+| Line | Coverage | Never seen | Seen, stop absent | Missing | Low | Share of all shortfall |
+| --- | --- | --- | --- | --- | --- | --- |
+| Blue | 87.3 % | 9.4 % | 1.2 % | 0.2 % | 1.9 % | 5.4 % |
+| Orange | 81.8 % | 7.1 % | 6.1 % | 4.4 % | 0.5 % | 13.3 % |
+| Mattapan | 79.9 % | 2.8 % | 8.6 % | 7.5 % | 1.3 % | 3.6 % |
+| Green-E | 78.8 % | 6.3 % | 7.5 % | 3.4 % | 4.0 % | 13.4 % |
+| Green-C | 78.5 % | 9.0 % | 5.1 % | 3.3 % | 4.2 % | 10.2 % |
+| Green-B | 77.3 % | 10.2 % | 5.8 % | 3.5 % | 3.2 % | 12.6 % |
+| Green-D | 73.1 % | 8.1 % | 11.8 % | 3.1 % | 3.9 % | 16.5 % |
+| Red | 64.2 % | 25.4 % | 5.4 % | 3.3 % | 1.6 % | 25.1 % |
+
+**Red alone is a quarter of the shortfall**, from trips never seen: 1,154 of its 4,468 scheduled trips
+over the ten days have no vehicle match (1,127 of them have MBTA predictions in `trip_updates`, so the
+MBTA published them; none carries a trip-level cancellation, which the ingest does not keep). Without
+Red the other lines pool to 79.2 %. Red's weekday coverage is 64.4 % against 80.6 % at the weekend.
+By hour the shortfall is flat: every hour from 06:00 to 23:00 loses 4.2-6.1 % of the total, and
+coverage is 72.9-79.9 % from 07:00 to 23:00 (lowest 11:00-12:00, 72.9 and 73.6 %). The start of service is low
+(04:00 27.6 %, 05:00 66.8 %) but small: 3 % of the shortfall in total.
+
+**The 1 Dec midday dip (the alarm).** 10:00-12:00 ET read 64, 56 and 70 %. Blue ran 25-40 minutes
+late (median deviation +1,543 s at 09:00 and +2,330 s at 10:00) and the 11:00 hour's scheduled trips
+were not reconstructed (0 of 222; 8 vehicles in the feed, against 12 at 08:00), and Red read 44, 41
+and 61 %. No line-scope alert flagged them (`service_disruption` false), so the hours count. That is a
+real service problem reaching the metric, not a capture fault (capture completeness 100 %, no data
+outage in the hours).
+
+### Did the poll spacing guard lower coverage?
+
+Production kept four polls a minute until 30 Nov 19:21:33Z. To measure the guard on the same days,
+its rule (drop a poll closer than 7.5 s to the previous successful vehicle fetch, which is poll 1)
+was applied to the copy's vehicle rows of 26-30 Nov before 19:21Z and the models rebuilt: 2,013 poll-1
+captures removed, 10.7 % of the vehicle rows, 0.3 % of the stop events, 11 of 350,743 reconstructed
+arrivals.
+
+| Service date | Coverage, as captured | Coverage, guard applied | Difference |
+| --- | --- | --- | --- |
+| 26 Nov | 82.83 % | 82.83 % | 0.00 |
+| 27 Nov | 76.67 % | 76.67 % | 0.00 (1 usable arrival more) |
+| 28 Nov | 80.71 % | 80.71 % | 0.00 |
+| 29 Nov | 80.53 % | 80.53 % | 0.00 |
+| 30 Nov | 75.20 % | 75.20 % | 0.00 |
+
+No line moves by more than 0.01 points. **The guard did not lower coverage measurably**: poll 1 is
+taken 0.4 s after poll 0 and adds no vehicle position the reconstruction can use. The confidence mix
+agrees (share of reconstructed rows, high / medium / low / missing):
+
+| Period | Rows | High | Medium | Low | Missing |
+| --- | --- | --- | --- | --- | --- |
+| 1 poll a minute, 22-25 Nov | 143,955 | 12.9 % | 78.4 % | 4.5 % | 4.1 % |
+| four polls, 3.2 distinct, 27-29 Nov | 103,638 | 54.2 % | 39.4 % | 2.1 % | 4.3 % |
+| 30 Nov, scheduled before 14:21 ET | 18,471 | 54.7 % | 39.0 % | 1.9 % | 4.5 % |
+| 30 Nov, scheduled after 14:21 ET (guard) | 22,386 | 55.1 % | 38.2 % | 2.6 % | 4.2 % |
+| 1 Dec (guard) | 29,822 | 53.8 % | 39.4 % | 2.2 % | 4.6 % |
+
+The same Monday and Tuesday timetable (49,785 trip stops each) gives 73.6 % (30 Nov, 06:00-13:59, before the
+guard) against 72.4 % (1 Dec, guard) and 76.4 against 75.4 % for 15:00-18:59 (guard live both days):
+a point lower on the Tuesday in both halves, so a day effect (Red's never-seen share went from 12.7 % to
+14.9 %), not the guard. The cadence that mattered was the earlier one: going from one poll a minute
+to four (26-27 Nov) moved high confidence from 13 % to 54 % and observed (not bracketed) arrivals
+from 72 % to 90 %, and coverage not at all (22-25 Nov 74.0 %, weekdays 27 Nov-1 Dec 75.4 %).
+
+### What the proposed 180 s bracketed limit would do
+
+VALIDATION.md proposes raising the bracketed `medium` limit from 120 s to 180 s. Run on the same
+copy (a throwaway edit of `fct_reconstructed_arrivals`, not committed):
+
+| Period | Coverage now | At 180 s | Gain |
+| --- | --- | --- | --- |
+| 22-25 Nov (one poll a minute) | 74.0 % | 75.0 % | +1.0 |
+| 26 Nov | 82.83 % | 83.52 % | +0.7 |
+| 27 Nov-1 Dec (four polls) | 77.07 % | 77.12 % | **+0.05** |
+| 30 days as published (10 days) | 77.16 % | 77.7 % | +0.5 (mostly the first four days) |
+
+At today's cadence only 33, 13, 12, 29 and 11 arrivals a day gain it (0.03-0.07 points); by line the
+largest gain is Green-C at +1.1 points over the ten days, nearly all of it from the one-poll days.
+It would not move the objective. Its accuracy cost was measured at 88.3 % within 30 s for those gaps
+(VALIDATION.md), so it buys nothing at this cadence.
+
+### Is 80 % realistic for this method?
+
+**No, not on weekdays.** The method's ceiling is set by trips it never sees and stops it cannot
+anchor, not by confidence: even if every low and missing arrival became usable (+6.0 points, which
+would mean accepting arrivals with no vehicle evidence) coverage would be 82.8 %, and the 17.2 points
+of stops with no row at all cannot be recovered by any threshold. Weekdays run at 75.8 % (72.9-78.4),
+weekends and the holiday at 81.4 %. The 7- and 30-day objectives will sit near 77 % while weekdays
+dominate the window and cross 80 % only in a weekend-heavy window. What is not known: how much of the
+10.8 % never-seen share (25.4 % on Red) is trips the MBTA did not run, which the denominator should
+not count, and how much is trips it ran that the feed did not carry with a trip id. LAMP trip
+records (VALIDATION.md) are the only ground truth that separates them.
+
+**Recommendation (not applied): a documented change, in two steps.** (1) Keep the method and the
+confidence thresholds as they are (no 180 s change, no cadence change); restate the objective at
+**75 %** in SLO.md, METRICS.md and the alarm, with the measured weekday figure (75.8 %, range 72.9-78.4)
+next to it, and report weekdays and weekends separately so the weekend value is not averaged away. The
+30-day figure of 77.2 % would be met with 2.2 points of margin, and a miss would mean a real change
+(a line's never-seen share rising, as Red's did on 1 Dec). (2) Split the never-seen share against LAMP
+with the next validation run; if most of it is trips that did not run, change the denominator to
+"scheduled trip stops of trips that ran" and restore 80 %. If the target is kept at 80 % instead, expect
+the objective to be missed every weekday and the alarm threshold (60 %) to stay the only useful signal.
+Limits of this measurement: ten days, of which five weekdays, one holiday, and four on the one-poll
+cadence; one production copy; no ground truth for the never-seen trips.
