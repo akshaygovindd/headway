@@ -136,6 +136,14 @@ describe("getApi in strict mode (production)", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it.each([429, 503])("the home and a line page fail their render on a %i instead of returning 'Data unavailable' (Next then keeps the last good page)", async (status) => {
+    vi.stubEnv("HEADWAY_API_STRICT", "1");
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response("busy", { status })));
+    await expect((await import("@/app/page")).default()).rejects.toBeInstanceOf(ApiTransientError);
+    await expect((await import("@/app/lines/[line]/page")).default({ params: Promise.resolve({ line: "Red" }) })).rejects.toBeInstanceOf(ApiTransientError);
+    await new Promise((go) => setTimeout(go, 2500)); // the renders' other requests finish before the next test shares the queue
+  }, 20000);
+
   it("throws on an unreachable service too, but not when the retry succeeds", async () => {
     vi.stubEnv("HEADWAY_API_STRICT", "1");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
