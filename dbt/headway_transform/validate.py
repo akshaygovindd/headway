@@ -27,9 +27,9 @@ ROW_RATIOS: dict[str, tuple[float, float]] = {
     "dim_stop": (0.9, 1.1),
     "route_shapes": (0.9, 1.1),
 }
-# Hour-scoped tables hold one hour of the network (the latest complete hour, the next hour), so their
-# size follows the service level: near zero overnight, ramping in the morning. They are exempt from
-# the relative row-count band (it fired on 522 -> 42 -> 0 -> 181 -> 827 rows of the forecast and
+# Hour-scoped tables hold one hour of the network (the latest complete hour, the next hour), so
+# their size follows the service level: near zero overnight, ramping in the morning. They are
+# exempt from the relative row-count band (it fired on 522 -> 42 -> 0 -> 181 -> 827 rows of the forecast and
 # 1475 -> 279 -> 0 -> 806 -> 1963 of the Marey table) and instead must be non-empty while the
 # timetable has service in the hour. Every other table accumulates (days of history, dimensions).
 HOUR_SCOPED = ("agg_forecast_next_hour", "agg_marey_last_hour")
@@ -338,7 +338,7 @@ def _check_data(manifest: Mapping[str, Any], source: Source, query: Query) -> li
 
 
 def _service_hours(as_of: datetime) -> list[tuple[str, int]]:
-    """(service_date, hour_local) of the hour of ``as_of`` and the one before it, as dbt reads them."""
+    """(service_date, hour_local) of the hour of ``as_of`` and the one before, as dbt reads them."""
     out = []
     for back in (0, 1):
         local = (as_of - timedelta(hours=back)).astimezone(TIMEZONE)
