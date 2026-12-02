@@ -64,6 +64,18 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
     timer.current = setTimeout(() => setTip(null), delay);
   }, []);
   useEffect(() => clearTimer, []);
+  // WCAG 1.4.13: a tooltip shown by hover can be dismissed with Escape without moving the pointer or focus.
+  useEffect(() => {
+    if (!tip) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        clearTimer();
+        setTip(null);
+      }
+    };
+    document.addEventListener("keydown", onEsc);
+    return () => document.removeEventListener("keydown", onEsc);
+  }, [tip]);
 
   const focusSeg = (l: number, s: number) => {
     setActive((a) => a.map((v, i) => (i === l ? s : v)));

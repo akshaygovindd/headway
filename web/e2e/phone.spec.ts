@@ -39,7 +39,7 @@ test.describe("375px phone", () => {
     });
   }
 
-  test("line cards stack name, figure and chips, and the card is one link", async ({ page }) => {
+  test("line cards are compact rows (figure beside the name, chips under) and the card is one link", async ({ page }) => {
     await page.goto("/");
     const card = page.getByTestId("line-card").first();
     const parts = await card.evaluate((li) => {
@@ -48,9 +48,9 @@ test.describe("375px phone", () => {
       const chip = li.querySelector('[data-testid="disruption"]')?.getBoundingClientRect() ?? null;
       const link = li.querySelector("a")!;
       const after = getComputedStyle(link, "::after");
-      return { nameBottom: name.bottom, metricTop: metric.top, metricBottom: metric.bottom, chipTop: chip?.top ?? null, stretched: after.position === "absolute" };
+      return { nameRight: name.right, nameLeft: name.left, metricLeft: metric.left, nameBottom: name.bottom, metricTop: metric.top, metricBottom: metric.bottom, chipTop: chip?.top ?? null, stretched: after.position === "absolute" };
     });
-    expect(parts.metricTop).toBeGreaterThanOrEqual(parts.nameBottom - 1); // figure under the name
+    expect(parts.metricLeft).toBeGreaterThan(parts.nameLeft); // a departure-board row: the figure sits to the right of the name
     if (parts.chipTop != null) expect(parts.chipTop).toBeGreaterThanOrEqual(parts.metricBottom - 1); // chips under the figure
     expect(parts.stretched).toBe(true); // the whole card is the link
   });
