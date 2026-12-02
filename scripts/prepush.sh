@@ -6,17 +6,19 @@
 # that exists only on this machine can make it pass: uncommitted or ignored files, a stale venv or
 # dbt_packages, the checkout's absolute path. Commit first; uncommitted changes are not tested.
 #
-#   scripts/prepush.sh              # make check, make e2e, make app-test, then the web checks
+#   scripts/prepush.sh              # make check, make e2e, make app-test, the web checks, tf-validate, secrets
 #   scripts/prepush.sh check        # only one of them
 #   scripts/prepush.sh e2e
 #   scripts/prepush.sh app-test     # the Streamlit app tests (CI job app-test)
+#   scripts/prepush.sh tf-validate  # terraform fmt and validate (CI job tf-validate; needs terraform)
+#   scripts/prepush.sh secrets      # gitleaks over the clone's full history (CI job secrets; needs gitleaks)
 #   scripts/prepush.sh web          # npm ci; lint, typecheck, contracts:check, fixtures:check,
 #                                   # api-types:check, unit tests (not the Next build or Playwright)
 #   ln -s ../../scripts/prepush.sh .git/hooks/pre-push   # run it on every push
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
-targets=("${@:-check e2e app-test web}")
+targets=("${@:-check e2e app-test web tf-validate secrets}")
 # shellcheck disable=SC2206
 targets=(${targets[@]})
 
@@ -47,6 +49,18 @@ for target in "${targets[@]}"; do
       && npm run contracts:check && npm run fixtures:check && npm run api-types:check \
       && npm test)
     continue
+  fi
+  if [ "$target" = secrets ]; then
+    command -v gitleaks >/dev/null || { echo "prepush: gitleaks is not installed (brew install gitleaks); CI runs this scan" >&2; exit 1; }
+    echo "prepush: gitleaks over the full history ($(git -C "$root" rev-parse --short HEAD))"
+    gitleaks git --no-banner --redact .
+    continue
+  fi
+  if [ "$target" = tf-validate ]; then
+    command -v terraform >/dev/null || { echo "prepush: terraform is not installed; CI runs make tf-validate" >&2; exit 1; }
+    mkdir -p build && echo placeholder > build/ingest.zip   # validate only; the zip is not built here
+    export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-$HOME/.terraform.d/plugin-cache}"
+    mkdir -p "$TF_PLUGIN_CACHE_DIR"
   fi
   if [ "$target" = app-test ]; then
     uv sync --frozen --group app   # the app group is not in the default sync

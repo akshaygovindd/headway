@@ -20,7 +20,10 @@ The `web` target runs `npm ci` in the clone, then lint, typecheck, `contracts:ch
 (28 Nov 2026) after a dbt column description changed; after changing a dbt model or the API, run
 `cd web && npm run contracts && npm run fixtures && npm run api-types` and commit the result.
 
-Also run the parts of CI that `prepush.sh` leaves out when you touch them: `make app-test`, and the
+The `tf-validate` target runs `terraform fmt -check` and `validate` (a placeholder Lambda zip stands in) and the
+`secrets` target runs gitleaks over the clone's full history; both fail, not skip, when the tool is missing.
+
+Also run the part of CI that `prepush.sh` leaves out when you touch it: the
 web build and Playwright tests, `cd web && npm run build:mock && npm run test:e2e` (with
 `set -o pipefail` in your shell if you pipe their output).
 

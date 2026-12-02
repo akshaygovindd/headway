@@ -9,14 +9,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # CI job -> the prepush target that runs it.
-MIRRORED = {"check": "check", "e2e": "e2e", "app-test": "app-test", "web": "web"}
+MIRRORED = {
+    "check": "check", "e2e": "e2e", "app-test": "app-test", "web": "web",
+    "tf-validate": "tf-validate", "secrets": "secrets",
+}  # fmt: skip
 
 # CI job -> why prepush cannot run it. Adding a job to CI without adding it to one of the two
 # maps fails the test below.
 NOT_MIRRORED = {
     "web-e2e": "needs the Next build, Playwright browsers and a display; minutes, not seconds",
-    "tf-validate": "needs the terraform binary, which a clean clone does not install",
-    "secrets": "gitleaks scans the full history on GitHub",
 }
 
 
@@ -45,5 +46,5 @@ def test_prepush_runs_every_mirrored_target_by_default() -> None:
 def test_ci_runs_what_the_prepush_target_runs() -> None:
     ci = (ROOT / ".github/workflows/ci.yml").read_text()
     for job, target in MIRRORED.items():
-        if target in {"check", "e2e", "app-test"}:
+        if target in {"check", "e2e", "app-test", "tf-validate"}:
             assert f"make {target}" in ci, job
