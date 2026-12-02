@@ -1,6 +1,41 @@
 # Go-live check of the redesign, 2 Dec 2026
 
-**Verdict: NO-GO, one blocker (a React hydration error on the home page). Everything else passes.**
+## FINAL VERDICT: GO (re-check of 067f375, 2 Dec, 12:27 ET export)
+
+The first check (933b8f7) was NO-GO on one blocker, React #418 on the home page. 067f375 fixes it and the
+re-check below finds no blocker. The first check follows unchanged after this section, as the record of
+what was found and fixed.
+
+### Re-check of the preview at 067f375 (read-only; nothing pushed or deployed)
+
+Preview `https://headway-boston-git-redesign-akshaygovindds-projects.vercel.app`; `origin/redesign` =
+067f375; its server HTML has the fix (the pill's wrapper is a `<div>`, one GitHub link). Same tools as
+below (Playwright, axe, the live API, one read-only `describe-alarms`). Raw results and screenshots in
+`.local/golive/` (git-ignored).
+
+| Check | Result |
+|---|---|
+| Home, hydration (#418) | `/` loaded 6 times (America/New_York, UTC, Asia/Tokyo, twice each): **clean, 6 of 6** (was 6 of 6 failing) |
+| Console sweep, every route | 18 routes (`/`, 8 lines, `/pipeline`, `/slow-zones`, `/accessibility`, `/how-we-measure`, `/data`, `/about`, `/incidents`, `/forecast`, a 404) x 375 and 1440 px = **36 loads: 0 console errors or warnings, 0 uncaught errors, 0 failed requests** (the 404 page's own 404 resource excepted); all 200 (404 for the 404); axe 0 violations on all 36; no horizontal scroll; one h1 on each; no "Data unavailable" or error text. Live site, same sweep: also clean |
+| Lines pill and Escape | Reads "7 of 8 lines with a reportable figure"; Enter opens the panel ("Red Line: spacing figure withheld, 44% coverage, below 50%", inside the viewport at both widths); **Escape closes it and focus returns to the pill (1440 and 375 px)**; no console output |
+| Small findings | One GitHub link on the page (the header's); brand link 44 px tall; 375 px header 97 px, two rows, five links in one row at 44 x 44+ px, pill "Data 30 min ago FRESH" |
+| Network interactions (1440 px) | 24 segments (first, middle, last of 8 lines): hover and focus tooltips identical and in the viewport, Escape closes both and keeps focus, Enter and click open the panel with the right "Explore" link, Escape returns focus: **24 of 24 on every check** |
+| Phone sheet (375 px, touch) | 8 of 8 lines: opens, Escape closes, **focus returns to the tapped row 8 of 8**; no horizontal scroll with every disclosure open |
+| Numbers vs API, same export | Preview and API `exported_at` both 12:27 ET (2026-12-02T17:27:40Z). **24 segment tooltips (value, coverage and gap count) and 22 card and accuracy figures match, 46 of 46**: e.g. Orange 83% (83.32) 86% cov. (85.9), Blue 82% (82.49), Green-B on time 47% (47.06), Green-E 38% (37.72), Mattapan 50% (50.41), Red withheld at 44% cov. (api 44), Orange 10-20 min 27 s (27.0), Green-B 90 s (89.5), Mattapan 93 s (92.65), Red 7 d 65% / 9% / 26% at 61% (65.39 / 9.07 / 25.53 at 60.9), Red countdown rows 88 (api 88) |
+| "~20 s" popovers | All 7 on the home at 1440 and 375 px (and on `/lines/Orange`) state "Below our ±20 s timing precision; the measured median was N s" with N equal to the API (11, 11.5, 11.5, 13.5, 9.5, 12.5, 5.5; Orange 5-10 min 17) |
+| Status pill word | Fresh at 31 min; with the clock advanced: +60 and +120 min DELAYED, +240 and +3000 min STALE (banner shown) |
+| /lines/Red | Per-branch Marey and strips; countdown table 88 rows; arrival tables 68 (Braintree) and 96 (Ashmont) rows; 7 d shows 65% / 9% / 26% at 61% cov. "partial"; URL `#7d`; no console errors; no horizontal scroll at either width |
+| Load | All 18 routes at once, twice: **0 5xx**, no error pages, 553 and 550 ms for all 18; alarm `headway-api-5xx` **OK** (state unchanged since 1 Dec 17:15 ET). Still warm: the edge serves cached ISR pages, so this is not a cold test and does not exercise the API |
+| SEO | 18 routes: one distinct title, one h1 (none "Loading"), og:title, og:description, og:image and twitter:card on every one |
+
+Unchanged caveats: canonical and og:url point at the production host by design; the load check cannot be
+cold from here; the preview is identified by its content and Vercel's Ready state, not a printed SHA.
+
+**Nothing blocks the go-live.** Remaining nits are the non-blocking ones already listed (F4, F5 below).
+
+---
+
+**Verdict on the 933b8f7 preview: NO-GO, one blocker (a React hydration error on the home page). Everything else passed. Superseded by the GO above.**
 The blocker is a one-line fix (the pill's `<details>` sits inside a `<p>`); after it, this check should
 be repeated for the home page only (section 1, console column) and the result would be GO.
 
