@@ -353,6 +353,10 @@ dialog.metric-sheet::backdrop {
   border-color: var(--border);
   background: var(--card);
 }
+.line-card-anchor {
+  color: var(--fg);
+  text-decoration: none;
+}
 .line-card-anchor::after {
   content: "";
   position: absolute;

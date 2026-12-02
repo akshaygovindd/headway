@@ -83,6 +83,8 @@ test("the how-to-read key is a list with a fixed icon column", async ({ page }) 
 // is display:none. Nothing was unreachable; every button is on screen in exactly one window.
 test("every metric button on a line page is reachable in exactly one window", async ({ page }) => {
   await page.goto("/lines/Red");
+  // the collapsed sections hold metric buttons too: open them all, then every button is on screen or in the other window
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
   const buttons = page.locator("button.metric-btn");
   const n = await buttons.count();
   expect(n).toBeGreaterThan(0);

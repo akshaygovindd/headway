@@ -34,6 +34,7 @@ for (const width of [375, 1440]) {
 
     test("the line page form takes two stations to the answer, with tap targets of 44 px", async ({ page }) => {
       await page.goto("/lines/Red", { waitUntil: "networkidle" });
+      await page.getByTestId("detail-budget").locator("summary").click(); // the budget is a collapsed section
       const form = page.getByTestId("budget-form");
       for (const el of await form.locator("select, button").all()) {
         expect((await el.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5);
