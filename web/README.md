@@ -176,3 +176,13 @@ then `node scripts/page-sizes.mjs` (gzip):
 | `/pipeline` | 4.5 kB | 177.4 kB | 9 |
 
 The share image (`/opengraph-image`, `/twitter-image`) is rendered at build time with `next/og`.
+
+## Home and line page redesign (2 Dec 2026)
+
+Header with a status pill (the shared freshness rule on the export time), a fixed headline, the network as
+focusable controls (`NetworkInteractive`, the one client island added: tooltip on hover and focus, arrow keys, detail panel,
+bottom sheet on a phone), line cards that are one link with the popover button outside it, and a line page that opens on the
+primary figure and the Marey chart with everything else in collapsed sections. Measured against the previous build with the same
+mock API: home first-load JS 180.5 to 184.6 kB gzip, home HTML 24.1 to 28.6 kB; Lighthouse 12 desktop `/` 99/100/100/100 both
+before and after (LCP 1.03 s both), `/lines/Red` 100/100/100/100 both. Before/after screenshots: `node scripts/redesign-shots.mjs <label>`
+writes `.local/redesign/`. `node scripts/repro-isr.mjs 503` reproduces a failing API during ISR regeneration: the last good page is kept.
