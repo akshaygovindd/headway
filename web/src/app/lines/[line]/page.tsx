@@ -252,16 +252,6 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
     ? headwayCell(h7.ok ? h7.body.data.headway_adherence?.rows[0] : undefined)
     : onTimeCell(rel7.ok ? rel7.body.data.actual_deviation?.rows[0] : undefined);
 
-  const trendCard = (
-    <Card key="trend" title="Trend: last 24 hours against 7 days">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div><p className="text-sm text-muted">Last 24 hours</p><Metric cell={dayCell} unit="pct" info={{ k: heavy ? "within_band" : "on_time", line, window: "last_24h" }} /></div>
-        <div><p className="text-sm text-muted">Last 7 days</p><Metric cell={weekCell} unit="pct" info={{ k: heavy ? "within_band" : "on_time", line, window: "last_7d" }} /></div>
-        <p aria-live="polite"><TrendText t={trend(dayCell, weekCell, TREND_FLAT_BELOW)} goodWhenUp unit={["point", "points"]} flatBelow={TREND_FLAT_BELOW} /></p>
-      </div>
-    </Card>
-  );
-
   const segCsv: CsvRow[] = [
     ...seg24.segs.map((x) => ({ w: "last 24 hours", x })),
     ...seg7.segs.map((x) => ({ w: "last 7 days", x })),
@@ -337,15 +327,15 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
   };
 
   return (
-    <div className="win-root">
-      <header className="rounded-t-lg border border-b-0 border-line bg-card p-4 sm:p-5" style={{ borderBottom: `6px solid ${style?.fill ?? "#10141A"}` }} data-testid="banner">
-        <div className="flex flex-wrap items-center gap-3">
+    <div className="win-root grid gap-10 sm:gap-16">
+      <header className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]" style={{ borderBottom: `6px solid ${style?.fill ?? "#10141A"}` }} data-testid="banner">
+        <div className="flex flex-wrap items-center gap-4">
           <LineBadge line={line} size={44} />
           <div>
-            <h1 className="text-2xl sm:text-3xl">{lineName(line)}</h1>
-            <p className="text-sm text-muted">
+            <h1 className="text-[2rem] font-bold leading-9 sm:text-[2.75rem] sm:leading-[3rem]">{lineName(line)}</h1>
+            <p className="mt-1 text-sm text-muted">
               {ends ? `${ends[0]} to ${ends[1]}` : heavy ? "Heavy rail" : "Light rail"}
-              {asOf ? ` · as of ${asOf} ET` : ""}
+              {asOf ? <> · data to <span className="mono">{asOf} ET</span></> : null}
             </p>
           </div>
           <fieldset className="ml-auto flex gap-1" data-testid="window-toggle">
@@ -359,122 +349,135 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
           </fieldset>
           <WindowHash />
         </div>
-        <p className="mt-3 flex flex-wrap items-center gap-3">
-          {disrupted ? <DisruptionChip open label={chipLabel.text} /> : null}
-          <CsvButton spec={csv} filename={`headway-${line}.csv`} />
-        </p>
+        {disrupted ? <p className="mt-4"><DisruptionChip open label={chipLabel.text} /></p> : null}
       </header>
 
-      <div className="mt-6 grid gap-6">
-        <section aria-labelledby="key-h">
-          <h2 id="key-h" className="mb-2 text-xl">Key numbers</h2>
-          <p className="mb-2 text-sm text-muted">{heavy ? "Heavy rail runs to headways, so spacing between trains comes first." : "Light rail: on-time share against the timetable comes first."} Press a number to see how it was measured.</p>
-          <div className="win-24"><KeyNumbers line={line} heavy={heavy} window="last_24h" h={hRow(h24)} a={aRow(rel24)} acc={accRow(acc)} leftOut={leftOutOf(seg24)} /></div>
-          <div className="win-7"><KeyNumbers line={line} heavy={heavy} window="last_7d" h={hRow(h7)} a={aRow(rel7)} acc={accRow(acc7)} leftOut={leftOutOf(seg7)} /></div>
-          {note ? (
-            <p className="mt-3 rounded border border-line bg-card p-3 text-sm" data-testid="line-note">
-              {note.text} <a href={docUrl(note.href)}>See the measurement</a>
-            </p>
-          ) : null}
-        </section>
-
-        <section aria-labelledby="strip-h">
-          <h2 id="strip-h" className="mb-2 text-xl">Station by station</h2>
-          <div className="rounded-lg border border-line bg-card p-4">
-            <div className="win-24">{strips("last 24 hours", seg24)}</div>
-            <div className="win-7">{strips("last 7 days", seg7)}</div>
-            <RampLegend />
+      <section aria-labelledby="key-h">
+        <h2 id="key-h" className="mb-1 text-xl">Key numbers</h2>
+        <p className="mb-4 text-sm text-muted">{heavy ? "Heavy rail runs to headways, so spacing between trains comes first." : "Light rail: on-time share against the timetable comes first."} Press a number to see how it was measured.</p>
+        <div className="win-24"><KeyNumbers line={line} heavy={heavy} window="last_24h" h={hRow(h24)} a={aRow(rel24)} acc={accRow(acc)} leftOut={leftOutOf(seg24)} /></div>
+        <div className="win-7"><KeyNumbers line={line} heavy={heavy} window="last_7d" h={hRow(h7)} a={aRow(rel7)} acc={accRow(acc7)} leftOut={leftOutOf(seg7)} /></div>
+        <div className="mt-4 rounded-xl bg-tint p-4" data-testid="trend">
+          <p className="mb-2 text-sm font-semibold">Trend: last 24 hours against 7 days</p>
+          <div className="grid items-start gap-3 sm:grid-cols-3">
+            <div><p className="text-sm text-muted">Last 24 hours</p><Metric cell={dayCell} unit="pct" info={{ k: heavy ? "within_band" : "on_time", line, window: "last_24h" }} /></div>
+            <div><p className="text-sm text-muted">Last 7 days</p><Metric cell={weekCell} unit="pct" info={{ k: heavy ? "within_band" : "on_time", line, window: "last_7d" }} /></div>
+            <p aria-live="polite" className="text-sm"><TrendText t={trend(dayCell, weekCell, TREND_FLAT_BELOW)} goodWhenUp unit={["point", "points"]} flatBelow={TREND_FLAT_BELOW} /></p>
           </div>
-        </section>
+        </div>
+        {note ? (
+          <p className="mt-4 rounded-xl bg-tint p-4 text-sm" data-testid="line-note">
+            {note.text} <a href={docUrl(note.href)}>See the measurement</a>
+          </p>
+        ) : null}
+      </section>
 
-        <section aria-labelledby="marey-h">
-          <h2 id="marey-h" className="mb-2 text-xl">Trains over the last hour</h2>
-          <div className="rounded-lg border border-line bg-card p-4">
-            {marey.ok && mareyAll.length && hourStart ? (
-              <>
-                {mareyViews.map((v) => (
-                  <div key={v.label ?? "all"} className="mb-6 last:mb-0" data-testid="marey-branch">
-                    <p className="mb-3 text-sm text-muted">
-                      {v.label ? <strong className="text-fg">{v.label} branch. </strong> : null}
-                      Trains toward {v.toward}, {hourText}. Each line is one train; steeper is faster.
-                    </p>
-                    <MareyChart rows={v.rows} hourStart={hourStart} toward={v.toward} path={v.path} covered={covered} scored={scored} />
-                  </div>
-                ))}
-              </>
-            ) : marey.ok ? (
-              <p className="text-sm text-muted">No arrivals were reconstructed for the last complete hour.</p>
-            ) : (
-              <ErrorState failure={marey} what="The last-hour chart" />
-            )}
-          </div>
-        </section>
-
-        <section aria-labelledby="hours-h">
-          <h2 id="hours-h" className="mb-2 text-xl">Spacing by hour</h2>
-          <div className="rounded-lg border border-line bg-card p-4">
-            {spacing.ok ? (
-              spacing.body.data.hours.length ? (
-                <>
-                  <p className="mb-3 text-sm text-muted">Service day {spacing.body.data.service_date}, 05:00 to 01:00 Eastern, both directions combined.</p>
-                  <HourStrip hours={spacing.body.data.hours} date={spacing.body.data.service_date ?? undefined} asOf={meta.ok ? meta.body.freshness.metrics_as_of : null} />
-                </>
-              ) : (
-                <p className="text-sm text-muted">No hourly spacing rows for this service day.</p>
-              )
-            ) : (
-              <ErrorState failure={spacing} what="Spacing by hour" />
-            )}
-          </div>
-        </section>
-
-        <section aria-labelledby="trip-h">
-          <h2 id="trip-h" className="mb-2 text-xl">Trip time against the plan</h2>
-          <div className="rounded-lg border border-line bg-card p-4">
-            {[
-              ["win-24", "last_24h", "last 24 hours", trip24],
-              ["win-7", "last_7d", "last 7 days", trip7],
-            ].map(([cls, win, label, r]) => {
-              const res = r as typeof trip24;
-              return (
-                <div key={win as string} className={cls as string}>
-                  {res.ok ? (
-                    res.body.data.rows.length ? (
-                      <TripTimeTable line={line} rows={res.body.data.rows} window={win as string} towards={[ends?.[0] ?? "the start of the line", ends?.[1] ?? "the end of the line"]} caption={`Trip time against the timetable, ${lineName(line)}, ${label as string}`} />
-                    ) : (
-                      <p className="text-sm text-muted">No scheduled trips in this window.</p>
-                    )
-                  ) : (
-                    <ErrorState failure={res} what="Trip time" />
-                  )}
+      <section aria-labelledby="marey-h">
+        <h2 id="marey-h" className="mb-1 text-xl">Trains over the last hour</h2>
+        <p className="mb-4 text-sm text-muted">Each line is one train, time running across; the steeper the line, the faster the train. Press Tab to scroll the chart, or open the table under it.</p>
+        <div className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]">
+          {marey.ok && mareyAll.length && hourStart ? (
+            <>
+              {mareyViews.map((v) => (
+                <div key={v.label ?? "all"} className="mb-8 last:mb-0" data-testid="marey-branch">
+                  <p className="mb-3 text-sm text-muted">
+                    {v.label ? <strong className="text-fg">{v.label} branch. </strong> : null}
+                    Trains toward {v.toward}, {hourText}.
+                  </p>
+                  <MareyChart rows={v.rows} hourStart={hourStart} toward={v.toward} path={v.path} covered={covered} scored={scored} />
                 </div>
-              );
-            })}
-            <p className="mt-2 text-sm text-muted">Median and 90th percentile are actual running time minus the planned running time of the same trips (positive is slower). An adapted approximation, not an official measure.</p>
-          </div>
-        </section>
+              ))}
+            </>
+          ) : marey.ok ? (
+            <p className="text-sm text-muted">No arrivals were reconstructed for the last complete hour.</p>
+          ) : (
+            <ErrorState failure={marey} what="The last-hour chart" />
+          )}
+        </div>
+      </section>
 
-        <section aria-labelledby="budget-h">
-          <h2 id="budget-h" className="mb-2 text-xl">How much time should I budget?</h2>
-          <div className="rounded-lg border border-line bg-card p-4">
-            {budget.ok ? (
+      <div className="grid gap-4" data-testid="more-detail">
+        <Disclosure id="strip" title="Station by station">
+          <div className="win-24">{strips("last 24 hours", seg24)}</div>
+          <div className="win-7">{strips("last 7 days", seg7)}</div>
+          <RampLegend />
+        </Disclosure>
+
+        <Disclosure id="hours" title="Spacing by hour">
+          {spacing.ok ? (
+            spacing.body.data.hours.length ? (
               <>
-                <p className="mb-3 text-sm text-muted">Pick two stations to see the usual travel time and how long to leave to arrive on time 95% of the time, from real trips on this line.</p>
-                <BudgetForm line={line} stations={budget.body.data.stations ?? []} />
+                <p className="mb-3 text-sm text-muted">Service day {spacing.body.data.service_date}, 05:00 to 01:00 Eastern, both directions combined.</p>
+                <HourStrip hours={spacing.body.data.hours} date={spacing.body.data.service_date ?? undefined} asOf={meta.ok ? meta.body.freshness.metrics_as_of : null} />
               </>
             ) : (
-              <ErrorState failure={budget} what="Trip-time budget" />
-            )}
-          </div>
-        </section>
+              <p className="text-sm text-muted">No hourly spacing rows for this service day.</p>
+            )
+          ) : (
+            <ErrorState failure={spacing} what="Spacing by hour" />
+          )}
+        </Disclosure>
 
-        <section aria-labelledby="more-h">
-          <h2 id="more-h" className="mb-2 text-xl">All measurements</h2>
-          <div className="grid gap-4">
-            {[reliabilityCard, accuracyCard, countdownCard, trendCard]}
-          </div>
-        </section>
+        <Disclosure id="trip" title="Trip time against the plan">
+          {[
+            ["win-24", "last_24h", "last 24 hours", trip24],
+            ["win-7", "last_7d", "last 7 days", trip7],
+          ].map(([cls, win, label, r]) => {
+            const res = r as typeof trip24;
+            return (
+              <div key={win as string} className={cls as string}>
+                {res.ok ? (
+                  res.body.data.rows.length ? (
+                    <TripTimeTable line={line} rows={res.body.data.rows} window={win as string} towards={[ends?.[0] ?? "the start of the line", ends?.[1] ?? "the end of the line"]} caption={`Trip time against the timetable, ${lineName(line)}, ${label as string}`} />
+                  ) : (
+                    <p className="text-sm text-muted">No scheduled trips in this window.</p>
+                  )
+                ) : (
+                  <ErrorState failure={res} what="Trip time" />
+                )}
+              </div>
+            );
+          })}
+          <p className="mt-2 text-sm text-muted">Median and 90th percentile are actual running time minus the planned running time of the same trips (positive is slower). An adapted approximation, not an official measure.</p>
+        </Disclosure>
+
+        <Disclosure id="predictions" title="Predictions">
+          <div className="grid gap-4">{[reliabilityCard, accuracyCard]}</div>
+        </Disclosure>
+
+        <Disclosure id="countdown" title="Countdown table">
+          {countdownCard}
+        </Disclosure>
+
+        <Disclosure id="budget" title="How much time should I budget?">
+          {budget.ok ? (
+            <>
+              <p className="mb-3 text-sm text-muted">Pick two stations to see the usual travel time and how long to leave to arrive on time 95% of the time, from real trips on this line.</p>
+              <BudgetForm line={line} stations={budget.body.data.stations ?? []} />
+            </>
+          ) : (
+            <ErrorState failure={budget} what="Trip-time budget" />
+          )}
+        </Disclosure>
       </div>
+
+      <p className="flex flex-wrap items-center gap-x-4 text-sm text-muted" data-testid="downloads">
+        <span>Data for this page</span>
+        <CsvButton spec={csv} filename={`headway-${line}.csv`} />
+      </p>
     </div>
+  );
+}
+
+/** A collapsed section: the heading is the summary, so the page opens on the numbers and the chart. */
+function Disclosure({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-xl bg-tint" data-testid={`detail-${id}`}>
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 p-6 [&::-webkit-details-marker]:hidden">
+        <h2 id={`${id}-h`} className="text-lg">{title}</h2>
+        <span aria-hidden="true" className="text-xl leading-none transition-transform group-open:rotate-45">+</span>
+      </summary>
+      <div className="px-6 pb-6">{children}</div>
+    </details>
   );
 }

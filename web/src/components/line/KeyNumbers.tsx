@@ -35,7 +35,7 @@ export function KeyNumbers({
     {
       key: "within",
       label: "Evenly spaced",
-      body: <Metric size="lg" cell={cell(h, h?.pct_within_band)} unit="pct0" info={{ ...hi, k: "within_band", label: `${nm}: evenly spaced` }} />,
+      body: <Metric size={heavy ? "xl" : "lg"} cell={cell(h, h?.pct_within_band)} unit="pct0" info={{ ...hi, k: "within_band", label: `${nm}: evenly spaced` }} />,
     },
     {
       key: "bunched",
@@ -56,7 +56,7 @@ export function KeyNumbers({
     {
       key: "ontime",
       label: heavy ? "On time (secondary)" : "On time",
-      body: <Metric size="lg" cell={cell(a, a?.pct_on_time_window)} unit="pct0" info={{ line, n: a?.n_observations, window, excluded: leftOutText(null), k: "on_time", label: `${nm}: on time` }} />,
+      body: <Metric size={heavy ? "lg" : "xl"} cell={cell(a, a?.pct_on_time_window)} unit="pct0" info={{ line, n: a?.n_observations, window, excluded: leftOutText(null), k: "on_time", label: `${nm}: on time` }} />,
     },
     {
       key: "countdown",
@@ -65,10 +65,11 @@ export function KeyNumbers({
     },
   ];
   const order = heavy ? tiles : [tiles[2], tiles[0], tiles[1], tiles[3]];
+  // The first tile is the line's primary figure, on its own row; the others are a smaller row under it.
   return (
-    <dl className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4" data-testid="key-numbers">
-      {order.map((t) => (
-        <div key={t!.key} className="rounded-lg border border-line bg-card p-3">
+    <dl className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3" data-testid="key-numbers">
+      {order.map((t, i) => (
+        <div key={t!.key} className={i === 0 ? "rounded-xl bg-tint p-6 min-[480px]:col-span-3" : "rounded-xl bg-tint p-4"} data-primary={i === 0 ? "true" : undefined}>
           <dt className="mb-1 text-sm text-muted">{t!.label}</dt>
           <dd>{t!.body}</dd>
         </div>

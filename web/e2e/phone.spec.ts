@@ -39,18 +39,20 @@ test.describe("375px phone", () => {
     });
   }
 
-  test("line cards are departure-board rows, with chips on their own line", async ({ page }) => {
+  test("line cards stack name, figure and chips, and the card is one link", async ({ page }) => {
     await page.goto("/");
-    const card = page.getByRole("list", { name: "Lines" }).locator("> li").first();
+    const card = page.getByTestId("line-card").first();
     const parts = await card.evaluate((li) => {
-      const badge = li.querySelector('[class*="rounded"] , svg, span')!.getBoundingClientRect();
       const name = li.querySelector("h3")!.getBoundingClientRect();
       const metric = li.querySelector('[data-testid="metric"]')!.getBoundingClientRect();
       const chip = li.querySelector('[data-testid="disruption"]')?.getBoundingClientRect() ?? null;
-      return { badgeTop: badge.top, nameTop: name.top, nameLeft: name.left, metricLeft: metric.left, metricBottom: metric.bottom, chipTop: chip?.top ?? null, nameBottom: name.bottom };
+      const link = li.querySelector("a")!;
+      const after = getComputedStyle(link, "::after");
+      return { nameBottom: name.bottom, metricTop: metric.top, metricBottom: metric.bottom, chipTop: chip?.top ?? null, stretched: after.position === "absolute" };
     });
-    expect(parts.metricLeft).toBeGreaterThan(parts.nameLeft); // number to the right of the name
-    if (parts.chipTop != null) expect(parts.chipTop).toBeGreaterThanOrEqual(parts.metricBottom - 1); // chips below the row
+    expect(parts.metricTop).toBeGreaterThanOrEqual(parts.nameBottom - 1); // figure under the name
+    if (parts.chipTop != null) expect(parts.chipTop).toBeGreaterThanOrEqual(parts.metricBottom - 1); // chips under the figure
+    expect(parts.stretched).toBe(true); // the whole card is the link
   });
 
   test("the key numbers stack in one column", async ({ page }) => {

@@ -32,7 +32,7 @@ export function PageHeader({
 
 export function Card({ title, definition, children }: { title: string; definition?: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-line bg-card p-4" aria-label={title}>
+    <section className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]" aria-label={title}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">{title}</h2>
         {definition ? (

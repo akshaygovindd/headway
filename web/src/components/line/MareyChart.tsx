@@ -158,6 +158,29 @@ export function MareyChart({ rows, hourStart, toward, path, covered, scored = tr
           <span>No bunching or long waits stood out in this hour.</span>
         )}
       </figcaption>
+      <details className="mt-3 text-sm" data-testid="marey-table">
+        <summary className="tap cursor-pointer font-medium">Show these arrivals as a table</summary>
+        <div className="mt-2 max-h-96 overflow-auto" tabIndex={0} role="region" aria-label={`Arrivals toward ${toward}, last hour, scrollable`}>
+          <table className="w-full text-left">
+            <caption className="sr-only">Arrivals toward {toward} in the last hour, by station and time</caption>
+            <thead>
+              <tr><th scope="col" className="py-1 pr-4">Station</th><th scope="col" className="py-1 pr-4">Train</th><th scope="col" className="py-1 pr-4">Arrival (ET)</th><th scope="col" className="py-1">Basis</th></tr>
+            </thead>
+            <tbody>
+              {[...rows]
+                .sort((a, b) => a.stop_sequence - b.stop_sequence || Date.parse(a.arrival_ts) - Date.parse(b.arrival_ts))
+                .map((r) => (
+                  <tr key={`${r.trip_id}-${r.stop_id}`} className="border-t border-hairline">
+                    <td className="py-1 pr-4">{r.stop_name}</td>
+                    <td className="mono py-1 pr-4 text-xs">{r.trip_id}</td>
+                    <td className="mono py-1 pr-4 text-xs">{hhmmET(r.arrival_ts)}</td>
+                    <td className="py-1">{r.method === "observed" ? "Observed" : "Estimated between observed stops"}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </figure>
   );
 }
