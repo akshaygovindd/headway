@@ -353,7 +353,7 @@ models:
         data_tests:
           - not_null
       - name: status
-        description: "ok, warn, fail, no_baseline, no_data or no_service (the hour has fewer scheduled subway trip-stops than no_service_min_trip_stops; content checks only)."
+        description: "ok, warn, fail, no_baseline, no_data or no_service (the hour has fewer scheduled subway trip-stops than no_service_min_trip_stops or than no_service_min_peak_share of the service date's busiest hour; content checks only)."
         data_tests:
           - not_null
           - accepted_values:

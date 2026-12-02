@@ -262,6 +262,6 @@ progress, accessibility coverage, "all N service hours"), 2 and 3 (phone tables 
 nav), 4 (loading is a status region), 5 (incidents grouped by day, heading is line and direction),
 6 (names once, trunk once), 7 (slow zones match by station name: the real cause was platform ids that
 differ by direction), 8 and 9 (quarantine reasons, notes), 10 (forecast note), 11 (unknown station
-message), 12 (`#7d`), 13 (sitemap), 14 (titles, 404). Not done: 15 (HTML weight). 17 was root-caused afterwards: hidden 7-day copies, not a defect (see its entry). The 04:00 checks question is open here. New cause found for the
+message), 12 (`#7d`), 13 (sitemap), 14 (titles, 404). Not done: 15 (HTML weight). 17 was root-caused afterwards: hidden 7-day copies, not a defect (see its entry). The 04:00 checks question was settled afterwards: it is the start-of-service hour (25 trip-stops, first trip 04:45), and the quality checks now read `no_service` for an hour under 3 % of the busiest hour (METRICS, No service); no other hour's status changed on the production copy. New cause found for the
 5xx of the review (INCIDENTS, 1 Dec 21:06Z): page regenerations in parallel, saturated reservation,
 cold starts, and failed renders cached.

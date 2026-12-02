@@ -215,7 +215,7 @@ Hourly data-quality checks (prediction_coverage and schedule_join_coverage consi
 | `warn_threshold` | DOUBLE | Value at which the check warns. |
 | `fail_threshold` | DOUBLE | Value at which the check fails. |
 | `scheduled_trip_stops` | BIGINT | Scheduled subway trip-stops in the hour (from the timetable); decides no_service. |
-| `status` | VARCHAR | ok, warn, fail, no_baseline, no_data or no_service (the hour has fewer scheduled subway trip-stops than no_service_min_trip_stops; content checks only). |
+| `status` | VARCHAR | ok, warn, fail, no_baseline, no_data or no_service (the hour has fewer scheduled subway trip-stops than no_service_min_trip_stops or than no_service_min_peak_share of the service date's busiest hour; content checks... |
 
 ### agg_quarantine_reasons
 

@@ -20,6 +20,10 @@ vars:
   subway_route_types: [0, 1]
   # An hour with fewer scheduled subway trip-stops than this has no service: content checks read no_service.
   no_service_min_trip_stops: 20
+  # ... and so does an hour with less than this share of the service date's busiest hour: the hour service
+  # starts in has a few trips in its last minutes (25 of about 2,800 at 04:00, 0.9 %; the next smallest hour
+  # in the data is 5.8 %, where the checks read sensibly).
+  no_service_min_peak_share: 0.03
   # Days of realtime history read by staging models (partition `dt`); null reads everything.
   lookback_days: null
   # Upper end of the SLO measurement, as an ISO timestamp; null uses the latest captured minute (local

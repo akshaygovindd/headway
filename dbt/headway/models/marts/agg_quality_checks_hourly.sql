@@ -5,8 +5,10 @@
 -- longest run of minutes in the hour without a successful poll 0 of both trip_updates and
 -- vehicle_positions (a feed that is down, or a run that never happened): the freshness of the data.
 -- Checks that judge the content of the feeds against the timetable get status 'no_service' in hours
--- with fewer than var('no_service_min_trip_stops') scheduled subway trip-stops (read from the
--- timetable, not a clock window); pipeline checks (missed_runs, feed_gap_min, duplicate_deliveries)
+-- with fewer than var('no_service_min_trip_stops') scheduled subway trip-stops, or fewer than
+-- var('no_service_min_peak_share') of the service date's busiest hour (read from the timetable,
+-- not a clock window: the hour service starts in has a few trips in its last minutes and nothing
+-- the feeds carry yet is judged against them); pipeline checks (missed_runs, feed_gap_min, duplicate_deliveries)
 -- always keep their status. A service date without any scheduled trip-stop (timetable missing) is
 -- never treated as no service.
 with hours as (
@@ -256,7 +258,7 @@ scheduled_hours as (
 ),
 
 scheduled_days as (
-    select service_date, sum(scheduled_trip_stops) as day_trip_stops
+    select service_date, sum(scheduled_trip_stops) as day_trip_stops, max(scheduled_trip_stops) as peak_hour_trip_stops
     from scheduled_hours
     group by 1
 ),
@@ -289,7 +291,10 @@ select
             'late_event_share', 'duplicate_share', 'invalid_coordinate_share', 'missing_trip_id_share',
             'vehicle_count_drop')
             and coalesce(sd.day_trip_stops, 0) > 0
-            and coalesce(sh.scheduled_trip_stops, 0) < {{ var('no_service_min_trip_stops') }}
+            and (
+                coalesce(sh.scheduled_trip_stops, 0) < {{ var('no_service_min_trip_stops') }}
+                or coalesce(sh.scheduled_trip_stops, 0) < {{ var('no_service_min_peak_share') }} * sd.peak_hour_trip_stops
+            )
             then 'no_service'
         when a.value is null and a.check_name = 'vehicle_count_drop' then 'no_baseline'
         when a.value is null then 'no_data'

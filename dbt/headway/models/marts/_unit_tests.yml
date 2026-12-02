@@ -717,6 +717,64 @@ unit_tests:
         - {service_date: "2026-11-22", hour_local: 9, check_name: prediction_coverage, scheduled_trip_stops: 3, status: ok}
         - {service_date: "2026-11-22", hour_local: 10, check_name: prediction_coverage, scheduled_trip_stops: 1, status: no_service}
 
+  - name: quality_checks_no_service_by_share_of_the_peak_hour
+    description: >-
+      The hour service starts in. Hour 9 has 4 scheduled trip-stops (the peak) and hour 10 has 1, a
+      quarter of it, with the absolute bound at 1 (never reached) and the share bound at 50 %.
+      The content check (prediction_coverage) in the thin hour is no_service whatever its value
+      (the real case: 04:00 has 25 of about 2,800 trip-stops and 22-33 % late records from vehicles
+      still in the yard); in the full hour it keeps its status. A pipeline check keeps its status.
+    model: agg_quality_checks_hourly
+    overrides:
+      vars:
+        no_service_min_trip_stops: 1
+        no_service_min_peak_share: 0.5
+    given:
+      - input: ref('int_captures')
+        rows:
+          - {capture_id: "c9", run_id: "r9", service_date: "2026-11-22", hour_local: 9, capture_minute: "2026-11-22 14:00:00+00", status: "ok", feed: "trip_updates", poll_index: 0, is_duplicate_capture: false}
+          - {capture_id: "c10", run_id: "r10", service_date: "2026-11-22", hour_local: 10, capture_minute: "2026-11-22 15:00:00+00", status: "ok", feed: "trip_updates", poll_index: 0, is_duplicate_capture: false}
+      - input: ref('stg_manifests')
+        rows:
+          - {scheduled_at: "2026-11-22 14:00:00+00"}
+          - {scheduled_at: "2026-11-22 15:59:00+00"}
+      - input: ref('agg_pipeline_health')
+        rows:
+          - {scheduled_at: "2026-11-22 14:00:00+00", duplicate_delivery_count: 0}
+      - input: ref('stg_vehicle_positions')
+        rows:
+          - {capture_id: "c9", vehicle_id: "v1", fetched_at: "2026-11-22 14:00:05+00", event_ts: "2026-11-22 14:00:00+00"}
+      - input: ref('stg_trip_updates')
+        rows:
+          - {capture_id: "c9", fetched_at: "2026-11-22 14:00:05+00", event_ts: "2026-11-22 14:00:00+00"}
+      - input: ref('stg_quarantine')
+        rows:
+          - {capture_id: "c9", reason: "missing_trip_id"}
+      - input: ref('agg_line_reliability_hourly')
+        rows:
+          - {service_date: "2026-11-22", hour_local: 9, coverage_numerator: 90, coverage_denominator: 100, implausible_deviation_count: 0, n_eligible: 90}
+          - {service_date: "2026-11-22", hour_local: 10, coverage_numerator: 0, coverage_denominator: 1, implausible_deviation_count: 0, n_eligible: 0}
+      - input: ref('fct_stop_predictions')
+        rows:
+          - {capture_id: "c9", schedule_matched: true, is_added_trip: false, is_duplicate_capture: false, collected_at: "2026-11-22 14:00:05+00", scheduled_arrival_ts: "2026-11-22 14:10:00+00", predicted_arrival_ts: "2026-11-22 14:10:00+00"}
+      - input: ref('quality_thresholds')
+        rows:
+          - {check_name: missed_runs, direction: above, warn: 3, fail: 10}
+          - {check_name: prediction_coverage, direction: below, warn: 80, fail: 50}
+      - input: ref('int_scheduled_stop_times')
+        rows:
+          - {service_date: "2026-11-22", hour_local: 9}
+          - {service_date: "2026-11-22", hour_local: 9}
+          - {service_date: "2026-11-22", hour_local: 9}
+          - {service_date: "2026-11-22", hour_local: 9}
+          - {service_date: "2026-11-22", hour_local: 10}
+    expect:
+      rows:
+        - {service_date: "2026-11-22", hour_local: 9, check_name: missed_runs, scheduled_trip_stops: 4, status: fail}
+        - {service_date: "2026-11-22", hour_local: 10, check_name: missed_runs, scheduled_trip_stops: 1, status: fail}
+        - {service_date: "2026-11-22", hour_local: 9, check_name: prediction_coverage, scheduled_trip_stops: 4, status: ok}
+        - {service_date: "2026-11-22", hour_local: 10, check_name: prediction_coverage, scheduled_trip_stops: 1, status: no_service}
+
   # ---- Release 3 (ADR-019): arrival known_at and the forecast example features. t is
   # 2026-11-22 14:00:00+00; the target is a trip stop scheduled in [t + 15 min, t + 30 min).
   - name: reconstructed_arrivals_known_at
