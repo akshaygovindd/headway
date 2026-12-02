@@ -678,7 +678,7 @@ manifest no longer lists the tables (old objects are not deleted).
 
 The site in `web/` is built and tested locally only. When the API is live (`enable_r4`):
 
-1. Create a Vercel project from this repository with root directory `web` (framework: Next.js, Node 20 or newer).
+1. Create a Vercel project from this repository with root directory `web` (framework: Next.js, Node 26.x).
 2. Set `HEADWAY_API_URL` to `terraform output -raw api_url` (no trailing slash) and
    `NEXT_PUBLIC_SITE_URL` to the site's public origin (see the go-live checklist below). Pages are rendered on the
    server, so the API's `API_CORS_ORIGINS` does not need the site's origin unless a browser calls the API directly.
@@ -1167,7 +1167,7 @@ clean axe run. The home page's `og:title` is "Lines", not the site name.
 | --- | --- |
 | Root directory | `web` |
 | Framework | Next.js (auto-detected); install `npm ci`, build `npm run build`, no output directory override |
-| Node | `engines.node` is `>=20`; set the project's Node version to **22.x** (Settings > General > Node.js Version) so it does not drift. Local tests ran on Node 26 |
+| Node | `engines.node` is `>=20`; set the project's Node version to **26.x** (Settings > General > Node.js Version; Node 26 is an LTS line) so it does not drift. Local tests and the CI web jobs run Node 26 |
 | `HEADWAY_API_URL` | `terraform output -raw api_url`, no trailing slash. Server side only; Production **and** Preview |
 | `NEXT_PUBLIC_SITE_URL` | the final public origin, e.g. `https://<project>.vercel.app` or the custom domain. Drives canonical URLs, Open Graph/Twitter cards, `sitemap.xml`, `robots.txt`. Set it before the first build: it is inlined at build time |
 | `NEXT_PUBLIC_REPO_URL` | optional, GitHub repo link |
@@ -1184,7 +1184,7 @@ unset or down fails or bakes in an error state. Deploy R4 first, check `/v1/meta
 2. Root Directory: Edit > `web`. Framework Preset: Next.js. Leave the build and install commands on their defaults.
 3. Environment Variables: add `HEADWAY_API_URL` (Production, Preview) and `NEXT_PUBLIC_SITE_URL`
    (Production; use the `*.vercel.app` URL first, then change it when the domain is attached).
-4. Deploy. Settings > General > Node.js Version: 22.x (redeploy if you changed it).
+4. Deploy. Settings > General > Node.js Version: 26.x (redeploy if you changed it).
 5. Open the deployment URL and check `/`, `/lines/Red`, `/pipeline`, `/sitemap.xml`, `/robots.txt`.
 6. Put the production origin in `api_cors_origins` (terraform.tfvars), `make deploy ENABLE_R4=true`,
    then `curl -si -H 'Origin: https://<domain>' "$API/v1/slo" | grep -i access-control`.
@@ -1255,7 +1255,7 @@ their tables are exported. After the first transform run with `HEADWAY_ENABLE_R4
 - [ ] one JSON access line per request in `/aws/lambda/headway-api` (the API's access log) with `latency_ms`.
 
 **3. Vercel** (the build prerenders 24 pages from the API: **the API must answer first**, step 2).
-Project from this repository, root directory `web`, Next.js, Node 22. Environment variables:
+Project from this repository, root directory `web`, Next.js, Node 26.x. Environment variables:
 
 | Variable | Value | Where |
 | --- | --- | --- |
