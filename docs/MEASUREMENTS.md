@@ -979,7 +979,7 @@ vehicle matched it). **Seen, stop absent**: the trip has rows but not for this s
 the first or last three stops of the trip, where the vehicle is not yet or no longer in the feed).
 **Missing** and **Low**: a row exists with method `missing` or confidence `low`.
 
-Ten days, 421,000 trip stops: usable 76.8 %, never seen 10.8 %, seen but stop absent 6.5 %, missing
+Ten days, 418,000 trip stops: usable 76.8 %, never seen 10.8 %, seen but stop absent 6.5 %, missing
 3.4 %, low confidence 2.6 %. Weekdays (24, 25, 27, 30 Nov and 1 Dec) 75.8 %; Thanksgiving, Saturday and Sunday 81.4 %.
 The five weekdays range from 72.9 to 78.4 % (standard deviation about 2 points), so one day below
 75 % is ordinary.
@@ -1000,7 +1000,7 @@ The five weekdays range from 72.9 to 78.4 % (standard deviation about 2 points),
 **Red alone is a quarter of the shortfall**, from trips never seen: 1,154 of its 4,468 scheduled trips
 over the ten days have no vehicle match (1,127 of them have MBTA predictions in `trip_updates`, so the
 MBTA published them; none carries a trip-level cancellation, which the ingest does not keep). Without
-Red the other lines pool to 79.2 %. Red's weekday coverage is 64.4 % against 80.6 % at the weekend.
+Red the other lines pool to 79.0 % (the ten days pool to 76.6 %). Red's weekday coverage is 64.4 % against 80.6 % at the weekend.
 By hour the shortfall is flat: every hour from 06:00 to 23:00 loses 4.2-6.1 % of the total, and
 coverage is 72.9-79.9 % from 07:00 to 23:00 (lowest 11:00-12:00, 72.9 and 73.6 %). The start of service is low
 (04:00 27.6 %, 05:00 66.8 %) but small: 3 % of the shortfall in total.
@@ -1045,7 +1045,7 @@ guard) against 72.4 % (1 Dec, guard) and 76.4 against 75.4 % for 15:00-18:59 (gu
 a point lower on the Tuesday in both halves, so a day effect (Red's never-seen share went from 12.7 % to
 14.9 %), not the guard. The cadence that mattered was the earlier one: going from one poll a minute
 to four (26-27 Nov) moved high confidence from 13 % to 54 % and observed (not bracketed) arrivals
-from 72 % to 90 %, and coverage not at all (22-25 Nov 74.0 %, weekdays 27 Nov-1 Dec 75.4 %).
+from 72 % to 90 %, and coverage hardly at all (22-25 Nov 74.6 %; the three four-poll weekdays, 27 and 30 Nov and 1 Dec, 75.1 %).
 
 ### What the proposed 180 s bracketed limit would do
 
@@ -1054,10 +1054,10 @@ copy (a throwaway edit of `fct_reconstructed_arrivals`, not committed):
 
 | Period | Coverage now | At 180 s | Gain |
 | --- | --- | --- | --- |
-| 22-25 Nov (one poll a minute) | 74.0 % | 75.0 % | +1.0 |
+| 22-25 Nov (one poll a minute) | 74.6 % | 75.7 % | +1.1 |
 | 26 Nov | 82.83 % | 83.52 % | +0.7 |
 | 27 Nov-1 Dec (four polls) | 77.07 % | 77.12 % | **+0.05** |
-| 30 days as published (10 days) | 77.16 % | 77.7 % | +0.5 (mostly the first four days) |
+| all ten days pooled on the copy | 76.55 % | 77.08 % | +0.5 (nearly all from the first four days) |
 
 At today's cadence only 33, 13, 12, 29 and 11 arrivals a day gain it (0.03-0.07 points); by line the
 largest gain is Green-C at +1.1 points over the ten days, nearly all of it from the one-poll days.
