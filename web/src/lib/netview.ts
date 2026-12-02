@@ -1,0 +1,96 @@
+// What the interactive network needs per segment, as plain serialisable strings and numbers built
+// from the API's own segment rows (nothing is recomputed: the state is the API's class, the
+// figures are its fields). Pure, so it is tested without a browser.
+
+import { covText } from "./coverage";
+import { STATE_LABEL, type SegmentState } from "./health";
+import type { Seg } from "./network";
+
+export type SegWindow = {
+  state: SegmentState;
+  stateWord: string;
+  /** "84% of gaps within the band", or null for a withheld segment: no digits of a withheld value. */
+  value: string | null;
+  coverage: string;
+  /** Headways behind the figure. */
+  n: number;
+  disrupted: boolean;
+  /** Why it is withheld, as exported. */
+  why: string | null;
+};
+
+export type NetSeg = {
+  id: string;
+  name: string;
+  state: SegmentState;
+  disrupted: boolean;
+  w24: SegWindow;
+  /** The 7-day figure of the same stretch, only when the API published one. */
+  w7: SegWindow | null;
+};
+
+export type NetLine = {
+  line: string;
+  name: string;
+  segs: NetSeg[];
+  /** Index ranges of disrupted runs, with the alert text (or the stops) to print under the row. */
+  stretches: { start: number; end: number; label: string }[];
+};
+
+export function windowOf(s: Seg): SegWindow {
+  const r = s.row;
+  return {
+    state: s.state,
+    stateWord: STATE_LABEL[s.state],
+    value: s.state === "withheld" || r.pct_within_band == null ? null : `${Math.round(r.pct_within_band)}% of gaps within the band`,
+    coverage: covText(r.coverage_pct),
+    n: r.n_headways,
+    disrupted: r.disrupted,
+    why: r.withheld_reason,
+  };
+}
+
+const pairKey = (s: Seg) => `${s.row.from_stop_id}>${s.row.to_stop_id}`;
+
+/** Segments of one line with the 7-day figure of each when the 7-day rows contain the same stretch. */
+export function netSegs(day: Seg[], week: Seg[] | null): NetSeg[] {
+  const w7 = new Map((week ?? []).map((s) => [pairKey(s), s]));
+  return day.map((s) => {
+    const seven = w7.get(pairKey(s));
+    return {
+      id: pairKey(s),
+      name: `${s.row.from_stop_name} to ${s.row.to_stop_name}`,
+      state: s.state,
+      disrupted: s.row.disrupted,
+      w24: windowOf(s),
+      w7: seven ? windowOf(seven) : null,
+    };
+  });
+}
+
+/** The line that holds `from`'s position in `lines`, one step `by` away, or the same one at the ends. */
+export function neighbourLine(count: number, from: number, by: -1 | 1): number {
+  return Math.min(count - 1, Math.max(0, from + by));
+}
+
+/** Where arrow keys go inside a line: [-1, +1] steps, Home and End, clamped, never wrapping. */
+export function moveWithin(key: string, index: number, count: number): number | null {
+  switch (key) {
+    case "ArrowRight":
+      return Math.min(count - 1, index + 1);
+    case "ArrowLeft":
+      return Math.max(0, index - 1);
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
+
+/** The same relative position in another line of a different length (Up and Down between lines). */
+export function sameFraction(index: number, from: number, to: number): number {
+  if (to <= 1 || from <= 1) return 0;
+  return Math.round((index / (from - 1)) * (to - 1));
+}
