@@ -828,3 +828,10 @@ def test_provenance_comes_from_the_manifest(root: str, tmp_path: Path) -> None:
 def test_provenance_is_null_for_an_export_that_predates_it(client: TestClient) -> None:
     prov = client.get("/v1/lines/Red/reliability").json()["provenance"]
     assert prov["run_id"] is None and prov["git_sha"] is None and prov["metric_versions"] == {}
+
+
+def test_the_root_redirects_to_the_docs_and_is_not_in_the_schema(client: TestClient) -> None:
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/docs"
+    assert client.get("/", follow_redirects=True).status_code == 200  # the docs page itself
+    assert "/" not in client.get("/openapi.json").json()["paths"]

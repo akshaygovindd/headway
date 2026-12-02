@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, TypeAdapter
 
 from headway_api import API_VERSION, queries, schemas
@@ -104,6 +104,11 @@ def create_app(settings: Settings | None = None, source: GoldSource | None = Non
         openapi_url="/openapi.json",
         redoc_url=None,
     )
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        # the bare address is what people paste into a browser: send them to the documentation
+        return RedirectResponse("/docs", status_code=307)
 
     @app.middleware("http")
     async def hygiene(request: Request, call_next: Any) -> Response:
