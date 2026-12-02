@@ -121,6 +121,20 @@ describe("line page", () => {
     expect(hours.querySelectorAll('[data-state="withheld"]').length).toBeGreaterThan(10);
   });
 
+  it("lists every countdown row, not the first 40 (Red's table used to end at Fields Corner)", async () => {
+    await open("/lines/Orange");
+    const want = fixture("/v1/lines/Orange/countdown", "").data.countdown_accuracy.rows.length;
+    const table = screen.getByRole("table", { name: /Countdown accuracy by station, Orange Line/ });
+    expect(want).toBeGreaterThan(40);
+    expect(within(table).getAllByRole("row").length - 1).toBe(want);
+  });
+
+  it("draws one strip per branch of Red, each labelled", async () => {
+    await open("/lines/Red (withheld, shuttle)");
+    const labels = screen.getAllByTestId("strip-branch").map((b) => b.querySelector("p")?.textContent);
+    expect(labels.filter(Boolean).sort()).toEqual(["Ashmont branch", "Ashmont branch", "Braintree branch", "Braintree branch"]); // 24 h and 7 d copies
+  });
+
   it("puts the alert text in the banner chip", async () => {
     await open("/lines/Red (withheld, shuttle)");
     expect(screen.getByTestId("banner")).toHaveTextContent("Service disruption: Shuttle buses replace Red Line trains between Broadway and North Quincy");

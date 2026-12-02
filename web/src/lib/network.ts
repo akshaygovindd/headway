@@ -1,6 +1,7 @@
 // Rows for the network diagram and the station strip, from /segments. Pure.
 
 import { segmentState, type SegmentState } from "./health";
+import { branchPaths } from "./marey";
 import type { DisruptionRow, SegmentRow } from "./types";
 
 export type Seg = { row: SegmentRow; state: SegmentState };
@@ -20,6 +21,29 @@ export function orderedSegments(rows: SegmentRow[], direction = 0): Seg[] {
     // JFK/UMass was listed twice in a row): one segment between two stations is one bar.
     .filter((r, i, all) => i === 0 || r.from_stop_name !== all[i - 1]!.from_stop_name || r.to_stop_name !== all[i - 1]!.to_stop_name)
     .map((row) => ({ row, state: segmentState(row) }));
+}
+
+export type BranchSegs = { label: string | null; segs: Seg[] };
+
+/**
+ * The drawn paths of one direction, one per branch: a plain line gives one path (label null), a
+ * forked line (Red at JFK/UMass) gives the trunk plus each branch, labelled by the branch's last
+ * stop. A path lists only segments that connect its own consecutive stops, so a branch never starts
+ * with the other branch's first stretch.
+ */
+export function branchSegments(rows: SegmentRow[], direction = 0): BranchSegs[] {
+  const paths = branchPaths(rows, direction);
+  if (paths.length <= 1) return [{ label: null, segs: orderedSegments(rows, direction) }];
+  const byPair = new Map<string, SegmentRow>();
+  for (const r of rows) if (r.direction_id === direction) byPair.set(`${r.from_stop_id}>${r.to_stop_id}`, r);
+  return paths.map((b) => ({
+    label: b.label,
+    segs: b.stops
+      .slice(1)
+      .map((st, i) => byPair.get(`${(b.stops[i] as { id: string }).id}>${st.id}`))
+      .filter((r): r is SegmentRow => r != null)
+      .map((row) => ({ row, state: segmentState(row) })),
+  }));
 }
 
 export type Stretch = { from: string; to: string; start: number; end: number };

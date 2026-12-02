@@ -21,7 +21,7 @@ import { docUrl } from "@/lib/definitions";
 import { WindowHash } from "@/components/line/WindowHash";
 import { lineName, LINE_STYLE } from "@/lib/lines";
 import { isHeavyRail, isLine, LINES, shown, trend, type Cell, type Trend } from "@/lib/map";
-import { disruptionLabel, lineDisruptionHeader, termini } from "@/lib/network";
+import { branchSegments, disruptionLabel, lineDisruptionHeader, termini } from "@/lib/network";
 import { branchPaths, coveredStops, rowsForBranch } from "@/lib/marey";
 import { bandLabel, countdownRowsFor, hourState, orderHours, sortBuckets } from "@/lib/linedata";
 import { openIncidentsByLine, segmentsOf, thresholds } from "@/lib/site-data";
@@ -130,7 +130,7 @@ function csvRows(
     }
   }
   if (s.cd.ok) {
-    for (const r of countdownRowsFor(s.cd.body.data.countdown_accuracy?.rows ?? [], line, stopIds).slice(0, 40)) {
+    for (const r of countdownRowsFor(s.cd.body.data.countdown_accuracy?.rows ?? [], line, stopIds)) {
       const key = `${r.station_name} @ ${r.countdown_min} min`;
       add("Countdown accuracy", "Within 60 s", key, cellOf(r, r.pct_within_60s), "pct");
       add("Countdown accuracy", "Within 120 s", key, cellOf(r, r.pct_within_120s), "pct");
@@ -231,7 +231,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
       <Missing r={cd} what="Countdown accuracy">
         {(d) => (
           <Table caption={`Countdown accuracy by station, ${lineName(line)}`} head={["Station", "Countdown", "Within 60 s", "Within 120 s"]}>
-            {countdownRowsFor(d.countdown_accuracy?.rows ?? [], line, stopIds).slice(0, 40).map((r) => (
+            {countdownRowsFor(d.countdown_accuracy?.rows ?? [], line, stopIds).map((r) => (
               <tr key={`${r.station_id}-${r.countdown_min}`}>
                 <Td>{r.station_name}</Td>
                 <Td>{r.countdown_min} min</Td>
@@ -324,9 +324,17 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
   const hourStart = marey.ok ? marey.body.data.hour_start : null;
   const hourText = hourStart ? `${hhmmET(hourStart)}\u2013${hhmmET(new Date(Date.parse(hourStart) + 3600000).toISOString())} ET` : "";
 
-  const strips = (label: string, segs: typeof seg24) => (
-    <StationStrip segs={segs.segs} label={`${lineName(line)} stations, ${label}, coloured by spacing`} />
-  );
+  // One strip per branch (a plain line has one): a branch's strip holds only the stretches between
+  // its own consecutive stations, so "Ashmont" never opens with the Braintree stretch.
+  const strips = (label: string, segs: typeof seg24) => {
+    const paths = branchSegments(segs.all, 0);
+    return paths.map((p) => (
+      <div key={p.label ?? "all"} className="mb-4 last:mb-0" data-testid="strip-branch">
+        {p.label ? <p className="mb-2 text-sm font-semibold">{p.label} branch</p> : null}
+        <StationStrip segs={p.segs} label={`${lineName(line)}${p.label ? `, ${p.label} branch,` : ""} stations, ${label}, coloured by spacing`} />
+      </div>
+    ));
+  };
 
   return (
     <div className="win-root">
