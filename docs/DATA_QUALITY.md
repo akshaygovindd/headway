@@ -44,11 +44,20 @@ the previous release stays live. Each check is named in the run summary (`releas
 |---|---|---|
 | `required_tables` | every table `publish.gold_tables()` lists is in the manifest | none missing |
 | `non_empty:<table>` | `agg_line_reliability_hourly`, `agg_line_reliability_window`, `dim_route`, `dim_stop`, `route_shapes` | at least 1 row |
-| `row_count:<table>` | rows against the previous release (only when it had 20 or more) | 0.5 to 2.0 times; the three dimension tables 0.9 to 1.1 |
+| `row_count:<table>` | accumulating tables only: rows against the previous release (only when it had 20 or more) | 0.5 to 2.0 times; the three dimension tables 0.9 to 1.1 |
+| `service_hours:<table>` | hour-scoped tables only (`agg_forecast_next_hour`, `agg_marey_last_hour`): not empty while the timetable has service | empty only when `agg_quality_checks_hourly` of the same release says `no_service` for the hour of `data_as_of` or the hour before (fewer than 20 scheduled trip-stops, or under 3 % of the day's busiest hour); if that cannot be told, empty fails |
 | `grain_unique:<table>`, `null_rate:<table>` | the table's `unique_grain` columns | no duplicate key, no null |
 | `metric_bounds:<table>` | by column name, as `data_invariants_*`: `pct_*`, `share_*`, `coverage_pct` 0-100; `skipped_share` 0-1; `n_*`, `*_count` not negative; coverage numerator not above its denominator; `median_x` not above `p90_x` or `p95_x` | no violating row |
 | `freshness` | `data_as_of` of the manifest | not older than 12 hours (the capture, not the export) |
 | `key_metric:<name>` | against the previous release: mean `coverage_pct` and distinct lines of `agg_line_reliability_window`, mean `skipped_share` | change of 25 points, 5 lines, 0.10 |
+
+**Two classes of table.** *Accumulating* tables (days of history, dimensions, windows) keep the
+relative row-count band. *Hour-scoped* tables hold one hour of the network, so their size follows
+service: the report-mode runs of 1-2 Dec fired `row_count` on `agg_forecast_next_hour` (522, 42, 0,
+181, 827 rows) and `agg_marey_last_hour` (1475, 279, 0, 806, 1963), both legitimate. They are exempt
+from the band and still get the schema (required table, types), grain, null and metric-bound checks,
+plus `service_hours`. Both real sequences are regression tests, and so is an empty table at peak
+service, which blocks.
 
 The row-count and key-metric bounds are first guesses, wide on purpose; they are tuned from the
 `release_gate_failed` entries of the report-mode runs before the switch to `enforce`

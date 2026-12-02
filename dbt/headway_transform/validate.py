@@ -10,8 +10,9 @@ import os
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 MODES = ("report", "enforce")
 DEFAULT_MODE = "report"
@@ -26,6 +27,15 @@ ROW_RATIOS: dict[str, tuple[float, float]] = {
     "dim_stop": (0.9, 1.1),
     "route_shapes": (0.9, 1.1),
 }
+# Hour-scoped tables hold one hour of the network (the latest complete hour, the next hour), so their
+# size follows the service level: near zero overnight, ramping in the morning. They are exempt from
+# the relative row-count band (it fired on 522 -> 42 -> 0 -> 181 -> 827 rows of the forecast and
+# 1475 -> 279 -> 0 -> 806 -> 1963 of the Marey table) and instead must be non-empty while the
+# timetable has service in the hour. Every other table accumulates (days of history, dimensions).
+HOUR_SCOPED = ("agg_forecast_next_hour", "agg_marey_last_hour")
+SERVICE_TABLE = "agg_quality_checks_hourly"  # carries the no_service status per service hour
+SERVICE_DAY_CUTOFF_HOUR = 3  # dbt var service_day_cutoff_hour
+TIMEZONE = ZoneInfo("America/New_York")  # dbt var timezone
 # Below this many rows in the previous release a ratio says nothing.
 MIN_ROWS_FOR_RATIO = 20
 # Tables that must never be empty.
@@ -273,6 +283,8 @@ def _check_tables(
             )
     for table, n in counts.items():
         before = prev_counts.get(table)
+        if table in HOUR_SCOPED:
+            continue
         if before is None or before < MIN_ROWS_FOR_RATIO:
             continue
         low, high = bounds.get(table, DEFAULT_ROW_RATIO)
@@ -325,6 +337,57 @@ def _check_data(manifest: Mapping[str, Any], source: Source, query: Query) -> li
     return out
 
 
+def _service_hours(as_of: datetime) -> list[tuple[str, int]]:
+    """(service_date, hour_local) of the hour of ``as_of`` and the one before it, as dbt reads them."""
+    out = []
+    for back in (0, 1):
+        local = (as_of - timedelta(hours=back)).astimezone(TIMEZONE)
+        day = (local - timedelta(hours=SERVICE_DAY_CUTOFF_HOUR)).date()
+        out.append((day.isoformat(), local.hour))
+    return out
+
+
+def _check_hour_scoped(manifest: Mapping[str, Any], source: Source, query: Query) -> list[Check]:
+    """An hour-scoped table may be empty only in an hour the timetable has (almost) no service.
+
+    The hours judged are those of ``data_as_of`` and the hour before (the Marey table is the last
+    complete hour); empty is allowed when either is ``no_service`` in this release's own
+    ``agg_quality_checks_hourly``, the same rule as the quality checks. If that cannot be told,
+    empty fails.
+    """
+    counts: Mapping[str, int] = manifest.get("row_counts") or {}
+    out: list[Check] = []
+    for table in HOUR_SCOPED:
+        if table not in counts:
+            continue
+        n = counts[table]
+        if n > 0:
+            out.append(Check(f"service_hours:{table}", True, f"{n} rows"))
+            continue
+        as_of = manifest.get("data_as_of")
+        quiet: list[tuple[str, int]] = []
+        if as_of and SERVICE_TABLE in counts:
+            at = datetime.fromisoformat(str(as_of).replace("Z", "+00:00"))
+            for day, hour in _service_hours(at):
+                found = _one(
+                    query,
+                    f"select count(*) from {source(SERVICE_TABLE)} where service_date = '{day}' "
+                    f"and hour_local = {hour} and status = 'no_service'",
+                )
+                if found:
+                    quiet.append((day, hour))
+        out.append(
+            Check(
+                f"service_hours:{table}",
+                bool(quiet),
+                "empty and the timetable has no or minimal service in the hour"
+                if quiet
+                else "empty while the timetable has service (or it cannot be told)",
+            )
+        )
+    return out
+
+
 def _check_key_metrics(
     manifest: Mapping[str, Any],
     previous: Mapping[str, Any] | None,
@@ -370,6 +433,7 @@ def validate(
     checks = _check_tables(manifest, previous, expected, row_ratios)
     checks.append(_check_freshness(manifest, now or datetime.now(UTC)))
     checks += _check_data(manifest, source, query)
+    checks += _check_hour_scoped(manifest, source, query)
     checks += _check_key_metrics(manifest, previous, source, previous_source, query)
     return checks
 

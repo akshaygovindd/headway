@@ -927,6 +927,12 @@ Template: Status, Context, Decision, Consequences, Revisit when.
     0-100, `skipped_share` 0-1, counts not negative, coverage numerator not above its denominator,
     median not above p90 or p95), freshness of `data_as_of`, and three key metrics compared with
     the previous release with a threshold for a jump. A gate that cannot run is a failed check.
+  - **Two table classes (amended 2 Dec 2026).** Report mode fired `row_count` only on the
+    hour-scoped tables `agg_forecast_next_hour` and `agg_marey_last_hour`, whose size legitimately
+    follows service (near zero overnight). A ratio against the previous release cannot tell that
+    from a broken export, so those two skip the band and must instead be non-empty while the
+    timetable has service (`service_hours`, using the `no_service` rule of the quality checks);
+    accumulating tables keep the band.
   - **Modes:** `report` (default for the first deploy) validates, records the failing checks in the
     run summary and emits `ReleaseWouldBlock`, and still switches; `enforce` keeps the previous
     release live, skips the MotherDuck publish, emits `ReleaseBlocked` and records

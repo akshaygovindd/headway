@@ -165,3 +165,64 @@ def test_grains_match_the_dbt_unique_grain_tests() -> None:
     assert validate.GRAINS
     for table, grain in validate.GRAINS.items():
         assert declared[table] == grain, table
+
+
+# The report-mode runs of 1-2 Dec fired row_count only on the two hour-scoped tables, whose size
+# follows the service level. (rows, UTC time of the release, does the timetable have service then)
+FORECAST_RUNS = [(522, 20, True), (42, 3, False), (0, 4, False), (181, 9, True), (827, 11, True)]
+MAREY_RUNS = [(1475, 20, True), (279, 3, False), (0, 4, False), (806, 9, True), (1963, 11, True)]
+
+
+def _hour_release(
+    root: Path, table: str, rows: int, hour_utc: int, service: bool
+) -> tuple[dict[str, Any], validate.Source, datetime]:
+    root.mkdir(parents=True, exist_ok=True)
+    as_of = datetime(2026, 12, 1, hour_utc, 5, tzinfo=UTC)
+    local = [(as_of - timedelta(hours=b)).astimezone(validate.TIMEZONE) for b in (0, 1)]
+    status = "ok" if service else "no_service"
+    quality = " union all ".join(
+        f"select '{(h - timedelta(hours=3)).date()}' as service_date, {h.hour} as hour_local, "
+        f"'{status}' as status"
+        for h in local
+    )
+    con = duckdb.connect()
+    con.execute(f"copy (select * from ({quality})) to '{root}/{validate.SERVICE_TABLE}.parquet'")
+    con.execute(
+        f"copy (select range as k from range({rows})) to '{root}/{table}.parquet' (format parquet)"
+    )
+    manifest = {
+        "row_counts": {table: rows, validate.SERVICE_TABLE: len(local)},
+        "column_types": {},
+        "data_as_of": as_of.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    return manifest, validate.source_of(str(root)), as_of
+
+
+def _hour_gate(tmp: Path, table: str, runs: list[tuple[int, int, bool]]) -> list[set[str]]:
+    failures = []
+    for i in range(1, len(runs)):
+        prev_m, prev_s, _ = _hour_release(tmp / f"p{i}", table, *runs[i - 1])
+        m, src, as_of = _hour_release(tmp / f"n{i}", table, *runs[i])
+        checks = validate.validate(
+            m, prev_m, expected=[table], source=src, previous_source=prev_s,
+            query=validate.query_of(duckdb.connect()), now=as_of,
+        )  # fmt: skip
+        failures.append(_failed(checks))
+    return failures
+
+
+@pytest.mark.parametrize(
+    ("table", "runs"),
+    [("agg_forecast_next_hour", FORECAST_RUNS), ("agg_marey_last_hour", MAREY_RUNS)],
+)
+def test_real_overnight_sequences_of_hour_scoped_tables_do_not_block(
+    tmp_path: Path, table: str, runs: list[tuple[int, int, bool]]
+) -> None:
+    for failed in _hour_gate(tmp_path, table, runs):
+        assert not {f for f in failed if f.startswith(("row_count", "service_hours"))}, failed
+
+
+def test_an_hour_scoped_table_empty_during_peak_service_still_blocks(tmp_path: Path) -> None:
+    for table in validate.HOUR_SCOPED:
+        failed = _hour_gate(tmp_path / table, table, [(900, 20, True), (0, 21, True)])[0]
+        assert f"service_hours:{table}" in failed
