@@ -96,7 +96,7 @@ describe("home page", () => {
 
   it("shows our own signals (heartbeat, checks, segment split) with the outage hour marked as ours", async () => {
     await home();
-    const strip = screen.getByRole("region", { name: "Our data, not the trains" });
+    const strip = screen.getByRole("region", { name: "How healthy is Headway's own data?" });
     expect(strip).toHaveTextContent("Capture heartbeat");
     const mix = within(strip).getByTestId("segment-mix");
     expect(mix.textContent).toMatch(/\d+ evenly spaced .* of \d+ stretches/);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 /**
  * "N of 8 lines with a reportable figure", a disclosure that says what counts and names each line left
@@ -9,6 +9,15 @@ import { useRef } from "react";
  */
 export function LinesPill({ count, total, left }: { count: number; total: number; left: string[] }) {
   const root = useRef<HTMLDetailsElement>(null);
+  // A click anywhere else closes the panel (Escape does too).
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const d = root.current;
+      if (d?.open && e.target instanceof Node && !d.contains(e.target)) d.open = false;
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, []);
   return (
     <details
       ref={root}

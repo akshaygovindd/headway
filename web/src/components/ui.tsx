@@ -10,7 +10,7 @@ export function ExperimentalNote({ what, why }: { what: string; why: string }) {
     <p className="mb-4 max-w-3xl rounded-lg border border-line bg-card p-3 text-sm" data-testid="experimental-note">
       <strong>Experimental.</strong> {what} is switched on in production (Release 3, since 30 November) but is not
       validated: {why}. What is verified, and what is not, is in{" "}
-      <a href={docUrl("docs/STATUS.md")}>the status table</a>.
+      <a href={docUrl("docs/STATUS.md")} className="link-block">the status table</a>.
     </p>
   );
 }
@@ -30,13 +30,13 @@ export function PageHeader({
   );
 }
 
-export function Card({ title, definition, children }: { title: string; definition?: string; children: ReactNode }) {
+export function Card({ title, definition, docs, children }: { title: string; definition?: string; /** A repository document (docs/SLO.md) instead of a METRICS.md section. */ docs?: string; children: ReactNode }) {
   return (
     <section className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]" aria-label={title}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">{title}</h2>
-        {definition ? (
-          <a href={methodologyUrl(definition)} className="text-sm">
+        {definition || docs ? (
+          <a href={docs ? docUrl(docs) : methodologyUrl(definition as string)} className="link-block text-sm">
             How this is measured
           </a>
         ) : null}

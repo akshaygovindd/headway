@@ -49,7 +49,7 @@ export default async function SlowZonesPage() {
                 </>
               ) : (
                 <p>
-                  <strong>Official list not captured yet.</strong> Until someone copies the MBTA&apos;s list in by hand, every slow segment below is shown as slow in our data only; nothing can be said about whether it is on the official list.
+                  <strong>The MBTA&apos;s official list is not loaded yet.</strong> So every slow stretch below is shown as slow in our data only, and we cannot say whether it is on the official list.
                 </p>
               )}
             </div>

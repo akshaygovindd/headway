@@ -90,6 +90,12 @@ main :where(p, dd, dt, li, h1, h2, h3, figcaption) {
 .nav-link[aria-current="page"] {
   text-decoration-line: underline;
 }
+/* A standalone text link is at least 24 px tall (WCAG 2.2 target size); inline links in a sentence are exempt. */
+.link-block {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
 /* Tap targets: footer and in-page links that are the only way to something. */
 .tap {
   display: inline-flex;

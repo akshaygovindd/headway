@@ -27,7 +27,7 @@ export default function DataPage() {
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {contracts.tables.map((t) => (
             <li key={t.name}>
-              <a href={`#${t.name}`}>{t.name}</a>
+              <a href={`#${t.name}`} className="link-block">{t.name}</a>
             </li>
           ))}
         </ul>
@@ -72,7 +72,7 @@ export default function DataPage() {
               </dd>
               <dt className="font-semibold">Definition</dt>
               <dd>
-                <a href={blobUrl(t.definition)}>{t.definition}</a>
+                <a href={blobUrl(t.definition)} className="link-block" aria-label={`${t.definition} (definition of ${t.name})`}>{t.definition}</a>
               </dd>
               <dt className="font-semibold">Freshness</dt>
               <dd>{t.freshness}</dd>

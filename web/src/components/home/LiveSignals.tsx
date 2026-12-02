@@ -61,7 +61,7 @@ export function LiveSignals({
 }) {
   return (
     <section className="rounded-xl bg-tint p-6" aria-labelledby="trust-h">
-      <h2 id="trust-h" className="text-lg">Our data, not the trains</h2>
+      <h2 id="trust-h" className="text-lg">How healthy is Headway&apos;s own data?</h2>
       <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div>
           {heartbeat && heartbeat.length ? (

@@ -59,7 +59,7 @@ export default async function HowWeMeasure() {
                   <p className="text-sm text-muted">
                     {m.higher_is_worse ? "Higher is worse" : "Higher is better"}. Windows: {m.windows.join(", ").replaceAll("_", " ")}.
                   </p>
-                  <a className="text-sm" href={methodologyUrl(m.metrics_md)}>
+                  <a className="link-block text-sm" href={methodologyUrl(m.metrics_md)} aria-label={`Definition in METRICS.md: ${m.label}`}>
                     Definition in METRICS.md
                   </a>
                 </li>

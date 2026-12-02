@@ -116,7 +116,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section aria-labelledby="cards-h">
+      <section id="lines" aria-labelledby="cards-h">
         <h2 id="cards-h" className="text-xl">Line by line</h2>
         <p className="mt-1 text-sm text-muted">Always in the same order. Each card opens the line; the button on it shows how its number was measured.</p>
         <p className="mb-5 mt-1 text-sm text-muted" data-testid="judged-on">Red, Orange and Blue are judged on spacing; Green and Mattapan on on-time arrival.</p>

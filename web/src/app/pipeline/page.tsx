@@ -1,3 +1,4 @@
+import { docUrl } from "@/lib/definitions";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 import { Card, ErrorState, PageHeader, Table, Td } from "@/components/ui";
@@ -8,6 +9,9 @@ import { OwnMetric } from "@/components/trust";
 import { capturePct } from "@/lib/heartbeat";
 import { quarantineReasons } from "@/lib/health-days";
 import type { HealthData, HeartbeatData, SloData } from "@/lib/types";
+
+/** The GitHub anchor of the heading "Arrival coverage against the 80 % target, 22 Nov to 1 Dec 2026 (measured 2 Dec)" in docs/MEASUREMENTS.md (test/pipeline-links.test.ts holds it against the file). */
+const COVERAGE_ANALYSIS_ANCHOR = "arrival-coverage-against-the-80--target-22-nov-to-1-dec-2026-measured-2-dec";
 
 export const revalidate = 300;
 export const metadata: Metadata = pageMeta("Pipeline health and SLOs", "How the Headway data pipeline is doing: runs, data quality and service-level objectives.", "/pipeline");
@@ -27,7 +31,7 @@ export default async function PipelinePage() {
         intro="How Headway's own data collection is doing. These figures count Headway's runs and events, not train observations, so each shows the days or events it is based on instead of a coverage badge."
       />
       <div className="grid gap-4">
-        <Card title="Capture, last 24 hours" definition="release-2-slos">
+        <Card title="Capture, last 24 hours" docs="docs/SLO.md">
           {capture == null ? (
             <p data-testid="capture-24h">Data unavailable right now</p>
           ) : (
@@ -37,7 +41,7 @@ export default async function PipelinePage() {
             </p>
           )}
         </Card>
-        <Card title="Service level objectives" definition="release-2-slos">
+        <Card title="Service level objectives" docs="docs/SLO.md">
           {!slo.ok ? (
             <ErrorState failure={slo} what="SLOs" />
           ) : (
@@ -54,6 +58,15 @@ export default async function PipelinePage() {
               ))}
             </Table>
           )}
+          <div className="mt-3 grid gap-1 text-sm text-muted" data-testid="slo-notes">
+            <p>
+              &ldquo;Not met&rdquo; means the measured share is below the objective&rsquo;s target. &ldquo;Too few days to count&rdquo; means the window does not yet hold enough days to judge the objective.
+            </p>
+            <p>
+              Arrival coverage is the share of scheduled arrivals Headway could match to an observed train. It is the objective that is not met: the analysis found the shortfall is trips and stops the feeds never show, not how often Headway polls.{" "}
+              <a href={docUrl(`docs/MEASUREMENTS.md#${COVERAGE_ANALYSIS_ANCHOR}`)}>Read the coverage analysis</a>.
+            </p>
+          </div>
         </Card>
         <Card title="Daily pipeline runs" definition="4-freshness">
           {!health.ok ? (

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const isCurrent = (path: string, href: string) => {
-  if (href === "/") return path === "/" || path.startsWith("/lines/");
+  if (href === "/#lines") return path.startsWith("/lines/");
+  if (href === "/") return path === "/";
   if (href.startsWith("/#")) return false;
   return path === href || path.startsWith(`${href}/`);
 };

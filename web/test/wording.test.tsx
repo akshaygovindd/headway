@@ -91,7 +91,7 @@ describe("/pipeline", () => {
     const pipelineFigure = within(screen.getByTestId("capture-24h")).getByRole("button").textContent;
     cleanup();
     await open("/");
-    const strip = screen.getByRole("region", { name: "Our data, not the trains" });
+    const strip = screen.getByRole("region", { name: "How healthy is Headway's own data?" });
     const home = within(strip).getAllByTestId("own-metric")[0]!.textContent;
     expect(pipelineFigure).toBe(home);
   });

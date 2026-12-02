@@ -46,7 +46,7 @@ export default async function BudgetPage({
   return (
     <div className="grid gap-6">
       <div>
-        <p className="text-sm"><a href={`/lines/${line}#budget-h`}>&larr; {lineName(line)}</a></p>
+        <p className="text-sm"><a href={`/lines/${line}#budget-h`} className="link-block">&larr; {lineName(line)}</a></p>
         <h1 className="mt-1 text-3xl">How much time should I budget?</h1>
         <p className="mt-1 text-muted">Pick two stations on the {lineName(line)}.</p>
       </div>
@@ -70,7 +70,7 @@ export default async function BudgetPage({
           </>
         ) : pair.kind === "invalid" ? (
           <div role="status" className="rounded-lg border border-line bg-card p-4" data-testid="budget-invalid">
-            <p className="font-semibold">No trip runs between those two stations in that order</p>
+            <p className="font-semibold">{from === to ? "Choose two different stations" : "No trip runs between those two stations in that order"}</p>
             <p className="mt-1 text-sm text-muted">Choose two different stations that one train serves, for example not two ends of different branches. Swapping them gives the other direction.</p>
           </div>
         ) : (

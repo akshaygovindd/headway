@@ -163,3 +163,23 @@ test.describe("phone", () => {
     expect((await page.locator("header").boundingBox())!.height).toBeLessThanOrEqual(100);
   });
 });
+
+test("the skip link moves focus to the main content; Lines goes to the lines on the home page", async ({ page }) => {
+  await page.goto("/lines/Blue", { waitUntil: "networkidle" });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("main");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Lines" }).click();
+  await expect(page).toHaveURL(/\/#lines$/);
+  await expect(page.locator("#lines")).toBeInViewport();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Lines" }).click(); // again, on the home page itself
+  await expect(page.locator("#lines")).toBeInViewport();
+});
+
+test("a click outside closes the lines pill", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.getByTestId("measured-pill").locator("summary").click();
+  await expect(page.getByTestId("measured-detail")).toBeVisible();
+  await page.getByTestId("hero").click();
+  await expect(page.getByTestId("measured-detail")).toBeHidden();
+});

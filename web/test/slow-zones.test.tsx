@@ -108,12 +108,12 @@ describe("/slow-zones with a captured snapshot (fixture rows, not MBTA data)", (
 describe("/slow-zones before the official list is captured (the committed state)", () => {
   beforeEach(() => stubSlowZones(() => {}));
 
-  it("says official list not captured yet and never says a segment is missing from the list", async () => {
+  it("says the official list is not loaded yet and never says a segment is missing from the list", async () => {
     await page();
     const box = screen.getByTestId("official-provenance");
     expect(box).toHaveAttribute("data-status", "not_captured");
-    expect(box.textContent).toMatch(/Official list not captured yet/);
-    expect(box.textContent).toMatch(/nothing can be said about whether it is on the official list/);
+    expect(box.textContent).toMatch(/official list is not loaded yet/);
+    expect(box.textContent).toMatch(/we cannot say whether it is on the official list/);
     // No official-list counts or comparison table: zeros there would read as "checked, none found".
     expect(screen.queryByTestId("count-listed_only")).toBeNull();
     expect(screen.queryByTestId("count-matched")).toBeNull();

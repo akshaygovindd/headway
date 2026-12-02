@@ -8,7 +8,7 @@ export default function NotFound() {
     <div>
       <h1 className="text-2xl font-bold">Page not found</h1>
       <p className="mt-2">
-        <Link href="/">Back to all lines</Link>
+        <Link href="/" className="link-block">Back to all lines</Link>
       </p>
     </div>
   );
