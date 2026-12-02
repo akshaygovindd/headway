@@ -4,7 +4,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 test.describe("keyboard walkthrough of the home page", () => {
   test("Tab reaches the skip link, the brand, the four nav links and GitHub, in order", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const seen: string[] = [];
     for (let i = 0; i < 7; i++) {
       await page.keyboard.press("Tab");
@@ -14,7 +14,7 @@ test.describe("keyboard walkthrough of the home page", () => {
   });
 
   test("the network is one tab stop per line; arrows move along it; Enter opens the panel; Escape closes it and returns focus", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const rows = page.getByTestId("network-row");
     const first = rows.nth(0).locator("[data-seg]");
     await first.nth(0).focus();
@@ -38,7 +38,7 @@ test.describe("keyboard walkthrough of the home page", () => {
   });
 
   test("the hover tooltip is hoverable and dismissible (WCAG 1.4.13)", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const seg = page.getByTestId("network-row").nth(1).locator("[data-seg]").nth(2);
     await seg.hover();
     const tip = page.getByRole("tooltip");
@@ -51,7 +51,7 @@ test.describe("keyboard walkthrough of the home page", () => {
   });
 
   test("each card is one tab stop for the link and one for the measured button, which opens the sheet and Escape returns", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const card = page.getByTestId("line-card").nth(1); // Orange
     await card.getByRole("link").focus();
     await expect(card.getByRole("link")).toHaveCSS("outline-style", "none"); // the ring is on the card (:has)
@@ -67,7 +67,7 @@ test.describe("keyboard walkthrough of the home page", () => {
   });
 
   test("a card hover changes only border and background", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const card = page.getByTestId("line-card").nth(2);
     const before = await card.evaluate((e) => ({ t: getComputedStyle(e).transform, o: getComputedStyle(e).boxShadow }));
     await card.hover();
@@ -83,7 +83,7 @@ test.describe("keyboard walkthrough of the home page", () => {
 test.describe("phone", () => {
   test.use({ viewport: { width: 375, height: 800 } });
   test("tapping a stretch opens a bottom sheet fixed to the bottom of the screen", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     await page.getByTestId("network-row").nth(2).locator("[data-seg]").nth(1).click();
     const panel = page.getByTestId("segment-panel");
     await expect(panel).toBeVisible();
@@ -95,7 +95,7 @@ test.describe("phone", () => {
   });
 
   test("focus returns to the tapped stretch when the sheet closes, from the list row and from the bar", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const list = page.getByTestId("segment-list").first();
     await list.locator("summary").click();
     const row = list.locator("ol button").nth(2);
@@ -113,8 +113,23 @@ test.describe("phone", () => {
     await expect(bar).toBeFocused();
   });
 
+  test("the 24 h / 7 d control shows a keyboard focus ring that is not white, on the selected and the other option", async ({ page }) => {
+    await page.goto("/lines/Orange", { waitUntil: "networkidle" });
+    for (const [focus, label] of [["win-24", "win-24"], ["win-7", "win-7"]]) {
+      await page.locator("input#win-24").focus();
+      if (focus === "win-7") await page.keyboard.press("ArrowRight");
+      const ring = await page.locator(`label[for=${label}]`).evaluate((l) => {
+        const cs = getComputedStyle(l);
+        return { style: cs.outlineStyle, width: parseFloat(cs.outlineWidth), color: cs.outlineColor };
+      });
+      expect(ring.style).toBe("solid");
+      expect(ring.width).toBeGreaterThanOrEqual(2);
+      expect(ring.color).not.toBe("rgb(255, 255, 255)");
+    }
+  });
+
   test("the lines pill closes on Escape and returns focus to itself; the brand is a 44 px target", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const pill = page.getByTestId("measured-pill");
     const summary = pill.locator("summary");
     await summary.focus();
@@ -129,7 +144,7 @@ test.describe("phone", () => {
   });
 
   test("the header is two rows: Headway and the pill (with a status word), then five 44 px links in one row", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     const pill = page.getByTestId("data-pill");
     await expect(page.getByTestId("data-pill-word")).toHaveText(/^(fresh|delayed|stale|unknown)$/i);
     const nav = page.getByRole("navigation", { name: "Main" }).getByRole("link");

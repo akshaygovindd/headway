@@ -46,8 +46,33 @@ describe("incident headings and grouping", () => {
     const items = screen.getAllByRole("heading", { level: 3 }).filter((h) => h.closest("[data-testid=incident-days]"));
     expect(items.length).toBeGreaterThan(0);
     for (const h of items) {
-      expect(h.textContent).toMatch(/^[A-Za-z-]+( ?Direction \d)?$/); // no times, no chips, no "Open" run into it
+      expect(h.textContent).toMatch(/^[A-Za-z-]+(, toward .+)?$/); // no times, no chips, no "Open" run into it
       expect(h.textContent).not.toMatch(/\d{4}|Open/);
     }
+  });
+});
+
+describe("incidents page, clarity pass", () => {
+  it("says where each incident's trains were heading, not a direction number", async () => {
+    await page();
+    const text = screen.getByTestId("incident-days").textContent ?? "";
+    expect(text).not.toMatch(/Direction \d/);
+    expect(text).toMatch(/toward [A-Z]/);
+  });
+
+  it("an open incident says its sentence is rewritten every three hours, and its chip is not the disruption chip", async () => {
+    await page();
+    const chips = screen.queryAllByTestId("open-chip");
+    for (const c of chips) {
+      expect(c).toHaveTextContent("Still open");
+      expect(c.className).not.toMatch(/band-disruption/);
+    }
+    if (chips.length) expect(screen.getAllByTestId("open-summary-note")[0]).toHaveTextContent("rewritten every three hours");
+  });
+
+  it("the day heading and its count read as separate words", async () => {
+    await page();
+    const s = screen.getAllByTestId("incident-day")[0]!.querySelector("summary")!;
+    expect(s.textContent).toMatch(/\d{1,2}, \d+ incidents?$/);
   });
 });

@@ -69,6 +69,13 @@ describe("site with Releases 3 and 4 off and no AI key", () => {
     expect(screen.getByRole("list", { name: "Lab" })).toHaveTextContent("Forecast (not validated)");
   });
 
+  it("the footer links About, Slow zones and Elevators, so no page is reachable only from a home card", async () => {
+    const about = PAGES.find((p) => p.name === "/about")!;
+    render(await shell(await about.load()));
+    const links = within(screen.getByRole("contentinfo")).getAllByRole("link").map((l) => l.getAttribute("href"));
+    for (const href of ["/about", "/slow-zones", "/accessibility", "/data", "/incidents", "/forecast"]) expect(links).toContain(href);
+  });
+
   it("the home page does not claim independent computation", async () => {
     const home = PAGES.find((p) => p.name === "/")!;
     render(await shell(await home.load()));

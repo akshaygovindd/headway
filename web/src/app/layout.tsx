@@ -67,13 +67,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </main>
         <footer className="mx-auto max-w-6xl px-4 py-10 text-sm text-muted">
           <p className="border-t border-hairline pt-6">Independent project, not affiliated with the MBTA. Headway approximates service from public feeds and is not an official measure. Times in ET.</p>
-          <ul className="mt-2 flex flex-wrap gap-x-5">
+          <ul className="mt-2 flex flex-wrap gap-x-5" aria-label="More pages">
+            <li><Link href="/about" className="tap">About</Link></li>
+            <li><Link href="/slow-zones" className="tap">Slow zones</Link></li>
+            <li><Link href="/accessibility" className="tap">Elevators</Link></li>
             <li><a href={docUrl("docs/API.md")} className="tap">API</a></li>
             <li><Link href="/data" className="tap">Data contracts</Link></li>
             <li><a href={docUrl("docs/STATUS.md")} className="tap">Status</a></li>
           </ul>
           <ul className="mt-1 flex flex-wrap gap-x-5" aria-label="Lab">
-            <li data-testid="experimental-links">Lab:</li>
+            <li data-testid="experimental-links" className="tap">Lab:</li>
             {EXPERIMENTAL.map(([href, label]) => (
               <li key={href}><Link href={href} className="tap">{label}{label === "Forecast" ? " (not validated)" : ""}</Link></li>
             ))}

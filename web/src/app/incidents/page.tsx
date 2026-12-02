@@ -1,3 +1,4 @@
+import { towardText } from "@/lib/direction";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 import { CsvButton } from "@/components/CsvButton";
@@ -51,11 +52,11 @@ function IncidentItem({ i }: { i: IncidentsData["incidents"][number] }) {
           heading text, run together without separators in the outline. */}
       <h3 className="text-lg font-semibold">
         <LineLink line={i.line} />
-        {i.direction_id != null ? <span className="ml-2 text-sm font-normal text-muted">Direction {i.direction_id}</span> : null}
+        {i.direction_id != null ? <span className="ml-2 text-sm font-normal text-muted"><span className="sr-only">, </span>{towardText(i.line, i.direction_id)}</span> : null}
       </h3>
       <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
         <span>{when(i.start_ts)} to {when(i.end_ts)}</span>
-        {i.is_open ? <DisruptionChip open label="Open" /> : null}
+        {i.is_open ? <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-xs font-semibold text-fg" data-testid="open-chip">Still open</span> : null}
         <OutageLabel hours={i.n_outage_hours_inside} />
       </p>
       {summaryOk ? (
@@ -64,6 +65,11 @@ function IncidentItem({ i }: { i: IncidentsData["incidents"][number] }) {
             Lasted <Metric cell={incidentCell(i)} unit="h" />
           </p>
           {i.summary_text ? <p className="mt-2">{i.summary_text}</p> : null}
+          {i.summary_text && i.is_open ? (
+            <p className="mt-1 text-xs text-muted" data-testid="open-summary-note">
+              Still open: the sentence above is rewritten every three hours, so the hours it counts can trail the length shown here.
+            </p>
+          ) : null}
         </>
       ) : (
         // One withheld notice, not two: duration and summary share the same coverage.
@@ -100,15 +106,15 @@ export default async function IncidentsPage() {
         <p>No incidents between {r.body.data.from} and {r.body.data.to}.</p>
       ) : (
         <>
-        <p className="mb-4">
+        <div className="mb-4">
           <CsvButton spec={csvFor(list, r.body.freshness.exported_at)} filename="headway-incidents.csv" />
-        </p>
+        </div>
         <div className="grid gap-4" data-testid="incident-days">
           {byDay(measured).map(([day, items], n) => (
             <details key={day} open={n < OPEN_DAYS} className="rounded-lg border border-line p-4" data-testid="incident-day">
               <summary className="cursor-pointer">
                 <h2 className="inline text-lg font-semibold">{day}</h2>
-                <span className="ml-2 text-sm text-muted">{items.length} {items.length === 1 ? "incident" : "incidents"}</span>
+                <span className="ml-2 text-sm text-muted"><span className="sr-only">, </span>{items.length} {items.length === 1 ? "incident" : "incidents"}</span>
               </summary>
               <ul className="mt-3 grid gap-4" aria-label={`Incidents, ${day}`}>
                 {items.map((i) => (

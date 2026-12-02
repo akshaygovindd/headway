@@ -5,7 +5,7 @@ for (const width of [375, 1440]) {
     test.use({ viewport: { width, height: 900 } });
 
     test("tap targets are at least 44px tall: nav, line names, footer, CSV, pipeline link", async ({ page }) => {
-      await page.goto("/");
+      await page.goto("/", { waitUntil: "networkidle" });
       const targets = [
         page.getByRole("navigation", { name: "Main" }).getByRole("link"),
         page.getByRole("contentinfo").getByRole("link"),
@@ -51,14 +51,14 @@ for (const width of [375, 1440]) {
 }
 
 test("line names on the home page are ink", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "networkidle" });
   const color = await page.getByRole("list", { name: "Lines" }).getByRole("link").first().evaluate((a) => getComputedStyle(a).color);
   expect(color).toBe("rgb(16, 20, 26)");
 });
 
 test("the hero is the fixed headline at 44 px, the subhead 18 px, both within 66 characters a line", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "networkidle" });
   const hero = page.getByTestId("hero");
   await expect(hero).toHaveText("Boston subway service, measured from public feeds.");
   expect(await hero.evaluate((h) => getComputedStyle(h).fontSize)).toBe("44px");

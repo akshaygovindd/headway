@@ -138,6 +138,6 @@ describe("incident cards", () => {
       expect(card.textContent).not.toMatch(/Lasted\s*(Not enough|$)/);
       expect(card.textContent!.match(/Not enough data/g)).toHaveLength(1);
     }
-    expect(screen.getAllByText(/^Direction \d$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^toward /).length).toBeGreaterThan(0);
   });
 });

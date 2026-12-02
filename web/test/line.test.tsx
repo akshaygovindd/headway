@@ -26,8 +26,8 @@ describe("line page", () => {
     expect(banner).toHaveTextContent("Wonderland to Bowdoin");
     expect(banner).toHaveTextContent(`data to ${asOf().replace(/^as of /, "")}`);
     const toggle = screen.getByRole("group", { name: "Time window" });
-    expect(within(toggle).getByLabelText("24 h")).toBeChecked();
-    expect(within(toggle).getByLabelText(/^7 d \(\d+ days? available\)$/)).not.toBeChecked();
+    expect(within(toggle).getByLabelText("24 hours")).toBeChecked();
+    expect(within(toggle).getByLabelText(/^7 days( \(\d+ so far\))?$/)).not.toBeChecked();
   });
 
   it("leads with spacing on heavy rail and with on-time on light rail", async () => {
@@ -62,7 +62,7 @@ describe("line page", () => {
 
   it("draws the Marey chart with annotations and a phone fallback", async () => {
     await open("/lines/Blue");
-    const marey = screen.getByTestId("marey");
+    const marey = screen.getAllByTestId("marey")[0]!; // the first direction; the other is in a closed disclosure
     expect(within(marey).getAllByRole("img").length).toBe(2);
     expect(marey.querySelector('[data-kind="observed"]')).not.toBeNull();
     expect(marey.querySelector('[data-kind="estimated"]')).not.toBeNull();
@@ -142,9 +142,9 @@ describe("line page", () => {
 
   it("Red: shuttle band, no train through it, both branches, observations only (withheld)", async () => {
     await open("/lines/Red (withheld, shuttle)");
-    const charts = screen.getAllByTestId("marey");
+    const charts = screen.getAllByTestId("marey").filter((c) => !c.closest("[data-testid=marey-other-direction]"));
     expect(charts).toHaveLength(2);
-    const branchText = screen.getAllByTestId("marey-branch").map((b) => b.textContent);
+    const branchText = screen.getAllByTestId("marey-branch").filter((b) => !b.closest("[data-testid=marey-other-direction]")).map((b) => b.textContent);
     expect(branchText.some((t) => /Ashmont branch/.test(t ?? ""))).toBe(true);
     expect(branchText.some((t) => /Braintree branch/.test(t ?? ""))).toBe(true);
     for (const c of charts) {
@@ -217,5 +217,31 @@ describe("accessible names of the station strip", () => {
     expect(names.length).toBe(2);
     for (const n of names) expect(n.match(/ to /g)).toHaveLength(1);
     expect(names[0]).toMatch(/^Alewife to Davis: /);
+  });
+});
+
+describe("clarity pass: Marey title, other direction, downloads", () => {
+  it("names the end of the line the trains run to, whatever stop last had an arrival", async () => {
+    await open("/lines/Orange");
+    const first = screen.getAllByTestId("marey-branch")[0]!;
+    expect(first).toHaveTextContent("Trains toward Forest Hills");
+    await screen.findByTestId("marey-other-direction");
+    expect(screen.getByTestId("marey-other-direction").querySelector("summary")).toHaveTextContent("Trains the other way, toward Oak Grove");
+    expect(screen.getByText(/One direction is shown; the other is under it/)).toBeInTheDocument();
+  });
+
+  it("the other direction's chart is drawn from the existing rows, with its own title", async () => {
+    await open("/lines/Blue");
+    const other = screen.getByTestId("marey-other-direction");
+    expect(within(other).getAllByTestId("marey-branch")[0]).toHaveTextContent("Trains toward Wonderland");
+  });
+
+  it("the data buttons say what they save, under one caption", async () => {
+    await open("/lines/Orange");
+    const d = screen.getByTestId("downloads");
+    expect(d).toHaveTextContent("Data for this page");
+    expect(within(d).getByRole("button", { name: "Download CSV" })).toBeInTheDocument();
+    expect(within(d).getByRole("button", { name: "Download metadata (.txt)" })).toBeInTheDocument();
+    expect(within(d).queryByRole("button", { name: "Metadata" })).toBeNull();
   });
 });

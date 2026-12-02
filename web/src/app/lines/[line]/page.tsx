@@ -19,6 +19,7 @@ import { headwayCell, lineSections, onTimeCell } from "@/lib/data";
 import { getApi } from "@/lib/api";
 import { docUrl } from "@/lib/definitions";
 import { WindowHash } from "@/components/line/WindowHash";
+import { towardName } from "@/lib/direction";
 import { lineName, LINE_STYLE } from "@/lib/lines";
 import { isHeavyRail, isLine, LINES, shown, trend, type Cell, type Trend } from "@/lib/map";
 import { branchSegments, disruptionLabel, lineDisruptionHeader, termini } from "@/lib/network";
@@ -145,11 +146,12 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
   const { line } = await params;
   if (!isLine(line)) notFound();
   const heavy = isHeavyRail(line);
-  const [sections, seg24, seg7, marey, spacing, trip24, trip7, budget, disruptions, incidents, acc7, health, meta] = await Promise.all([
+  const [sections, seg24, seg7, marey, marey1, spacing, trip24, trip7, budget, disruptions, incidents, acc7, health, meta] = await Promise.all([
     lineSections(line),
     segmentsOf(line, "last_24h"),
     segmentsOf(line, "last_7d"),
     getApi<MareyData>(`/lines/${line}/marey?direction=0`),
+    getApi<MareyData>(`/lines/${line}/marey?direction=1`),
     getApi<SpacingData>(`/lines/${line}/spacing-by-hour`),
     getApi<TripTimeData>(`/lines/${line}/trip-time?window=last_24h`),
     getApi<TripTimeData>(`/lines/${line}/trip-time?window=last_7d`),
@@ -300,17 +302,28 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
     freshness: fresh?.ok ? fresh.body.freshness.exported_at : null,
   };
 
-  const mareyAll = marey.ok ? marey.body.data.rows.filter((r) => r.direction_id === 0) : [];
+  const mareyRows = marey.ok ? marey.body.data.rows : [];
+  const mareyAll = mareyRows.filter((r) => r.direction_id === 0);
+  const mareyBack = marey1.ok ? marey1.body.data.rows.filter((r) => r.direction_id === 1) : [];
   const branches = branchPaths(seg24.all, 0);
   const covered = coveredStops(disruptions.ok ? disruptions.body.data.rows : null, seg24.all, 0);
+  const coveredBack = coveredStops(disruptions.ok ? disruptions.body.data.rows : null, seg24.all, 1);
   // A withheld line (under 50% coverage) shows its chart as observations only.
   const scored = shown(dayCell).kind !== "withheld";
-  const mareyViews = (branches.length > 1 ? branches : [null]).map((b) => {
-    const rows = b ? rowsForBranch(mareyAll, b, branches) : mareyAll;
-    const ordered = [...new Map(rows.map((r) => [r.stop_id, r])).values()].sort((x, y) => x.stop_sequence - y.stop_sequence);
-    const last = b ? b.stops[b.stops.length - 1]?.name : ordered[ordered.length - 1]?.stop_name;
-    return { label: b?.label ?? null, rows, path: b?.stops ?? (branches[0]?.stops), toward: last ?? ends?.[1] ?? "the end of the line" };
-  });
+  // The title names the end of the line the trains run to (the path's last stop), never the last stop that
+  // happened to have an arrival in the hour. The other direction runs the same paths backwards.
+  const mareyViews = (dir: 0 | 1) => {
+    const rowsOf = dir === 0 ? mareyAll : mareyBack;
+    const paths = dir === 0 ? branches : branches.map((b) => ({ ...b, stops: [...b.stops].reverse() }));
+    return (paths.length > 1 ? paths : [null]).map((b) => {
+      const rows = b ? rowsForBranch(rowsOf, b, paths) : rowsOf;
+      const stops = b?.stops ?? paths[0]?.stops;
+      const toward = stops?.[stops.length - 1]?.name ?? towardName(line, dir) ?? "the end of the line";
+      return { label: b?.label ?? null, rows, path: stops, toward };
+    });
+  };
+  const viewsOut = mareyViews(0);
+  const viewsBack = mareyViews(1);
   const hourStart = marey.ok ? marey.body.data.hour_start : null;
   const hourText = hourStart ? `${hhmmET(hourStart)}\u2013${hhmmET(new Date(Date.parse(hourStart) + 3600000).toISOString())} ET` : "";
 
@@ -341,10 +354,10 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
           <fieldset className="ml-auto flex gap-1" data-testid="window-toggle">
             <legend className="sr-only">Time window</legend>
             <input type="radio" name="win" id="win-24" defaultChecked className="peer/a sr-only" />
-            <label htmlFor="win-24" className="inline-flex min-h-11 cursor-pointer items-center rounded-l border border-fg px-4 text-sm font-semibold peer-checked/a:bg-fg peer-checked/a:text-white peer-focus-visible/a:outline peer-focus-visible/a:outline-[3px] peer-focus-visible/a:outline-offset-2">24 h</label>
+            <label htmlFor="win-24" className="inline-flex min-h-11 cursor-pointer items-center rounded-l border border-fg px-4 text-sm font-semibold peer-checked/a:bg-fg peer-checked/a:text-white peer-focus-visible/a:outline peer-focus-visible/a:outline-[3px] peer-focus-visible/a:outline-offset-2 peer-focus-visible/a:outline-accent">24 hours</label>
             <input type="radio" name="win" id="win-7" className="peer/b sr-only" />
-            <label htmlFor="win-7" className="inline-flex min-h-11 cursor-pointer items-center rounded-r border border-fg px-4 text-sm font-semibold peer-checked/b:bg-fg peer-checked/b:text-white peer-focus-visible/b:outline peer-focus-visible/b:outline-[3px] peer-focus-visible/b:outline-offset-2">
-              7 d{daysAvailable != null ? ` (${daysAvailable} ${daysAvailable === 1 ? "day" : "days"} available)` : ""}
+            <label htmlFor="win-7" className="inline-flex min-h-11 cursor-pointer items-center rounded-r border border-fg px-4 text-sm font-semibold peer-checked/b:bg-fg peer-checked/b:text-white peer-focus-visible/b:outline peer-focus-visible/b:outline-[3px] peer-focus-visible/b:outline-offset-2 peer-focus-visible/b:outline-accent">
+              7 days{daysAvailable != null && daysAvailable < 7 ? ` (${daysAvailable} so far)` : ""}
             </label>
           </fieldset>
           <WindowHash />
@@ -374,11 +387,11 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
 
       <section aria-labelledby="marey-h">
         <h2 id="marey-h" className="mb-1 text-xl">Trains over the last hour</h2>
-        <p className="mb-4 text-sm text-muted">Each line is one train, time running across; the steeper the line, the faster the train. Press Tab to scroll the chart, or open the table under it.</p>
+        <p className="mb-4 text-sm text-muted">Each line is one train, time running across; the steeper the line, the faster the train. Press Tab to scroll the chart, or open the table under it. One direction is shown; the other is under it.</p>
         <div className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]">
           {marey.ok && mareyAll.length && hourStart ? (
             <>
-              {mareyViews.map((v) => (
+              {viewsOut.map((v) => (
                 <div key={v.label ?? "all"} className="mb-8 last:mb-0" data-testid="marey-branch">
                   <p className="mb-3 text-sm text-muted">
                     {v.label ? <strong className="text-fg">{v.label} branch. </strong> : null}
@@ -387,6 +400,22 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
                   <MareyChart rows={v.rows} hourStart={hourStart} toward={v.toward} path={v.path} covered={covered} scored={scored} />
                 </div>
               ))}
+              {mareyBack.length ? (
+                <details className="mt-8 rounded-lg bg-tint p-4" data-testid="marey-other-direction">
+                  <summary className="tap cursor-pointer font-semibold">Trains the other way, toward {viewsBack[0]?.toward}</summary>
+                  <div className="mt-4">
+                    {viewsBack.map((v) => (
+                      <div key={v.label ?? "all"} className="mb-8 last:mb-0" data-testid="marey-branch">
+                        <p className="mb-3 text-sm text-muted">
+                          {v.label ? <strong className="text-fg">{v.label} branch. </strong> : null}
+                          Trains toward {v.toward}, {hourText}.
+                        </p>
+                        <MareyChart rows={v.rows} hourStart={hourStart} toward={v.toward} path={v.path} covered={coveredBack} scored={scored} />
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
             </>
           ) : marey.ok ? (
             <p className="text-sm text-muted">No arrivals were reconstructed for the last complete hour.</p>
@@ -461,10 +490,9 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
         </Disclosure>
       </div>
 
-      <p className="flex flex-wrap items-center gap-x-4 text-sm text-muted" data-testid="downloads">
-        <span>Data for this page</span>
+      <div data-testid="downloads">
         <CsvButton spec={csv} filename={`headway-${line}.csv`} />
-      </p>
+      </div>
     </div>
   );
 }
