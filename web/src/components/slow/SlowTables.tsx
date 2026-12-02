@@ -1,4 +1,4 @@
-import { Metric, Withheld } from "@/components/trust";
+import { CovKey, Metric, Withheld } from "@/components/trust";
 import { Table, Td } from "@/components/ui";
 import { bandLabel } from "@/lib/linedata";
 import { lineName } from "@/lib/lines";
@@ -18,6 +18,7 @@ const stops = (r: { from_stop_name: string | null; to_stop_name: string | null }
 /** The segments flagged slow (an observed signal): by line, segment and time of day, with their numbers. */
 export function ObservedTable({ rows, window }: { rows: SlowSegmentRow[]; window: string }) {
   return (
+    <>
     <Table caption="Slow segments seen in the data, an observed signal not the official list" head={["Line", "Segment", "Time of day", "Slower than normal by", "Severity", "Seen", "Trips"]}>
       {rows.map((r) => {
         const cell = { value: r.excess_s, coverage_pct: r.coverage_pct, withheld_reason: r.withheld_reason };
@@ -29,13 +30,15 @@ export function ObservedTable({ rows, window }: { rows: SlowSegmentRow[]; window
             <Td>
               <Metric cell={cell} unit="s" info={{ k: "slow_segment", line: r.line, n: r.n_trips, window, label: `Slower than normal, ${stops(r)}, ${bandLabel(r.time_band)}`, excluded: r.n_disruption ? `${r.n_disruption} during a service disruption (kept)` : undefined }} />
             </Td>
-            <Td>{r.severity ? SEVERITY_TEXT[r.severity] : <Withheld coverage={r.coverage_pct} reason={r.withheld_reason} />}</Td>
+            <Td>{r.severity ? SEVERITY_TEXT[r.severity] : <Withheld short coverage={r.coverage_pct} reason={r.withheld_reason} />}</Td>
             <Td>{r.first_seen && r.last_seen ? `${dateTimeET(r.first_seen)} to ${dateTimeET(r.last_seen)}` : ""}</Td>
             <Td>{r.n_trips}</Td>
           </tr>
         );
       })}
     </Table>
+    <CovKey />
+    </>
   );
 }
 

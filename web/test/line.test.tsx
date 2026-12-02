@@ -46,7 +46,7 @@ describe("line page", () => {
   it("shows Red as withheld with the disruption chip and dashed stretch data", async () => {
     await open("/lines/Red (withheld, shuttle)");
     const keys = within(screen.getAllByTestId("key-numbers")[0]!);
-    expect(keys.getAllByTestId("withheld")[0]).toHaveTextContent("Not enough data · 35% cov.");
+    expect(keys.getAllByTestId("withheld")[0]).toHaveTextContent("Not enough data · 35% of trips observed");
     expect(screen.getByTestId("banner")).toHaveTextContent("Service disruption");
     expect(document.querySelectorAll('[data-testid="station-strip"] [data-state="withheld"]').length).toBeGreaterThan(10);
     expect(document.querySelectorAll('[data-testid="station-strip"] .band-disruption').length).toBeGreaterThan(0);
@@ -108,7 +108,7 @@ describe("line page", () => {
     const expectNoTrips = ["last_24h", "last_7d"].flatMap((w) => fixture(`/v1/lines/Blue/trip-time`, `?window=${w}`).data.rows).filter((r: { status: string }) => r.status === "no_trips").length;
     expect(screen.queryAllByTestId("no-trips")).toHaveLength(expectNoTrips);
     const first = fixture("/v1/lines/Blue/trip-time", "?window=last_24h").data.rows.find((r: { status: string }) => r.status === "measured");
-    expect(within(measured as HTMLElement).getAllByTestId("coverage-badge")[0]).toHaveTextContent(covText(first.coverage_pct));
+    expect(within(measured as HTMLElement).getAllByTestId("coverage-badge")[0]).toHaveTextContent(covText(first.coverage_pct, true)); // dense table: "cov."
   });
 
   it("shows Red trip time as withheld, never as no trips", async () => {
@@ -116,7 +116,7 @@ describe("line page", () => {
     expect(screen.queryByText("No trips measured yet")).toBeNull();
     const rows = [...document.querySelectorAll('tr[data-status="withheld"]')];
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows[0]).toHaveTextContent("Not enough data · 35% cov.");
+    expect(rows[0]).toHaveTextContent("Not enough data · 35% of trips observed");
     const hours = screen.getByTestId("hour-strip");
     expect(hours.querySelectorAll('[data-state="withheld"]').length).toBeGreaterThan(10);
   });

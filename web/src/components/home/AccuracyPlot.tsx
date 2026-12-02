@@ -21,6 +21,9 @@ export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
   const x = (v: number) => PAD + (Math.min(v, max) / max) * (W - 2 * PAD);
   return (
     <div>
+      <p className="mb-3 text-sm text-muted" data-testid="floor-first-use">
+        &ldquo;~{TIMING_FLOOR_S} s&rdquo; means {TIMING_FLOOR_S} seconds or better: Headway&rsquo;s own timing cannot resolve smaller errors.
+      </p>
       <div className="mb-1 grid gap-x-4 sm:grid-cols-[11rem_15rem_1fr]" data-testid="accuracy-axis">
         <span aria-hidden="true" className="hidden sm:block" />
         <span className="text-xs font-semibold text-muted">
@@ -50,8 +53,8 @@ export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
                 </svg>
               )}
               <span className="flex flex-wrap items-center gap-x-4 text-sm">
-                <span className="flex items-center gap-1">0&ndash;5 min <Metric cell={r.near} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 0-5 min ahead` }} /></span>
-                <span className="flex items-center gap-1">10&ndash;20 min <Metric cell={r.far} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 10-20 min ahead` }} /></span>
+                <span className="flex items-center gap-1">0&ndash;5 min <Metric long cell={r.near} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 0-5 min ahead` }} /></span>
+                <span className="flex items-center gap-1">10&ndash;20 min <Metric long cell={r.far} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 10-20 min ahead` }} /></span>
               </span>
             </li>
           );

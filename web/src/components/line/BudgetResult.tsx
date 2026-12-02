@@ -72,7 +72,7 @@ export function BudgetResult({ line, data, now }: { line: string; data: BudgetDa
                 {r.status === "no_trips" ? (
                   <span className="text-muted" title={r.no_trips_reason ?? undefined} data-testid="no-trips">No trips measured yet</span>
                 ) : (
-                  <Withheld coverage={r.coverage_pct} reason={r.withheld_reason} />
+                  <Withheld short coverage={r.coverage_pct} reason={r.withheld_reason} />
                 )}
               </Td>
             )}

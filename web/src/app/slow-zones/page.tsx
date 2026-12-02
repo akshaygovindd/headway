@@ -77,7 +77,7 @@ export default async function SlowZonesPage() {
                     <SlowZoneLine line={line} segments={seg.all} slow={d.segments.filter((s) => s.line === line)} />
                   </div>
                 ))}
-                <p className="text-sm text-muted">Taller dark bars are slow segments (taller is slower); hatched means flagged but too little data to show a number; thin pale bars are the rest of the line. Direction 0 is drawn; the table lists both directions.</p>
+                <p className="text-sm text-muted">Taller dark bars are slow segments (taller is slower); hatched means flagged but too little data to show a number; thin pale bars are the rest of the line. Each line is drawn in one direction, from the station at its left to the one at its right; the table lists both directions.</p>
               </div>
             ) : (
               <p className="rounded-lg border border-line bg-card p-4 text-sm text-muted" data-testid="no-slow">No segment is consistently slower than usual in the last 7 days, or not enough data to say.</p>

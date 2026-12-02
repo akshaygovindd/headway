@@ -93,7 +93,7 @@ describe("CSV agrees with the page on countdown rows", () => {
 describe("CSV on the Incidents page", () => {
   it("has one row per incident and withholds the low-coverage one", async () => {
     const lines = await downloaded("/incidents");
-    expect(lines[0]).toMatch(/^incident_id,line,start,end,/);
+    expect(lines[0]).toMatch(/^incident_id,line,toward,start,end,/);
     expect(lines).toHaveLength(1 + screen.getAllByRole("listitem").length);
     const i3 = lines.find((l) => l.startsWith("i3,"))!;
     expect(i3).toMatch(/,,h,42,/);

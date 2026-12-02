@@ -12,14 +12,14 @@ const subscribe = (cb: () => void) => {
 const clientTick = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
 const serverTick = () => null;
 
-/** "Data 12 min ago": the age of the export, the one number the shared freshness rule judges. */
+/** "Updated 12 min ago": the age of the export, the one number the shared freshness rule judges. */
 export function dataAgeText(age: number | null): string {
-  if (age == null) return "Data time unknown";
+  if (age == null) return "Update time unknown";
   const m = Math.floor(age);
-  if (m < 1) return "Data just now";
-  if (m < 60) return `Data ${m} min ago`;
+  if (m < 1) return "Updated just now";
+  if (m < 60) return `Updated ${m} min ago`;
   const h = Math.floor(m / 60);
-  return h < 48 ? `Data ${h} h ago` : `Data ${Math.floor(h / 24)} days ago`;
+  return h < 48 ? `Updated ${h} h ago` : `Updated ${Math.floor(h / 24)} days ago`;
 }
 
 const DOT: Record<FreshnessState, string> = { fresh: "#1F7A3A", delayed: "#B45309", stale: "#B42318", unavailable: "#5B6472" };
@@ -44,7 +44,7 @@ export function DataPill({ exportedAt }: { exportedAt: string | null | undefined
     >
       <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ background: status ? DOT[status] : DOT.unavailable }} />
       <time dateTime={exportedAt ?? undefined} suppressHydrationWarning>
-        {now == null ? (at ? `Data exported ${at} ET` : "Data time unknown") : dataAgeText(age)}
+        {now == null ? (at ? `Exported ${at} ET` : "Update time unknown") : dataAgeText(age)}
       </time>
       <span className="text-xs font-semibold uppercase tracking-wide" data-testid="data-pill-word">
         {status == null ? "checking" : status === "unavailable" ? "unknown" : status}

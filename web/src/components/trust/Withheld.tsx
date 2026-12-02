@@ -5,11 +5,14 @@ export function Withheld({
   coverage,
   reason,
   block = false,
+  short = false,
 }: {
   coverage: number | null | undefined;
   reason?: string | null;
   /** A larger hatched block, for cards. */
   block?: boolean;
+  /** "cov." for dense tables. */
+  short?: boolean;
 }) {
   return (
     <span
@@ -17,7 +20,7 @@ export function Withheld({
       className={`hatch-withheld inline-block rounded text-sm text-[#3A4350] ${block ? "w-full px-3 py-4" : "px-2 py-0.5"}`}
       title={reason ?? undefined}
     >
-      {withheldText(coverage)}
+      {withheldText(coverage, short)}
     </span>
   );
 }

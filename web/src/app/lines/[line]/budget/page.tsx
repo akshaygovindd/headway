@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BudgetForm } from "@/components/line/BudgetForm";
 import { BudgetResult } from "@/components/line/BudgetResult";
+import { CovKey } from "@/components/trust";
 import { Card, ErrorState } from "@/components/ui";
 import { getApi } from "@/lib/api";
 import { lineName } from "@/lib/lines";
@@ -63,7 +64,10 @@ export default async function BudgetPage({
         </div>
       ) : pair ? (
         pair.ok ? (
-          <BudgetResult line={line} data={pair.body.data} now={new Date()} />
+          <>
+            <BudgetResult line={line} data={pair.body.data} now={new Date()} />
+            <CovKey className="mt-4" />
+          </>
         ) : pair.kind === "invalid" ? (
           <div role="status" className="rounded-lg border border-line bg-card p-4" data-testid="budget-invalid">
             <p className="font-semibold">No trip runs between those two stations in that order</p>

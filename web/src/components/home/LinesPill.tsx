@@ -24,12 +24,13 @@ export function LinesPill({ count, total, left }: { count: number; total: number
       }}
     >
       <summary className="tap inline-flex cursor-pointer items-center gap-2 rounded-full bg-tint px-3 text-sm font-medium">
-        {count} of {total} lines with a reportable figure
-        <span aria-hidden="true" className="text-muted">{left.length ? "?" : "✓"}</span>
+        {count} of {total} lines have a figure
+        <span className="text-xs font-normal text-muted">{left.length ? "Why not all?" : "All shown"}</span>
+        <span aria-hidden="true" className="text-muted">▾</span>
       </summary>
       <div className="absolute z-10 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg bg-card p-4 text-sm shadow-lg ring-1 ring-black/10" data-testid="measured-detail">
         <p className="font-medium">
-          A line counts when its main figure (spacing for heavy rail, on time for light rail) is shown: at least 50% of what could be observed was observed.
+          A line has a figure when its main number (spacing for Red, Orange and Blue; on-time for Green and Mattapan) rests on at least 50% of its scheduled trips. Below that we show \u201cNot enough data\u201d instead.
         </p>
         {left.length ? (
           <ul className="mt-2 grid gap-1">

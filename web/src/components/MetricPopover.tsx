@@ -157,8 +157,8 @@ export function MetricPopover({ provenance }: { provenance?: MetaProvenance }) {
             </p>
           </section>
           {info.withheld ? (
-            <section aria-label="Why withheld" className="mt-3" data-testid="why-withheld">
-              <h3 className="text-sm font-semibold">Why withheld</h3>
+            <section aria-label="Why there is no figure" className="mt-3" data-testid="why-withheld">
+              <h3 className="text-sm font-semibold">Why there is no figure</h3>
               <p className="text-sm">
                 A figure is shown only when at least 50% of what could be observed was observed.{info.why ? ` This one: ${info.why}.` : ""}
               </p>

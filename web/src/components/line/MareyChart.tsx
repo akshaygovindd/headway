@@ -140,9 +140,9 @@ export function MareyChart({ rows, hourStart, toward, path, covered, scored = tr
       </div>
       <figcaption className="mt-3 grid gap-1 text-sm text-muted">
         <span className="flex flex-wrap gap-x-5 gap-y-1">
-          <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" /></svg> Observed</span>
-          <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" strokeDasharray="6 4" /></svg> Estimated (between observed stops)</span>
-          <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#A8B0BC" strokeDasharray="2 4" /></svg> Timetable</span>
+          <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" /></svg> Solid: train seen at the station</span>
+          <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" strokeDasharray="6 4" /></svg> Dashed: position estimated between two stations where it was seen</span>
+          <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#A8B0BC" strokeDasharray="2 4" /></svg> Dotted: where the timetable says it should be</span>
         </span>
         {!scored ? (
           <span data-testid="marey-unscored">Observations only, not scored: too few of this line&rsquo;s trains were captured to judge bunching or long waits.</span>

@@ -22,7 +22,9 @@ describe("coverage states", () => {
   });
 
   it("writes whole-percent text", () => {
-    expect(covText(34.6)).toBe("35% cov.");
-    expect(covText(null)).toBe("cov. unknown");
+    expect(covText(34.6)).toBe("35% of trips observed");
+    expect(covText(null)).toBe("coverage unknown");
+    expect(covText(34.6, true)).toBe("35% cov."); // dense tables, with a page key
+    expect(covText(null, true)).toBe("cov. unknown");
   });
 });

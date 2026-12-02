@@ -34,7 +34,7 @@ describe("one shared as-of from /v1/meta", () => {
       }),
     );
     render(await shell(<p>x</p>));
-    expect(screen.getByTestId("data-pill")).toHaveTextContent("Data time unknown");
+    expect(screen.getByTestId("data-pill")).toHaveTextContent("Update time unknown");
     expect(screen.getByTestId("data-pill")).not.toHaveTextContent(/too little|coverage/i);
     // No meta, no age: the shared rule says unavailable, and the banner says so.
     expect(screen.getByTestId("stale-banner")).toHaveTextContent("Data status unavailable");
@@ -67,6 +67,6 @@ describe("the freshness is not frozen in the built page", () => {
     const { renderToString } = await import("react-dom/server");
     const html = renderToString(await shell(<p>x</p>));
     expect(html).not.toMatch(/\d+ min ago|\d+ h ago|just now/);
-    expect(html).toContain("Data exported ");
+    expect(html).toContain("Exported ");
   });
 });

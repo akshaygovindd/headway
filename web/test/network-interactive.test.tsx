@@ -25,7 +25,7 @@ describe("interactive network", () => {
       const bs = rowButtons(i);
       expect(bs.length).toBeGreaterThan(3);
       expect(bs.filter((b) => b.tabIndex === 0)).toHaveLength(1);
-      for (const b of bs) expect(b.getAttribute("aria-label")).toMatch(/ to .*: .*(cov\.|unknown)/);
+      for (const b of bs) expect(b.getAttribute("aria-label")).toMatch(/ to .*: .*(of trips observed|unknown)/);
     }
   });
 
@@ -53,7 +53,7 @@ describe("interactive network", () => {
     b.focus();
     const tip = await screen.findByRole("tooltip");
     expect(tip).toHaveTextContent(/Last 24 hours/);
-    expect(tip).toHaveTextContent(/cov\./);
+    expect(tip).toHaveTextContent(/of trips observed/);
     expect(b).toHaveAttribute("aria-describedby", tip.id);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("tooltip")).toBeNull();

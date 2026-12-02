@@ -1,5 +1,6 @@
 // Trip-time and spacing-by-hour rows turned into what the line page draws. Pure.
 
+import { covText } from "./coverage";
 import { healthBucket, STATE_LABEL, type Health } from "./health";
 import { hourLabel } from "./time";
 import type { BudgetRow, SpacingHour, TripTimeRow } from "./types";
@@ -63,8 +64,8 @@ export function hourText(h: SpacingHour): string {
   const t = hourLabel(h.hour_local);
   if (st === "outage") return `${t}: our data gap, capture was down, left out of every number`;
   if (st === "no_headways") return `${t}: no valid headways measured`;
-  if (st === "withheld") return `${t}: not enough data${h.coverage_pct != null ? `, ${Math.round(h.coverage_pct)}% cov.` : ""}`;
-  return `${t}: ${STATE_LABEL[st]}, ${Math.round(h.pct_within_band ?? 0)}% within the band, ${Math.round(h.coverage_pct ?? 0)}% cov.`;
+  if (st === "withheld") return `${t}: not enough data${h.coverage_pct != null ? `, ${covText(h.coverage_pct)}` : ""}`;
+  return `${t}: ${STATE_LABEL[st]}, ${Math.round(h.pct_within_band ?? 0)}% within the band, ${covText(h.coverage_pct ?? 0)}`;
 }
 
 /** Order 05:00 to 01:00 whatever the API sent. */

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { ClockKey } from "@/components/ClockKey";
 import { CsvButton } from "@/components/CsvButton";
 import { LineBadge } from "@/components/LineBadge";
 import { HourStrip } from "@/components/line/HourStrip";
@@ -11,7 +12,7 @@ import { KeyNumbers } from "@/components/line/KeyNumbers";
 import { MareyChart } from "@/components/line/MareyChart";
 import { StationStrip } from "@/components/line/StationStrip";
 import { RampLegend } from "@/components/home/NetworkDiagram";
-import { DisruptionChip, Metric } from "@/components/trust";
+import { CovKey, DisruptionChip, Metric } from "@/components/trust";
 import { Card, ErrorState, Table, Td } from "@/components/ui";
 import type { ApiResult } from "@/lib/api";
 import type { CsvRow, CsvSpec } from "@/lib/csv";
@@ -188,18 +189,18 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
             <Rows s={d.actual_deviation}>
               {(r) => (
                 <dl key="a" className="grid gap-3">
-                  <div><dt className="text-sm text-muted">Arrivals on time (last 24 hours)</dt><dd><Metric cell={cellOf(r, r.pct_on_time_window)} unit="pct" info={{ k: "on_time", line, n: r.n_observations, window: "last_24h" }} /></dd></div>
-                  <div><dt className="text-sm text-muted">Median deviation from the timetable</dt><dd><Metric cell={cellOf(r, r.median_deviation_s)} unit="s" info={{ k: "deviation", line, n: r.n_observations, window: "last_24h" }} /></dd></div>
-                  <div><dt className="text-sm text-muted">90th percentile deviation</dt><dd><Metric cell={cellOf(r, r.p90_deviation_s)} unit="s" info={{ k: "deviation", line, n: r.n_observations, window: "last_24h", label: "90th percentile deviation" }} /></dd></div>
+                  <div><dt className="text-sm text-muted">Arrivals on time (last 24 hours)</dt><dd><Metric long cell={cellOf(r, r.pct_on_time_window)} unit="pct" info={{ k: "on_time", line, n: r.n_observations, window: "last_24h" }} /></dd></div>
+                  <div><dt className="text-sm text-muted">Median deviation from the timetable</dt><dd><Metric long cell={cellOf(r, r.median_deviation_s)} unit="s" info={{ k: "deviation", line, n: r.n_observations, window: "last_24h" }} /></dd></div>
+                  <div><dt className="text-sm text-muted">90th percentile deviation</dt><dd><Metric long cell={cellOf(r, r.p90_deviation_s)} unit="s" info={{ k: "deviation", line, n: r.n_observations, window: "last_24h", label: "90th percentile deviation" }} /></dd></div>
                 </dl>
               )}
             </Rows>
             <Rows s={d.predicted_deviation}>
               {(r) => (
                 <dl key="p" className="grid gap-3">
-                  <div><dt className="text-sm text-muted">Median predicted deviation</dt><dd><Metric cell={cellOf(r, r.median_predicted_deviation_s)} unit="s" info={{ k: "predicted", line, n: r.n_observations, window: "last_24h" }} /></dd></div>
-                  <div><dt className="text-sm text-muted">Median prediction revision</dt><dd><Metric cell={cellOf(r, r.median_abs_revision_s)} unit="s" info={{ k: "predicted", line, n: r.n_observations, window: "last_24h", label: "Prediction revision" }} /></dd></div>
-                  <div><dt className="text-sm text-muted">Skipped stops</dt><dd><Metric cell={cellOf(r, r.skipped_share)} unit="share" info={{ k: "predicted", line, n: r.n_observations, window: "last_24h", label: "Skipped stops" }} /></dd></div>
+                  <div><dt className="text-sm text-muted">Median predicted deviation</dt><dd><Metric long cell={cellOf(r, r.median_predicted_deviation_s)} unit="s" info={{ k: "predicted", line, n: r.n_observations, window: "last_24h" }} /></dd></div>
+                  <div><dt className="text-sm text-muted">Median prediction revision</dt><dd><Metric long cell={cellOf(r, r.median_abs_revision_s)} unit="s" info={{ k: "predicted", line, n: r.n_observations, window: "last_24h", label: "Prediction revision" }} /></dd></div>
+                  <div><dt className="text-sm text-muted">Skipped stops</dt><dd><Metric long cell={cellOf(r, r.skipped_share)} unit="share" info={{ k: "predicted", line, n: r.n_observations, window: "last_24h", label: "Skipped stops" }} /></dd></div>
                 </dl>
               )}
             </Rows>
@@ -367,14 +368,15 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
 
       <section aria-labelledby="key-h">
         <h2 id="key-h" className="mb-1 text-xl">Key numbers</h2>
-        <p className="mb-4 text-sm text-muted">{heavy ? "Heavy rail runs to headways, so spacing between trains comes first." : "Light rail: on-time share against the timetable comes first."} Press a number to see how it was measured.</p>
+        <p className="mb-1 text-sm text-muted">{heavy ? "On this line trains come often, so what matters most is the gap between one train and the next (the \u201cheadway\u201d): spacing comes first." : "On this line (light rail) the share of trains arriving on time against the timetable comes first."} Press a number to see how it was measured.</p>
+        <div className="mb-4"><ClockKey dataTo={asOf ?? null} exported={meta.ok ? hhmmET(meta.body.freshness.exported_at) : null} /></div>
         <div className="win-24"><KeyNumbers line={line} heavy={heavy} window="last_24h" h={hRow(h24)} a={aRow(rel24)} acc={accRow(acc)} leftOut={leftOutOf(seg24)} /></div>
         <div className="win-7"><KeyNumbers line={line} heavy={heavy} window="last_7d" h={hRow(h7)} a={aRow(rel7)} acc={accRow(acc7)} leftOut={leftOutOf(seg7)} /></div>
         <div className="mt-4 rounded-xl bg-tint p-4" data-testid="trend">
           <p className="mb-2 text-sm font-semibold">Trend: last 24 hours against 7 days</p>
           <div className="grid items-start gap-3 sm:grid-cols-3">
-            <div><p className="text-sm text-muted">Last 24 hours</p><Metric cell={dayCell} unit="pct" info={{ k: heavy ? "within_band" : "on_time", line, window: "last_24h" }} /></div>
-            <div><p className="text-sm text-muted">Last 7 days</p><Metric cell={weekCell} unit="pct" info={{ k: heavy ? "within_band" : "on_time", line, window: "last_7d" }} /></div>
+            <div><p className="text-sm text-muted">Last 24 hours</p><Metric long cell={dayCell} unit="pct" info={{ k: heavy ? "within_band" : "on_time", line, window: "last_24h" }} /></div>
+            <div><p className="text-sm text-muted">Last 7 days</p><Metric long cell={weekCell} unit="pct" info={{ k: heavy ? "within_band" : "on_time", line, window: "last_7d" }} /></div>
             <p aria-live="polite" className="text-sm"><TrendText t={trend(dayCell, weekCell, TREND_FLAT_BELOW)} goodWhenUp unit={["point", "points"]} flatBelow={TREND_FLAT_BELOW} /></p>
           </div>
         </div>
@@ -447,7 +449,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
           )}
         </Disclosure>
 
-        <Disclosure id="trip" title="Trip time against the plan">
+        <Disclosure cov id="trip" title="Trip time against the plan">
           {[
             ["win-24", "last_24h", "last 24 hours", trip24],
             ["win-7", "last_7d", "last 7 days", trip7],
@@ -470,15 +472,15 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
           <p className="mt-2 text-sm text-muted">Median and 90th percentile are actual running time minus the planned running time of the same trips (positive is slower). An adapted approximation, not an official measure.</p>
         </Disclosure>
 
-        <Disclosure id="predictions" title="Predictions">
+        <Disclosure cov id="predictions" title="Predictions">
           <div className="grid gap-4">{[reliabilityCard, accuracyCard]}</div>
         </Disclosure>
 
-        <Disclosure id="countdown" title="Countdown table">
+        <Disclosure cov id="countdown" title="Countdown table">
           {countdownCard}
         </Disclosure>
 
-        <Disclosure id="budget" title="How much time should I budget?">
+        <Disclosure cov id="budget" title="How much time should I budget?">
           {budget.ok ? (
             <>
               <p className="mb-3 text-sm text-muted">Pick two stations to see the usual travel time and how long to leave to arrive on time 95% of the time, from real trips on this line.</p>
@@ -498,14 +500,17 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
 }
 
 /** A collapsed section: the heading is the summary, so the page opens on the numbers and the chart. */
-function Disclosure({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Disclosure({ id, title, children, cov = false }: { id: string; title: string; children: ReactNode; cov?: boolean }) {
   return (
     <details className="group rounded-xl bg-tint" data-testid={`detail-${id}`}>
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 p-6 [&::-webkit-details-marker]:hidden">
         <h2 id={`${id}-h`} className="text-lg">{title}</h2>
         <span aria-hidden="true" className="text-xl leading-none transition-transform group-open:rotate-45">+</span>
       </summary>
-      <div className="px-6 pb-6">{children}</div>
+      <div className="px-6 pb-6">
+        {children}
+        {cov ? <CovKey /> : null}
+      </div>
     </details>
   );
 }

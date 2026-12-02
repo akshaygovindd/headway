@@ -2,6 +2,7 @@ import Link from "next/link";
 import { HOME_TITLE, pageMeta } from "@/lib/site";
 import { AccuracyPlot, type AccuracyRowData } from "@/components/home/AccuracyPlot";
 import { LineCards, type CardChips } from "@/components/home/LineCards";
+import { ClockKey } from "@/components/ClockKey";
 import { LinesPill } from "@/components/home/LinesPill";
 import { LiveSignals } from "@/components/home/LiveSignals";
 import { NetworkInteractive } from "@/components/home/NetworkInteractive";
@@ -39,6 +40,7 @@ export default async function Home() {
   const open = openIncidentsByLine(d.incidents);
   const asOf = d.meta.ok ? d.meta.body.freshness.metrics_as_of : d.lines.body.freshness.metrics_as_of;
   const time = hhmmET(asOf);
+  const exportedAt = d.meta.ok ? d.meta.body.freshness.exported_at : d.lines.body.freshness.exported_at;
 
   const headerOf = (p: (typeof d.perLine)[number]) =>
     lineDisruptionHeader(p.disruptions.ok ? p.disruptions.body.data.rows : null, p.seg.all);
@@ -104,18 +106,20 @@ export default async function Home() {
 
       <section aria-labelledby="network-h">
         <h2 id="network-h" className="text-xl">Spacing along every line</h2>
-        <p className="mb-5 mt-1 text-sm text-muted">
-          Each bar is the stretch between two stations, over the last 24 hours{time ? `, to ${time} ET` : ""}.
+        <p className="mt-1 text-sm text-muted" data-testid="network-plain">
+          Evenly spaced means trains arrive about when the timetable says, with similar gaps between them. Each bar is the stretch between two stations, over the last 24 hours.
         </p>
+        <div className="mb-5"><ClockKey dataTo={time} exported={hhmmET(exportedAt)} /></div>
         <div className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]">
+          <RampLegend className="mb-5" />
           <NetworkInteractive lines={netLines} dataTime={time} />
-          <RampLegend />
         </div>
       </section>
 
       <section aria-labelledby="cards-h">
         <h2 id="cards-h" className="text-xl">Line by line</h2>
-        <p className="mb-5 mt-1 text-sm text-muted">Always in the same order. Each card opens the line; the button on it shows how its number was measured.</p>
+        <p className="mt-1 text-sm text-muted">Always in the same order. Each card opens the line; the button on it shows how its number was measured.</p>
+        <p className="mb-5 mt-1 text-sm text-muted" data-testid="judged-on">Red, Orange and Blue are judged on spacing; Green and Mattapan on on-time arrival.</p>
         <LineCards cards={cards} />
       </section>
 

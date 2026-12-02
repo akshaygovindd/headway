@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CovKey } from "@/components/trust";
 import { AccessibilityTable } from "@/components/AccessibilityTable";
 import { Card, ErrorState, PageHeader } from "@/components/ui";
 import { getApi } from "@/lib/api";
@@ -41,6 +42,7 @@ export default async function AccessibilityPage() {
               ) : (
                 <p className="text-sm text-muted" data-testid="none-announced">No elevator or escalator outage is announced at any station. That is what was announced, not a check of the equipment.</p>
               )}
+              <CovKey />
               <p className="mt-2 text-sm text-muted">Outage hours are the hours of the last 24 an announced outage covered the station, overlapping announcements counted once; hours when our own capture had a gap are left out. An announcement with no end time that is still showing is open; its age counts from when the MBTA says it started.</p>
             </Card>
           </section>

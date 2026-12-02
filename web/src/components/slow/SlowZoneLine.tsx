@@ -1,3 +1,4 @@
+import { covText } from "@/lib/coverage";
 import { lineName } from "@/lib/lines";
 import type { SegmentRow, SlowSegmentRow } from "@/lib/types";
 
@@ -19,7 +20,8 @@ export function SlowZoneLine({ line, segments, slow }: { line: string; segments:
   const ordered = segments
     .filter((s) => s.direction_id === 0)
     .sort((a, b) => a.segment_order - b.segment_order)
-    .filter((s, i, all) => i === 0 || s.segment_order !== all[i - 1]?.segment_order);
+    // a stretch shared by two branches (Red's trunk) is drawn once
+    .filter((s, i, all) => all.findIndex((o) => o.from_stop_id === s.from_stop_id && o.to_stop_id === s.to_stop_id) === i);
   const worst = new Map<string, SlowSegmentRow>();
   const rank = (s: SlowSegmentRow) => (s.withheld_reason ? 0 : ({ minor: 1, moderate: 2, severe: 3 } as const)[s.severity ?? "minor"]);
   for (const s of slow) {
@@ -29,7 +31,7 @@ export function SlowZoneLine({ line, segments, slow }: { line: string; segments:
   }
   const label = `${lineName(line)}: segments in order, slow ones marked`;
   const word = (s: SlowSegmentRow | undefined, from: string, to: string) =>
-    !s ? `${from} to ${to}: not flagged` : s.withheld_reason ? `${from} to ${to}: flagged, withheld (${s.withheld_reason})` : `${from} to ${to}: ${s.severity} slow segment`;
+    !s ? `${from} to ${to}: not flagged` : s.withheld_reason ? `${from} to ${to}: flagged, not enough data (${covText(s.coverage_pct)})` : `${from} to ${to}: ${s.severity} slow segment`;
   return (
     <div data-testid="slow-line" data-line={line}>
       <ol className="flex items-end gap-0.5" aria-label={label}>

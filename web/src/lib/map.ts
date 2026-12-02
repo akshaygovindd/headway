@@ -105,8 +105,9 @@ export function coverageText(coverage: number | null | undefined): string {
   return coverage == null ? "coverage unknown" : `coverage ${formatNumber(coverage, 1)}%`;
 }
 
-export function withheldText(coverage: number | null | undefined): string {
-  return `Not enough data \u00b7 ${coverage == null ? "cov. unknown" : `${Math.round(coverage)}% cov.`}`;
+export function withheldText(coverage: number | null | undefined, short = false): string {
+  const c = coverage == null ? (short ? "cov. unknown" : "coverage unknown") : short ? `${Math.round(coverage)}% cov.` : `${Math.round(coverage)}% of trips observed`;
+  return `Not enough data \u00b7 ${c}`;
 }
 
 /** "updated N min ago" from the API's age_minutes. */

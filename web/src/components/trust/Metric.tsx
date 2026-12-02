@@ -27,6 +27,7 @@ export function Metric({
   info,
   size = "md",
   block = false,
+  long = false,
 }: {
   cell: Cell;
   unit: Unit;
@@ -34,8 +35,11 @@ export function Metric({
   size?: "md" | "lg" | "xl";
   /** A withheld value fills its container with the hatch block. */
   block?: boolean;
+  /** Coverage in words even at the small size (the default small size is for tables and says "cov."). */
+  long?: boolean;
 }) {
   const s = shown(cell);
+  const short = size === "md" && !long;
   if (s.kind === "unavailable") {
     return (
       <span className={block ? "flex min-w-0 flex-1 sm:block" : "inline-flex"} data-testid="metric">
@@ -46,7 +50,7 @@ export function Metric({
   if (s.kind !== "value") {
     return (
       <span className={block ? "flex min-w-0 flex-1 sm:block" : "inline-flex"} data-testid="metric">
-        <Withheld coverage={s.coverage} reason={s.reason} block={block} />
+        <Withheld coverage={s.coverage} reason={s.reason} block={block} short={short} />
       </span>
     );
   }
@@ -68,7 +72,7 @@ export function Metric({
       >
         {formatValue(s.value, unit)}
       </button>
-      <CoverageBadge coverage={s.coverage} />
+      <CoverageBadge coverage={s.coverage} short={short} />
     </span>
   );
 }
@@ -116,7 +120,7 @@ export function MetricFigure({ cell, unit, block = false }: { cell: Cell; unit: 
 
 /**
  * The popover control for a figure that is not itself a button (see MetricFigure). A shown value
- * opens "How this was measured"; a withheld one opens the same sheet with its "Why withheld" section,
+ * opens "How this was measured"; a withheld one opens the same sheet with its "Why there is no figure" section,
  * so the reason is one press away on a card as well as in the hatched block.
  */
 export function MeasuredButton({ cell, unit, info }: { cell: Cell; unit: Unit; info?: MetricInfo }) {
@@ -139,7 +143,7 @@ export function MeasuredButton({ cell, unit, info }: { cell: Cell; unit: Unit; i
       data-why={withheld ? (s.reason ?? undefined) : undefined}
       aria-haspopup="dialog"
     >
-      {withheld ? "Why this is withheld" : "How this was measured"}
+      {withheld ? "Why there is no figure" : "How this was measured"}
     </button>
   );
 }

@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -82,12 +82,21 @@ describe("other trust components", () => {
     expect(screen.getByTestId("coverage-badge")).toHaveAttribute("data-low", "true");
     a.unmount();
     render(<CoverageBadge coverage={null} />);
-    expect(screen.getByTestId("coverage-badge")).toHaveTextContent("cov. unknown");
+    expect(screen.getByTestId("coverage-badge")).toHaveTextContent("coverage unknown");
   });
 
   it("Withheld text", () => {
     render(<Withheld coverage={12.34} />);
+    expect(screen.getByTestId("withheld")).toHaveTextContent("Not enough data \u00b7 12% of trips observed");
+  });
+
+  it("Withheld and CoverageBadge have a short form for dense tables, with the abbreviation explained", () => {
+    render(<Withheld short coverage={12.34} />);
     expect(screen.getByTestId("withheld")).toHaveTextContent("Not enough data \u00b7 12% cov.");
+    cleanup();
+    render(<CoverageBadge short coverage={72} />);
+    expect(screen.getByTestId("coverage-badge")).toHaveTextContent("72% cov.");
+    expect(screen.getByTestId("coverage-badge").querySelector("abbr")).toHaveAttribute("title", expect.stringContaining("share of scheduled trips"));
   });
 
   it("Freshness is worked out at view time from the export time, not frozen at build", () => {

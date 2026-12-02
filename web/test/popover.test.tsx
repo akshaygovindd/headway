@@ -268,7 +268,7 @@ describe("withheld figures explain themselves in the same sheet", () => {
         <MetricPopover />
       </>,
     );
-    await user.click(screen.getByRole("button", { name: "Why this is withheld" }));
+    await user.click(screen.getByRole("button", { name: "Why there is no figure" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByTestId("why-withheld")).toHaveTextContent("at least 50%");
     expect(within(dialog).getByTestId("why-withheld")).toHaveTextContent("coverage 35% is below 50%");

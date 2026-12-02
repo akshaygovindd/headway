@@ -44,7 +44,7 @@ export function AccessibilityTable({ rows, window }: { rows: AccessibilityStatio
             </Td>
             <Td>
               {s.outage_hours == null ? (
-                <Withheld coverage={s.coverage_pct} reason={s.withheld_reason} />
+                <Withheld short coverage={s.coverage_pct} reason={s.withheld_reason} />
               ) : (
                 <>
                   <Metric cell={cell} unit="h" info={{ k: "outage_hours", window, n: s.n_outages, label: `Outage hours, ${s.station_name}` }} />

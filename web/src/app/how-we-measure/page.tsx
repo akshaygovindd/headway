@@ -18,6 +18,17 @@ export default async function HowWeMeasure() {
         intro="Each figure on this site has a written definition. Headway approximates MBTA service from public feeds; it is not an official MBTA measure."
       />
       <div className="grid gap-4">
+        <Card title="Words used on this site">
+          <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]" data-testid="glossary">
+            <dt className="font-semibold">Headway</dt><dd>The gap between one train and the next on the same line and direction.</dd>
+            <dt className="font-semibold">Evenly spaced</dt><dd>The gap is close to what the timetable plans (between half and one and a half times as long).</dd>
+            <dt className="font-semibold">Bunched</dt><dd>Two trains arrive almost together, so the gap is much shorter than planned.</dd>
+            <dt className="font-semibold">Gap</dt><dd>A long wait: the gap is much longer than planned.</dd>
+            <dt className="font-semibold">Coverage</dt><dd>The share of scheduled trips Headway could observe in the period (&ldquo;86% of trips observed&rdquo;).</dd>
+            <dt className="font-semibold">Not enough data</dt><dd>Under half of the trips were observed, so the figure is withheld rather than guessed.</dd>
+            <dt className="font-semibold">~20 s</dt><dd>20 seconds or better: Headway&rsquo;s own timing cannot resolve smaller prediction errors.</dd>
+          </dl>
+        </Card>
         <Card title="The coverage rule">
           <p>
             {r.ok

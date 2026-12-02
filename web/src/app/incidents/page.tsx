@@ -1,8 +1,8 @@
-import { towardText } from "@/lib/direction";
+import { towardName, towardText } from "@/lib/direction";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 import { CsvButton } from "@/components/CsvButton";
-import { DisruptionChip, Metric, OutageLabel, Withheld } from "@/components/trust";
+import { CovKey, Metric, OutageLabel, Withheld } from "@/components/trust";
 import { ErrorState, ExperimentalNote, LineLink, PageHeader } from "@/components/ui";
 import { realIncidents } from "@/lib/site-data";
 import { getApi } from "@/lib/api";
@@ -25,11 +25,12 @@ const incidentCell = (i: IncidentsData["incidents"][number]) => ({ value: i.n_ho
 
 function csvFor(incidents: IncidentsData["incidents"], freshness: string | null): CsvSpec {
   return {
-    labelColumns: ["incident_id", "line", "start", "end", "is_open", "n_outage_hours_inside"],
+    labelColumns: ["incident_id", "line", "toward", "start", "end", "is_open", "n_outage_hours_inside"],
     rows: incidents.map((i) => ({
       labels: {
         incident_id: i.incident_id,
         line: i.line,
+        toward: towardName(i.line, i.direction_id) ?? "",
         start: i.start_ts,
         end: i.end_ts,
         is_open: i.is_open,
@@ -109,6 +110,7 @@ export default async function IncidentsPage() {
         <div className="mb-4">
           <CsvButton spec={csvFor(list, r.body.freshness.exported_at)} filename="headway-incidents.csv" />
         </div>
+        <CovKey className="mb-4" />
         <div className="grid gap-4" data-testid="incident-days">
           {byDay(measured).map(([day, items], n) => (
             <details key={day} open={n < OPEN_DAYS} className="rounded-lg border border-line p-4" data-testid="incident-day">

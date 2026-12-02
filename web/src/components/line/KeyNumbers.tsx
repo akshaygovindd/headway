@@ -1,4 +1,5 @@
 import { Metric } from "@/components/trust";
+import { shown, TIMING_FLOOR_S } from "@/lib/map";
 import { leftOutText } from "@/lib/definitions";
 import { lineName } from "@/lib/lines";
 import type { Cell } from "@/lib/map";
@@ -61,7 +62,15 @@ export function KeyNumbers({
     {
       key: "countdown",
       label: "Countdown error, 0–5 min ahead",
-      body: <Metric size="lg" cell={cell(acc, acc?.median_abs_error_s)} unit="s20" info={{ line, n: acc?.n_observations, window, k: "accuracy", label: `${nm}: median countdown error, 0-5 min ahead` }} />,
+      body: (
+        <span className="flex flex-col items-start gap-1">
+          <Metric size="lg" cell={cell(acc, acc?.median_abs_error_s)} unit="s20" info={{ line, n: acc?.n_observations, window, k: "accuracy", label: `${nm}: median countdown error, 0-5 min ahead` }} />
+          {(() => {
+            const sh = shown(cell(acc, acc?.median_abs_error_s));
+            return sh.kind === "value" && sh.value <= TIMING_FLOOR_S ? <span className="text-xs text-muted" data-testid="floor-tile-note">&ldquo;~{TIMING_FLOOR_S} s&rdquo; means {TIMING_FLOOR_S} seconds or better.</span> : null;
+          })()}
+        </span>
+      ),
     },
   ];
   const order = heavy ? tiles : [tiles[2], tiles[0], tiles[1], tiles[3]];

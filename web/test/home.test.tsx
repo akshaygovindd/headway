@@ -24,7 +24,7 @@ describe("home page", () => {
     expect(screen.getByTestId("subhead")).toHaveTextContent("Every figure shows how much data it rests on. Below 50%, we withhold it.");
     // Seven lines have a figure the coverage rule lets us show; Red is withheld.
     const pill = screen.getByTestId("measured-pill");
-    expect(pill).toHaveTextContent("7 of 8 lines with a reportable figure");
+    expect(pill).toHaveTextContent("7 of 8 lines have a figure");
     // It names the line left out and why, in the words of the card.
     expect(within(pill).getByTestId("measured-detail")).toHaveTextContent("Red Line: spacing figure withheld, 35% coverage, below 50%");
     expect(within(pill).getByTestId("measured-detail").querySelectorAll("li")).toHaveLength(1);
@@ -50,7 +50,7 @@ describe("home page", () => {
     expect(cards.map((c) => within(c).getByRole("heading").textContent)).toEqual([
       "Red Line", "Orange Line", "Blue Line", "Green Line B", "Green Line C", "Green Line D", "Green Line E", "Mattapan Trolley",
     ]);
-    expect(within(cards[0]!).getByTestId("withheld")).toHaveTextContent("Not enough data · 35% cov.");
+    expect(within(cards[0]!).getByTestId("withheld")).toHaveTextContent("Not enough data · 35% of trips observed");
     const chip = within(cards[0]!).getByTestId("disruption");
     expect(chip).toHaveTextContent("Service disruption: Shuttle buses replace Red Line trains between Broadway and North Quincy");
     expect(chip).toHaveAttribute("title", chip.textContent ?? "");
@@ -79,7 +79,7 @@ describe("home page", () => {
     }
     // Red is withheld: its button says why instead; the others say how they were measured.
     const cards = screen.getAllByTestId("line-card");
-    expect(within(cards[0]!).getByRole("button", { name: "Why this is withheld" })).toBeInTheDocument();
+    expect(within(cards[0]!).getByRole("button", { name: "Why there is no figure" })).toBeInTheDocument();
     expect(within(cards[2]!).getByRole("button", { name: "How this was measured" })).toBeInTheDocument();
   });
 
@@ -118,7 +118,7 @@ describe("home page", () => {
   it("explains the five states", async () => {
     await home();
     const key = screen.getByTestId("state-key");
-    for (const name of ["Shown", "Partial", "Withheld", "Our data gap", "Service disruption"]) expect(key).toHaveTextContent(name);
+    for (const name of ["Shown", "Partial", "Not enough data", "Our data gap", "Service disruption"]) expect(key).toHaveTextContent(name);
   });
 });
 

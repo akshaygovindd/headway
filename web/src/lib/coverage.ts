@@ -20,7 +20,14 @@ export function meterFill(coverage: number | null | undefined): number {
   return Math.min(5, Math.max(0, Math.round(coverage / 20)));
 }
 
-/** "72% cov." Whole percent: the glyph is a glance, the popover has the precise figure. */
-export function covText(coverage: number | null | undefined): string {
-  return coverage == null || !Number.isFinite(coverage) ? "cov. unknown" : `${Math.round(coverage)}% cov.`;
+/**
+ * "72% of trips observed" (whole percent: the glyph is a glance, the popover has the precise figure).
+ * `short` is "72% cov.", for dense tables only, where a page key says what "cov." is.
+ */
+export function covText(coverage: number | null | undefined, short = false): string {
+  if (coverage == null || !Number.isFinite(coverage)) return short ? "cov. unknown" : "coverage unknown";
+  return short ? `${Math.round(coverage)}% cov.` : `${Math.round(coverage)}% of trips observed`;
 }
+
+/** What "cov." stands for, said once on a page that uses it. */
+export const COV_KEY = "cov. = coverage: the share of scheduled trips Headway observed.";

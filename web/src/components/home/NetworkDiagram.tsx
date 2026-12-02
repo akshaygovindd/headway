@@ -42,7 +42,7 @@ export function stretchLabel(st: Stretch, segs: Seg[], header: string | null | u
   return text ? `Service disruption: ${text}` : `Service disruption: ${st.from} to ${st.to}`;
 }
 
-export function RampLegend() {
+export function RampLegend({ className = "mt-4" }: { className?: string }) {
   const items: { state: SegmentState; text: string }[] = [
     { state: "even", text: "Evenly spaced" },
     { state: "some_bunching", text: "Some bunching" },
@@ -50,7 +50,8 @@ export function RampLegend() {
     { state: "withheld", text: "Not enough data" },
   ];
   return (
-    <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm" aria-label="Legend">
+    <div className={className}>
+    <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm" aria-label="Legend">
       {items.map((x) => (
         <li key={x.state} className="flex items-center gap-1.5">
           <span aria-hidden="true" className={`inline-block h-3 w-6 rounded-[2px] ${STATE_PATTERN[x.state]}`} style={{ backgroundColor: segmentFill(x.state) }} />
@@ -62,5 +63,9 @@ export function RampLegend() {
         Service disruption
       </li>
     </ul>
+    <p className="mt-2 text-xs text-muted" data-testid="legend-terms">
+      Bunched: trains arrive together · Gap: a long wait. Each state has its own pattern as well as its colour.
+    </p>
+    </div>
   );
 }
