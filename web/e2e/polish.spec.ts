@@ -105,3 +105,18 @@ test("every metric button on a line page is reachable in exactly one window", as
   }
   expect(reachable.size).toBe(n);
 });
+
+// Reported once: the Accuracy link appending "#accuracy" twice. Not reproduced (live site and a local
+// build, 1440 and 375 px, from the home and a line page, several clicks); pinned so it cannot start.
+test("the Accuracy link leads to the accuracy section with one #accuracy, however often it is pressed", async ({ page }) => {
+  for (const start of ["/", "/lines/Red", "/pipeline"]) {
+    await page.goto(start);
+    const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Accuracy" });
+    await expect(link).toHaveAttribute("href", "/#accuracy");
+    for (let i = 0; i < 3; i++) {
+      await link.click();
+      await expect(page).toHaveURL(/^[^#]*\/#accuracy$/);
+    }
+    await expect(page.getByRole("heading", { name: /How accurate are the MBTA/ })).toBeInViewport();
+  }
+});

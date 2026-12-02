@@ -16,7 +16,22 @@ export function NavLinks({ items, repoUrl }: { items: readonly (readonly [string
     <ul className="nav-tabs text-sm font-medium">
       {items.map(([href, label]) => (
         <li key={href}>
-          <Link href={href} className="nav-link" aria-current={isCurrent(path, href) ? "page" : undefined}>
+          <Link
+            href={href}
+            className="nav-link"
+            aria-current={isCurrent(path, href) ? "page" : undefined}
+            onClick={(e) => {
+              // On the page the anchor is on, Next treats a repeat click on the same URL as "scroll to top".
+              // Scroll to the section instead, and leave the address with its one fragment.
+              const id = href.startsWith("/#") ? href.slice(2) : null;
+              const target = id ? document.getElementById(id) : null;
+              if (id && path === "/" && target) {
+                e.preventDefault();
+                target.scrollIntoView({ block: "start" });
+                if (location.hash !== `#${id}`) history.replaceState(null, "", `/#${id}`);
+              }
+            }}
+          >
             {label}
           </Link>
         </li>
