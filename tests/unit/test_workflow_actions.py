@@ -1,4 +1,4 @@
-"""Every action a workflow uses runs on Node 24 (GitHub is retiring the Node 20 runtime for actions)."""
+"""Every action a workflow uses runs on Node 24 (GitHub is retiring the Node 20 runtime)."""
 
 import re
 from pathlib import Path
