@@ -15,6 +15,19 @@ commit SHA (the site does not print one; the API's provenance commit, 1d9b055, i
 Screenshots and raw results: `.local/golive/` (git-ignored; `live-*` and `preview-*` PNGs, `g_shots.json`,
 `inter1.json`, `inter2.json`, `pop.json`, `floor.json`, `red.json`, `x.json`).
 
+## Resolutions (after this check)
+
+| Item | Resolution |
+|---|---|
+| B1, React #418 on `/` | The hero's `<p>` around the lines pill is a `<div>` (the pill is now `components/home/LinesPill.tsx`). Audit of the whole tree: `test/nesting.test.tsx` renders all 17 page variants (home, 5 line pages, 3 budget states, and every other route) in React's dev build and fails on any "cannot be a descendant" / "cannot contain" / hydration warning (a block inside `<p>`, `<a>` or `<button>`). Before the fix it failed on exactly one page, `/` (details/summary in `<p>`); the other 16 are clean. Conditional branches that no fixture renders are not covered by this audit. |
+| The gap | `e2e/console.spec.ts`: every route in `e2e/pages.ts` plus a 404, at 375 and 1440 px, against the production build (`next start` over the mock API, as the whole e2e suite runs), fails on any console error or warning, `pageerror` (hydration errors are `pageerror`s in production: React #418/#423/#425) or failed request, after opening every disclosure. Run against the unfixed build it failed on `/` at both widths (the #418) and passed the other 42; on the fixed build all 44 pass. |
+| F1, pill and Escape | Escape closes the panel and returns focus to the pill (small client component, `e2e/keyboard.spec.ts`; the client-JS list in `test/client-js.test.ts` names it). |
+| F2, duplicate GitHub | The hero builder line has no GitHub link; the header's is the only one (tested in `test/home.test.tsx` and `e2e/keyboard.spec.ts`). |
+| F3, brand tap target | The brand link is at least 44 px tall (`tap`), tested in `e2e/keyboard.spec.ts`. The 375 px header stays under 100 px. |
+
+The verdict below is as written on the 933b8f7 preview: GO needs these fixes deployed and the home page
+re-checked on the redeployed preview.
+
 ## Blocker
 
 **B1. React error #418 (hydration mismatch) on `/` of the preview, every load, both widths, every

@@ -31,11 +31,15 @@ describe("home page", () => {
     expect(screen.getByRole("link", { name: "How we measure →" })).toHaveAttribute("href", "/how-we-measure");
   });
 
-  it("shows a small builder line with GitHub, after the hero and before the explanation", async () => {
+  it("shows a small builder line, after the hero and before the explanation, and GitHub only once, in the header", async () => {
     await home();
     const b = screen.getByTestId("builder");
     expect(b).toHaveTextContent("Built by Akshay Govind · data engineering & analytics engineering");
-    expect(within(b).getByRole("link", { name: "GitHub" })).toHaveAttribute("href", expect.stringContaining("github.com/"));
+    expect(within(b).queryByRole("link")).toBeNull();
+    const gh = screen.getAllByRole("link", { name: "GitHub" });
+    expect(gh).toHaveLength(1);
+    expect(gh[0]).toHaveAttribute("href", expect.stringContaining("github.com/"));
+    expect(gh[0]!.closest("header")).not.toBeNull();
     expect(screen.getByTestId("hero").compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(b.compareDocumentPosition(screen.getByTestId("how-it-works")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

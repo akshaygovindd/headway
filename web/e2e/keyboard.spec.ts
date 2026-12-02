@@ -113,6 +113,21 @@ test.describe("phone", () => {
     await expect(bar).toBeFocused();
   });
 
+  test("the lines pill closes on Escape and returns focus to itself; the brand is a 44 px target", async ({ page }) => {
+    await page.goto("/");
+    const pill = page.getByTestId("measured-pill");
+    const summary = pill.locator("summary");
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("measured-detail")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("measured-detail")).toBeHidden();
+    await expect(summary).toBeFocused();
+    await expect(page.getByRole("link", { name: "GitHub" })).toHaveCount(1);
+    const brand = (await page.getByRole("link", { name: "Headway", exact: true }).first().boundingBox())!;
+    expect(brand.height).toBeGreaterThanOrEqual(43.5);
+  });
+
   test("the header is two rows: Headway and the pill (with a status word), then five 44 px links in one row", async ({ page }) => {
     await page.goto("/");
     const pill = page.getByTestId("data-pill");

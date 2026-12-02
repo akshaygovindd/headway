@@ -16,6 +16,6 @@ describe("client JavaScript budget", () => {
       .filter((f) => /^\s*["']use client["']/.test(readFileSync(f, "utf8")))
       .map((f) => path.basename(f))
       .sort();
-    expect(clients).toEqual(["CsvButton.tsx", "DataPill.tsx", "Freshness.tsx", "MetricPopover.tsx", "NavLinks.tsx", "NetworkInteractive.tsx", "StaleBanner.tsx", "error.tsx"]);
+    expect(clients).toEqual(["CsvButton.tsx", "DataPill.tsx", "Freshness.tsx", "LinesPill.tsx", "MetricPopover.tsx", "NavLinks.tsx", "NetworkInteractive.tsx", "StaleBanner.tsx", "error.tsx"]);
   });
 });

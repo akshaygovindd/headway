@@ -2,6 +2,7 @@ import Link from "next/link";
 import { HOME_TITLE, pageMeta } from "@/lib/site";
 import { AccuracyPlot, type AccuracyRowData } from "@/components/home/AccuracyPlot";
 import { LineCards, type CardChips } from "@/components/home/LineCards";
+import { LinesPill } from "@/components/home/LinesPill";
 import { LiveSignals } from "@/components/home/LiveSignals";
 import { NetworkInteractive } from "@/components/home/NetworkInteractive";
 import { RampLegend, stretchLabel } from "@/components/home/NetworkDiagram";
@@ -12,7 +13,7 @@ import { capturePct } from "@/lib/heartbeat";
 import { disruptedStretches, lineDisruptionHeader, stateCounts } from "@/lib/network";
 import { lineName } from "@/lib/lines";
 import { netSegs, type NetLine } from "@/lib/netview";
-import { LINES, REPO_URL } from "@/lib/map";
+import { LINES } from "@/lib/map";
 import type { SegmentState } from "@/lib/health";
 import { homeData, openIncidentsByLine, segmentsOf, thresholds } from "@/lib/site-data";
 import { hhmmET } from "@/lib/time";
@@ -92,32 +93,12 @@ export default async function Home() {
         <p className="mt-4 max-w-[45rem] text-base leading-7 text-muted sm:text-lg sm:leading-7" data-testid="subhead">
           Every figure shows how much data it rests on. Below 50%, we withhold it.
         </p>
-        <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <details className="relative" data-testid="measured-pill">
-            <summary className="tap inline-flex cursor-pointer items-center gap-2 rounded-full bg-tint px-3 text-sm font-medium">
-              {reportable.count} of {reportable.total} lines with a reportable figure
-              <span aria-hidden="true" className="text-muted">{reportable.left.length ? "?" : "✓"}</span>
-            </summary>
-            <div className="absolute z-10 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg bg-card p-4 text-sm shadow-lg ring-1 ring-black/10" data-testid="measured-detail">
-              <p className="font-medium">
-                A line counts when its main figure (spacing for heavy rail, on time for light rail) is shown: at least 50% of what could be observed was observed.
-              </p>
-              {reportable.left.length ? (
-                <ul className="mt-2 grid gap-1">
-                  {reportable.left.map((l) => (
-                    <li key={l.line}>{l.text}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2">No line is left out.</p>
-              )}
-            </div>
-          </details>
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <LinesPill count={reportable.count} total={reportable.total} left={reportable.left.map((l) => l.text)} />
           <Link href="/how-we-measure" className="tap text-sm font-medium">How we measure →</Link>
-        </p>
+        </div>
         <p className="mt-3 flex flex-wrap items-baseline gap-x-4 text-xs text-muted" data-testid="builder">
           <span>Built by Akshay Govind · data engineering &amp; analytics engineering</span>
-          <a href={REPO_URL} className="tap">GitHub</a>
         </p>
       </section>
 

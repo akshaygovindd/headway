@@ -50,7 +50,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </a>
         <header className="bg-card shadow-[0_1px_0_var(--hairline)]">
           <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4">
-            <Link href="/" className="font-display text-xl font-extrabold text-fg no-underline">
+            <Link href="/" className="tap font-display text-xl font-extrabold text-fg no-underline">
               Headway
             </Link>
             <nav aria-label="Main" className="order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
