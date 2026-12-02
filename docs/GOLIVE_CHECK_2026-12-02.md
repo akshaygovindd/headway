@@ -197,3 +197,88 @@ the threshold (5.0)"; state unchanged since 1 Dec 17:15 ET). No 5xx observed in 
 
 Fix B1 (change the hero `<p>` that wraps the pill to a `<div>`), redeploy, load `/` at both widths with no
 console error, and confirm the pill still opens and names Red. Nothing else here blocks.
+
+---
+
+# Clarity-pass go-live check (preview at 6cc619a, 2 Dec 2026, 20:30 UTC)
+
+Preview: `https://headway-boston-git-redesign-akshaygovindds-projects.vercel.app`, built from `origin/redesign`
+at 6cc619a, against the live API. Read-only. Playwright (Chromium) at 375 and 1440 px; axe-core 4
+(wcag2a, wcag2aa, wcag21aa, best-practice). Scripts and screenshots: `.local/golive2/`.
+
+## Verdict: **GO**
+
+No blockers. Two cosmetic notes below (N1, N2).
+
+## 1. Every route at 375 and 1440 px (21 routes x 2 = 42 loads)
+
+Routes: `/`, 8 lines, 4 budget URLs (empty form; Davis to Harvard; Alewife to Braintree 24 h; the form
+alone), `/slow-zones`, `/accessibility`, `/incidents`, `/forecast`, `/pipeline`, `/how-we-measure`, `/about`,
+`/data`, and a 404.
+
+| Check | Result |
+|---|---|
+| Status | 200 on all 40 real pages; 404 for `/no-such-page` |
+| Console errors, warnings, `pageerror`, failed requests (production build, so hydration errors such as #418 would show) | **0 on all 42**; the only console line is the 404 page's own "Failed to load resource: 404" |
+| axe violations | **0 on all 42** |
+| Horizontal scroll | none on any (document width equals viewport) |
+| One real `h1`, no "Data unavailable" / "unavailable right now" text | yes, on all 42 |
+| Data present | page text 2.2k to 10k characters on every page (`/data` 56k); the home shows 8 line cards with figures |
+
+## 2. Clarity-pass items as deployed
+
+| Item | As deployed |
+|---|---|
+| U1 plain line | "Evenly spaced means trains arrive about when the timetable says, with similar gaps between them. Each bar is the stretch between two stations, over the last 24 hours." |
+| U1/V3 legend | Above the diagram at 1440 and 375: patterns plus "Bunched: trains arrive together · Gap: a long wait. Each state has its own pattern as well as its colour." Chevron patterns present in the DOM (134 "some bunching", 102 "bunched") |
+| U3 coverage words | Cards read "86% of trips observed"; no "cov." anywhere on the home page |
+| One name for the withheld state | Red's card reads "Not enough data · 44% of trips observed"; button "Why there is no figure"; its popover section "Why there is no figure: ... coverage 44.4% is below 50%" |
+| Caption under the cards | "Red, Orange and Blue are judged on spacing; Green and Mattapan on on-time arrival." |
+| Three clocks | "Data to 15:00 ET ... Exported 15:26 ET ... Updated in the header ..." (the API's `exported_at` is 20:26:51Z = 15:26 ET) |
+| "toward <terminus>" | Incidents: "toward Riverside", "toward Government Center", "toward Braintree or Ashmont"; forecast has a Toward column; no "Direction 0/1" on incidents, forecast, slow zones or the home. Slow zones had nothing flagged (0 slow stretches), so no direction text appears there to check |
+| A3 Marey title | /lines/Orange: "Trains toward Forest Hills, 14:00-15:00 ET", and a disclosure "Trains the other way, toward Oak Grove" |
+| A1 focus ring | Keyboard focus on the 24 hours / 7 days control: 3 px solid outline (rgb 43,62,168). Labels read "24 hours" and "7 days" |
+| A2 metadata button | "Data for this page" caption; "Download metadata (.txt)" downloads `headway-Orange.metadata.txt` |
+| A4 incident note | Open incidents carry a neutral "Still open" chip (1 present) |
+| A5 footer | About, Slow zones, Elevators, API, Data contracts, Status, Incidents, Forecast (not validated) |
+| A8 skip link | Tab focuses "Skip to content"; Enter moves focus to `MAIN#main` |
+| A11 / A20 pipeline links | `docs/SLO.md` (twice) and the coverage analysis anchor in MEASUREMENTS |
+| A12 | Nav item "Lines" goes to `/#lines` |
+| A15 | Forecast baselines shown once per line (8 notes) |
+| "~20 s" | Popover (1440 and 375): "Below our ±20 s timing precision; the measured median was 11 s." (API: Orange 0-5 min median 11) |
+| Lines pill | "7 of 8 lines have a figure, Why not all?"; the panel names Red ("spacing figure withheld, 44% coverage, below 50%"); Escape closes it and focus returns to the summary |
+| Network | Tooltip on focus (segment name, 24 h and 7 d, status word, coverage, gaps measured); ArrowRight moves along the line; Enter opens the panel; Escape closes it and focus returns to the same segment; 148 segment buttons |
+| Phone header | 97 px, two rows, pill "Updated 47 min ago FRESH" |
+| **V1, first laptop screen (1440 x 800)** | h1 on one line (48 px). Network rows start at y = 448; **five lines are fully inside the 800 px screen** (Red 448, Orange 512, Blue 576, Green B 640, Green C 704-740), Green D is cut at the fold (768-804) |
+
+## 3. Numbers against the API (live `/v1`, 31 checked, all match)
+
+| Card (home) | Shown | API |
+|---|---|---|
+| Orange spacing | 82% | headways `pct_within_band` 81.89 |
+| Blue spacing | 84% | 83.53 |
+| Red spacing | Not enough data | withheld (headway coverage 44.4%) |
+| Green B / C / D / E on time | 46 / 46 / 49 / 40% | 45.69 / 45.64 / 48.85 / 40.26 |
+| Mattapan on time | 53% | 52.9 |
+| "of trips observed" Red, Orange, Blue | 44, 86, 86% | 44.4, 85.9, 85.8 |
+| Green B, C, D, E, Mattapan | 78, 76, 71, 73, 82% | 77.9, 76.2, 71.1, 72.6, 81.7 |
+| Exported time | 15:26 ET | 2026-12-02T20:26:51Z |
+| Median error, Orange 0-5 min | 11 s (popover) | 11 |
+| Red withheld coverage in the pill panel and popover | 44% / 44.4% | 44.4 |
+
+Rounding follows the pages' own rule (whole percent); none differs by more than rounding.
+
+## 4. Load
+
+All 18 routes requested at once, twice (with `cache-control: no-cache`): 239 ms and 155 ms wall time, **0 5xx**,
+no error text, every response an edge HIT (ISR), so neither pass reached the API. CloudWatch `headway-api-5xx`
+(one read-only `describe-alarms`): **OK**, state unchanged since 1 Dec 17:15 ET.
+
+## 5. Notes (not blockers)
+
+- N1. The home card button for a withheld line reads "Why there is no figure", but its dialog title still says
+  "How this was measured" (the section inside is "Why there is no figure"). Wording only.
+- N2. Slow zones has nothing flagged today, so the "toward" wording there could not be checked on the deployed
+  page (it is covered by unit tests).
+- The load test is warm, as before (cannot purge the edge cache from here).
+- The preview's canonical and og:url still point at the production host, by design.
