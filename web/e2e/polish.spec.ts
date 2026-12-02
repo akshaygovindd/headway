@@ -90,3 +90,29 @@ test("the how-to-read key is a list with a fixed icon column", async ({ page }) 
   const columns = () => page.getByTestId("state-key").locator("> li").evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().left))).size);
   await expect.poll(columns).toBe(2); // two columns
 });
+
+// Finding 17 of the 1 Dec site review: 4 of 14 sampled metric buttons on /lines/Red "could not be
+// scrolled into view". They were the 7-day copies: both windows are rendered and the one not chosen
+// is display:none. Nothing was unreachable; every button is on screen in exactly one window.
+test("every metric button on a line page is reachable in exactly one window", async ({ page }) => {
+  await page.goto("/lines/Red");
+  const buttons = page.locator("button.metric-btn");
+  const n = await buttons.count();
+  expect(n).toBeGreaterThan(0);
+  const reachable = new Set<number>();
+  for (const id of ["win-24", "win-7"]) {
+    await page.locator(`label[for=${id}]`).click();
+    for (let i = 0; i < n; i++) {
+      const b = buttons.nth(i);
+      if (await b.isVisible()) {
+        await b.scrollIntoViewIfNeeded({ timeout: 2000 });
+        reachable.add(i);
+      } else {
+        // not on screen means in the other window's panel, never a stranded button
+        const other = id === "win-24" ? ".win-7" : ".win-24";
+        expect(await b.evaluate((el, sel) => !!el.closest(sel), other), `button ${i} in ${id}`).toBe(true);
+      }
+    }
+  }
+  expect(reachable.size).toBe(n);
+});

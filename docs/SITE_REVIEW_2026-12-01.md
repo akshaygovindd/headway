@@ -201,9 +201,14 @@ the downloaded CSV are next to them.
 ### 17. Info: 4 of the 14 sampled popover buttons could not be scrolled into view
 
 - On `/lines/Red`, buttons 44, 55, 66 and 77 of 154 (values "37.0 min", "281 s", "36 s", "37.7 min",
-  trip-time cells) time out on `scrollIntoViewIfNeeded` at both widths: present in the DOM but not
-  visible or reachable (probably inside the scroll regions of finding 2 or a hidden duplicate).
-  Not root-caused.
+  trip-time cells) time out on `scrollIntoViewIfNeeded` at both widths.
+- **Root cause (2 Dec, read-only on the live page):** not a defect. The page renders both windows and the
+  24 h / 7 d radios hide the one not chosen (`.win-7` or `.win-24` is `display:none`). My script counted
+  the buttons of both windows; the ones it could not scroll to are the 7-day copies (`getBoundingClientRect`
+  is 0 x 0 and every hidden button has `.win-7` as an ancestor: 33 hidden on load, none outside the 7-day
+  panel; with `#7d` chosen the 37 hidden are all in `.win-24`). Every button is reachable in the window
+  that shows it, and a hidden one is out of the tab order. Fix: a Playwright check that each metric
+  button is visible in exactly one window (`e2e/polish.spec.ts`); no site change.
 
 ## Number cross-check (site vs API, same export `20:25:47Z`, as of 15:00 ET)
 
@@ -257,7 +262,6 @@ progress, accessibility coverage, "all N service hours"), 2 and 3 (phone tables 
 nav), 4 (loading is a status region), 5 (incidents grouped by day, heading is line and direction),
 6 (names once, trunk once), 7 (slow zones match by station name: the real cause was platform ids that
 differ by direction), 8 and 9 (quarantine reasons, notes), 10 (forecast note), 11 (unknown station
-message), 12 (`#7d`), 13 (sitemap), 14 (titles, 404). Not done: 15 (HTML weight), 17 (popover buttons
-that cannot be scrolled to, not root-caused), the 04:00 checks question above. New cause found for the
+message), 12 (`#7d`), 13 (sitemap), 14 (titles, 404). Not done: 15 (HTML weight). 17 was root-caused afterwards: hidden 7-day copies, not a defect (see its entry). The 04:00 checks question is open here. New cause found for the
 5xx of the review (INCIDENTS, 1 Dec 21:06Z): page regenerations in parallel, saturated reservation,
 cold starts, and failed renders cached.
