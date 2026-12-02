@@ -1087,3 +1087,142 @@ with the next validation run; if most of it is trips that did not run, change th
 the objective to be missed every weekday and the alarm threshold (60 %) to stay the only useful signal.
 Limits of this measurement: ten days, of which five weekdays, one holiday, and four on the one-poll
 cadence; one production copy; no ground truth for the never-seen trips.
+
+## Never-seen trips against MBTA LAMP, 22 Nov to 1 Dec 2026 (measured 2 Dec)
+
+**Question.** The section above found 10.8 % of scheduled trip stops belong to trips with no reconstructed
+row at all (25.4 % on Red) and could not say how much of that is trips the MBTA did not run. This splits
+it, using LAMP's record of trips that ran, and recomputes arrival coverage on "trips that ran".
+
+**Access and licence.** LAMP "subway on-time performance" daily Parquet, the same source, licence
+(MassDOT Developers License: redistribution allowed with MassDOT acknowledged) and read-only plain HTTPS
+download as in [VALIDATION](VALIDATION.md); nothing from LAMP is committed. All ten files (22 Nov to 1 Dec)
+exist at `performancedata.mbta.com/lamp/subway-on-time-performance-v1/`; the 1 Dec file was published
+2 Dec 22:42 UTC, after the day ended, so every day is complete. The local 26 Nov copy from the 26 Nov
+validation run was the partial file and was re-downloaded (1,259,663 bytes, as published). LAMP's schema:
+`trip_id`, `service_date` (YYYYMMDD), `route_id` / `branch_route_id`, `direction_id`, `start_time` (seconds),
+`stop_timestamp`, `move_timestamp`. **Data provided by the Massachusetts Department of Transportation
+(MassDOT) and the MBTA; this project is not affiliated with either.**
+
+**Method.** Our side is the 10-day read-only production copy of the section above, same hours (hours
+with a data outage left out), same definition: a scheduled trip with no row in `fct_reconstructed_arrivals`
+and no vehicle exclusion. That is 2,629 trips and 45,038 trip stops, 10.76 % of the 418,442 scheduled stops
+in the window, the 10.8 % above. Each is placed in one class, in this order:
+
+- **(b) ran, we never captured it:** LAMP has the same service date and `trip_id` with a stop or move
+  timestamp.
+- **(c) ran under a different trip id:** not (b), and LAMP has one `ADDED-…` trip on the same date, line and
+  direction whose `start_time` is within 120 s of ours, matched one to one (1,163 of 1,480 at 0 s; the
+  rest within 120 s).
+- **(a) LAMP has no record:** neither. No LAMP row with the trip's id at all, and no partner.
+
+| Class | Trips | Trip stops | Share of never-seen stops | Share of all scheduled stops |
+| --- | --- | --- | --- | --- |
+| (a) LAMP has no record (likely did not run) | 1,060 | 19,366 | 43.0 % | 4.6 % |
+| (b) ran, we never captured it | 89 | 1,295 | 2.9 % | 0.3 % |
+| (c) ran under a different trip id | 1,480 | 24,377 | 54.1 % | 5.8 % |
+| Total | 2,629 | 45,038 | 100 % | 10.8 % |
+
+Trip counts are per service date; the stop count is the figure that matches the coverage section.
+
+**By line (trip stops).**
+
+| Line | Never seen | (a) | (b) | (c) | Trips (a / b / c) |
+| --- | --- | --- | --- | --- | --- |
+| Red | 17,337 | 5,052 | 453 | 11,832 | 307 / 26 / 821 |
+| Green-B | 5,492 | 3,362 | 23 | 2,107 | 147 / 1 / 91 |
+| Orange | 5,020 | 900 | 180 | 3,940 | 45 / 9 / 197 |
+| Green-D | 4,844 | 2,811 | 50 | 1,983 | 117 / 2 / 81 |
+| Green-C | 4,127 | 2,473 | 38 | 1,616 | 131 / 2 / 85 |
+| Blue | 3,889 | 1,795 | 414 | 1,680 | 152 / 36 / 141 |
+| Green-E | 3,844 | 2,605 | 100 | 1,139 | 115 / 8 / 54 |
+| Mattapan | 485 | 368 | 37 | 80 | 46 / 5 / 10 |
+
+**By day (trip stops).**
+
+| Service date | Never seen | (a) | (b) | (c) |
+| --- | --- | --- | --- | --- |
+| 22 Nov | 3,952 | 764 | 20 | 3,168 |
+| 23 Nov | 6,695 | 2,601 | 338 | 3,756 |
+| 24 Nov | 3,965 | 2,232 | 120 | 1,613 |
+| 25 Nov | 5,525 | 2,233 | 266 | 3,026 |
+| 26 Nov | 1,831 | 774 | 37 | 1,020 |
+| 27 Nov | 4,922 | 2,128 | 100 | 2,694 |
+| 28 Nov | 3,227 | 2,062 | 0 | 1,165 |
+| 29 Nov | 3,075 | 1,751 | 84 | 1,240 |
+| 30 Nov | 6,406 | 2,644 | 128 | 3,634 |
+| 1 Dec | 5,440 | 2,177 | 202 | 3,061 |
+
+**Examples.** (a) Red 22 Nov: trips 81027459 (11:54), 81027460 (12:07), 81027461 (12:20), 81027462 (12:33), all
+5 stops or fewer in the window; Green-E 77658455 (22 Nov 13:36); LAMP has no row with those ids. (b) Green-D
+77658263 (29 Nov 20:55, 25 stops) and Green-E 77745214 (25 Nov 23:56, 25 stops): full trips LAMP timed.
+(c) Red 22 Nov: 81027572 (11:42) ran as `ADDED-1585098399`, 81027573 (11:51) as `ADDED-1585098427`;
+Orange 79808174 (22 Nov) as `ADDED-1585100055`; Red 77871025 (30 Nov) as `ADDED-1585118987`.
+
+**What the raw feeds say (our own data, not LAMP).** Of the 1,480 (c) trips, 1,344 (91 %) have the matched
+`ADDED-…` id in our own vehicle positions. The vehicle was in the feed and in our capture, under an id that
+is not in the schedule, so the reconstruction had nothing to join it to: this is a matching gap in our
+pipeline, not missing data. Of the 89 (b) trips, 87 have their own id in our vehicle positions and 55 also the
+`ADDED` partner, so most of (b) was seen but not reconstructed (the vehicle positions did not reach a stop
+report); LAMP reached one. Of the 1,060 (a) trips, 904 have MBTA predictions in our `trip_updates` and 785 some
+vehicle position, yet LAMP has no timed stop for them. That is how a trip looks that the MBTA scheduled and
+predicted and then did not run (or ran without a reportable stop), which is the sense of "likely cancelled".
+
+**Coverage on "trips that ran".** Same hours and the classification basis of the section above (its usable
+share is within 0.3 points of the SLO's coverage). "Now" is the SLO's current denominator (all scheduled
+trip stops); "ran" removes the (a) trips' stops.
+
+| Window | Now | Ran (without (a)) | Seen trips only (without all never-seen) |
+| --- | --- | --- | --- |
+| All ten days | 76.8 % | **80.5 %** | 86.1 % |
+| 7 days, 25 Nov to 1 Dec (the SLO window) | 77.6 % | **81.4 %** | 86.6 % |
+| Weekdays (22-25, 27, 30 Nov and 1 Dec) | 75.1 % | 78.8 % | 85.3 % |
+| Weekend and holiday (26, 28, 29 Nov) | 81.6 % | 85.1 % | 88.1 % |
+
+By day, "ran": 22 Nov 72.6, 23 Nov 77.0, 24 Nov 82.3, 25 Nov 78.6, 26 Nov 84.9, 27 Nov 80.7, 28 Nov 85.4,
+29 Nov 85.0, 30 Nov 79.5, 1 Dec 77.8 %. By line, "ran" (now): Blue 91.3 (87.3), Orange 82.9 (81.8), Green-C
+83.0 (78.5), Green-B 82.4 (77.3), Green-E 82.3 (78.8), Mattapan 81.7 (79.9), Green-D 76.7 (73.1), **Red 69.4
+(64.2)**. On weekdays Red is 64.4 % ("ran") against 59.1 % now. **Is 80 % met?** On the seven-day
+window and the ten days pooled, yes (81.4 and 80.5 %), narrowly; on weekdays, no (78.8 %); on Red, no.
+
+**If the (c) matching were fixed (an estimate, not a measurement).** Counting the (c) trips at the usable
+rate of the trips seen on the same line and day would add about 20,500 usable stops: 85.7 % on the "ran"
+denominator and **81.7 % on the current denominator**. The assumption is optimistic (a trip carried under an
+added id may be seen less completely than a scheduled one), so read it as the size of the prize, not a
+forecast.
+
+**Limits.**
+1. LAMP is built from the same MBTA vehicle feed, so "LAMP has no record" is evidence that a trip did not
+   run, not proof. In 665 of the 1,060 (a) trips an unmatched `ADDED` LAMP trip on the same line and
+   direction starts within five minutes of the scheduled window; there are 11,828 `ADDED` trips with a stop
+   timestamp, so this is weak evidence, but it means (a) is an upper bound on the trips that did not run.
+   If all 665 (13,281 stops) had run, the "ran" figure for ten days falls from 80.5 % to 77.9 %, below 80 %,
+   so the 80.5 % is the most favourable reading.
+2. (c) is a time-and-line match, not an id match; 1,538 pairs are one to one, 1,480 are used, and 3 % are
+   not exact in start time (dt up to 120 s). The 91 % found in our own vehicle positions supports it.
+3. LAMP publishes about two days late (the 30 Nov file is dated 2 Dec 02:48 UTC), so a live objective on a
+   LAMP denominator would lag and be restated.
+4. Ten days, five weekdays; one production copy; the classification basis differs from the SLO's by
+   about 1.7 % of stops.
+
+**Recommendation (not applied): keep 80 %, on the current denominator, and fix the matching first.**
+1. **Do not restate the target at 75 %.** The 75 % figure would write down a fault of ours: 54 % of the
+   never-seen stops (5.8 % of all stops, 11,832 of them on Red) are trips that ran under `ADDED-…` ids our
+   reconstruction does not join. The estimate puts the current-denominator figure at about 82 % once they are
+   joined, above 80 % with margin, so 75 % is probably a target that is too low for a method that can reach 80.
+2. **Do not change the denominator in the live SLO yet.** "Trips that ran" is the cleaner definition and it
+   clears 80 % on the seven-day window (81.4 %), but today it rests on a dataset that lags two days, is not
+   independent of our feed, and removes at most 4.6 points we cannot show are cancellations (limit 1).
+   Publish it as a validation figure (monthly, with the LAMP cross-check in [VALIDATION](VALIDATION.md)),
+   not as the objective.
+3. **Next step, in order:** (i) join `ADDED-…` trips to the schedule in the reconstruction (same line,
+   direction and start time, as done here, with the vehicle's own trip start time, which the feed carries)
+   and re-measure; (ii) look at the 87 (b) trips that were in our vehicle positions but gave no row, a smaller
+   gap that LAMP closes; (iii) revisit the target only if the fixed figure still sits below 80 % on the
+   seven-day window. Until then, keep reporting the figure with its 80 % target as not met and this analysis
+   beside it, and keep the 60 % alarm.
+
+If the decision is to act now rather than after the fix, the order of preference is: change the denominator
+(81.4 % met, with caveat 1), then 75 %, then keeping 80 % unchanged (which would be missed every weekday).
+Scripts: `.local/cov/an5.py` to `an7.py` (git-ignored scratch, run on the production copy and the LAMP files
+in `.local/validation/lamp/`).
