@@ -16,13 +16,16 @@ type Info = {
   cov?: string;
   label?: string;
   value?: string;
+  /** The figure is withheld: the popover explains why instead of defining a value. */
+  withheld?: boolean;
+  why?: string;
 };
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function read(b: HTMLElement): Info {
   const d = b.dataset;
-  return { k: d.k ?? "generic", line: d.line, n: d.n, win: d.win, ex: d.ex, cov: d.cov, label: d.label, value: d.value };
+  return { k: d.k ?? "generic", line: d.line, n: d.n, win: d.win, ex: d.ex, cov: d.cov, label: d.label, value: d.value, withheld: d.withheld === "1", why: d.why };
 }
 
 const WINDOWS: Record<string, string> = { last_24h: "last 24 hours", last_7d: "last 7 days" };
@@ -112,25 +115,47 @@ export function MetricPopover({ provenance }: { provenance?: MetaProvenance }) {
             {info.label ?? def.label}
             {info.value ? <span className="ml-2 tabular-nums">{info.value}</span> : null}
           </h2>
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-muted">Meaning</dt>
-            <dd>{def.what}</dd>
-            <dt className="text-muted">Observations (n)</dt>
-            <dd>{info.n ?? "not given for this figure"}</dd>
-            <dt className="text-muted">Coverage</dt>
-            <dd data-testid="coverage-line">
+          <section aria-label="Meaning" className="mt-3">
+            <h3 className="text-sm font-semibold">Meaning</h3>
+            <p className="text-sm">{def.what}</p>
+          </section>
+          <section aria-label="How it is calculated" className="mt-3" data-testid="calc-section">
+            <h3 className="text-sm font-semibold">How it is calculated</h3>
+            <p className="text-sm">
+              From the <code>{def.table}</code> table, over the {info.win ? (WINDOWS[info.win] ?? info.win.replace(/^last_(\d+)h$/, "last $1 hours")) : "last 24 hours"}.{" "}
+              <a href={docUrl(`docs/METRICS.md#${def.anchor}`)}>Definition</a> · <a href={sqlUrl(def.table)}>SQL</a>
+            </p>
+          </section>
+          <section aria-label="Data" className="mt-3">
+            <h3 className="text-sm font-semibold">Data</h3>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-muted">Observations (n)</dt>
+              <dd>{info.n ?? "not given for this figure"}</dd>
+              <dt className="text-muted">Freshness</dt>
+              <dd data-testid="freshness-line">
+                <FreshnessLine exportedAt={provenance?.exported_at} />
+              </dd>
+              <dt className="text-muted">Window</dt>
+              <dd>{info.win ? (WINDOWS[info.win] ?? info.win.replace(/^last_(\d+)h$/, "last $1 hours")) : "last 24 hours"}</dd>
+              <dt className="text-muted">Left out</dt>
+              <dd>{info.ex ?? leftOutText(null)}</dd>
+            </dl>
+          </section>
+          <section aria-label="Coverage" className="mt-3">
+            <h3 className="text-sm font-semibold">Coverage</h3>
+            <p className="text-sm" data-testid="coverage-line">
               {info.cov ? `${Math.round(Number(info.cov))}%. ` : "Not applicable. "}
               <span className="text-muted">{def.denominator}</span>
-            </dd>
-            <dt className="text-muted">Freshness</dt>
-            <dd data-testid="freshness-line">
-              <FreshnessLine exportedAt={provenance?.exported_at} />
-            </dd>
-            <dt className="text-muted">Window</dt>
-            <dd>{info.win ? (WINDOWS[info.win] ?? info.win.replace(/^last_(\d+)h$/, "last $1 hours")) : "last 24 hours"}</dd>
-            <dt className="text-muted">Left out</dt>
-            <dd>{info.ex ?? leftOutText(null)}</dd>
-          </dl>
+            </p>
+          </section>
+          {info.withheld ? (
+            <section aria-label="Why withheld" className="mt-3" data-testid="why-withheld">
+              <h3 className="text-sm font-semibold">Why withheld</h3>
+              <p className="text-sm">
+                A figure is shown only when at least 50% of what could be observed was observed.{info.why ? ` This one: ${info.why}.` : ""}
+              </p>
+            </section>
+          ) : null}
           {note ? (
             <p className="mt-3 rounded border border-[#D5D9E0] bg-[#F4F5F7] p-3 text-sm">
               {note.text} <a href={docUrl(note.href)}>See the measurement</a>

@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MetricPopover } from "@/components/MetricPopover";
-import { Metric } from "@/components/trust";
+import { MeasuredButton, Metric } from "@/components/trust";
 
 // Renders whole pages: under load (prepush in a clean clone) a test can pass 5 s, so this suite
 // allows 15 s. Other suites keep the default timeout (vitest.config.ts).
@@ -170,15 +170,17 @@ describe("popover order, coverage denominator and lineage", () => {
     return { user, dialog: screen.getByRole("dialog") };
   };
 
-  it("orders meaning, n, coverage and freshness first; provenance and SQL after them", async () => {
+  it("orders meaning, calculation, data (n, freshness) and coverage first; provenance and SQL after them", async () => {
     const { dialog } = await open("within_band");
     const text = dialog.textContent ?? "";
     const at = (s: string) => text.indexOf(s);
     expect(at("Meaning")).toBeGreaterThan(-1);
     expect(at("Meaning")).toBeLessThan(at("Observations (n)"));
-    expect(at("Observations (n)")).toBeLessThan(at("Coverage"));
-    expect(at("Coverage")).toBeLessThan(at("Freshness"));
-    expect(at("Freshness")).toBeLessThan(at("Provenance and SQL"));
+    expect(at("Meaning")).toBeLessThan(at("How it is calculated"));
+    expect(at("How it is calculated")).toBeLessThan(at("Observations (n)"));
+    expect(at("Observations (n)")).toBeLessThan(at("Freshness"));
+    expect(at("Freshness")).toBeLessThan(at("Coverage"));
+    expect(at("Coverage")).toBeLessThan(at("Provenance and SQL"));
     expect(at("Provenance and SQL")).toBeLessThan(at("The SQL"));
     expect(at("The SQL")).toBeLessThan(at("Where this number comes from"));
   });
@@ -241,5 +243,23 @@ describe("popover order, coverage denominator and lineage", () => {
     mm(true);
     expect((await open("within_band")).dialog.querySelector('[data-testid="provenance-box"]')).toHaveAttribute("open");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("withheld figures explain themselves in the same sheet", () => {
+  it("a withheld card opens the sheet with a Why withheld section and no value", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <MeasuredButton cell={{ value: 61, coverage_pct: 35, withheld_reason: "coverage 35% is below 50%" }} unit="pct0" info={{ k: "within_band", line: "Red", n: 12 }} />
+        <MetricPopover />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Why this is withheld" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByTestId("why-withheld")).toHaveTextContent("at least 50%");
+    expect(within(dialog).getByTestId("why-withheld")).toHaveTextContent("coverage 35% is below 50%");
+    expect(dialog.textContent).not.toMatch(/61\s*%/);
+    expect(within(dialog).getByTestId("coverage-line")).toHaveTextContent("35%");
   });
 });

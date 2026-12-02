@@ -31,7 +31,7 @@ export function Metric({
   cell: Cell;
   unit: Unit;
   info?: MetricInfo;
-  size?: "md" | "lg";
+  size?: "md" | "lg" | "xl";
   /** A withheld value fills its container with the hatch block. */
   block?: boolean;
 }) {
@@ -54,7 +54,7 @@ export function Metric({
     <span className="inline-flex flex-col items-start gap-0.5" data-testid="metric">
       <button
         type="button"
-        className={`metric-btn tabular-nums ${size === "lg" ? "text-3xl font-extrabold" : "text-lg font-semibold"}`}
+        className={`metric-btn tabular-nums ${size === "xl" ? "text-4xl font-semibold leading-10 sm:text-5xl sm:leading-[3.25rem]" : size === "lg" ? "text-3xl font-extrabold" : "text-lg font-semibold"}`}
         data-k={info?.k ?? "generic"}
         data-line={info?.line}
         data-n={info?.n ?? undefined}
@@ -92,6 +92,53 @@ export function OwnMetric({ value, unit, info, size = "md" }: { value: number; u
       aria-haspopup="dialog"
     >
       {formatValue(value, unit)}
+    </button>
+  );
+}
+
+/**
+ * The same figure as `Metric` without being a control, for places where the surrounding element is
+ * already a link (a line card): the value in large type with its coverage, or the withheld block.
+ * The popover is then opened from a separate `MeasuredButton`, never from inside the link.
+ */
+export function MetricFigure({ cell, unit, block = false }: { cell: Cell; unit: Unit; block?: boolean }) {
+  const s = shown(cell);
+  if (s.kind === "unavailable") return <span className="flex min-w-0 flex-1 sm:block" data-testid="metric"><Unavailable block={block} /></span>;
+  if (s.kind !== "value") return <span className="flex min-w-0 flex-1 sm:block" data-testid="metric"><Withheld coverage={s.coverage} reason={s.reason} block={block} /></span>;
+  return (
+    <span className="inline-flex flex-col items-start gap-1" data-testid="metric">
+      <span className="font-display text-[2.25rem] font-bold leading-10 tabular-nums sm:text-5xl sm:leading-[3.25rem]" data-testid="figure">{formatValue(s.value, unit)}</span>
+      <CoverageBadge coverage={s.coverage} />
+    </span>
+  );
+}
+
+/**
+ * The popover control for a figure that is not itself a button (see MetricFigure). A shown value
+ * opens "How this was measured"; a withheld one opens the same sheet with its "Why withheld" section,
+ * so the reason is one press away on a card as well as in the hatched block.
+ */
+export function MeasuredButton({ cell, unit, info }: { cell: Cell; unit: Unit; info?: MetricInfo }) {
+  const s = shown(cell);
+  if (s.kind === "unavailable") return null;
+  const withheld = s.kind === "withheld";
+  return (
+    <button
+      type="button"
+      className="metric-btn tap text-sm"
+      data-k={info?.k ?? "generic"}
+      data-line={info?.line}
+      data-n={info?.n ?? undefined}
+      data-win={info?.window}
+      data-ex={info?.excluded}
+      data-cov={s.coverage ?? undefined}
+      data-label={info?.label}
+      data-value={s.kind === "value" ? formatValue(s.value, unit) : undefined}
+      data-withheld={withheld ? "1" : undefined}
+      data-why={withheld ? (s.reason ?? undefined) : undefined}
+      aria-haspopup="dialog"
+    >
+      {withheld ? "Why this is withheld" : "How this was measured"}
     </button>
   );
 }
