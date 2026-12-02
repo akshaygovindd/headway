@@ -701,7 +701,7 @@ evaluated. A check's worst status over the window is `fail`, `warn` or `ok`. "N 
 the number of distinct checks whose worst status is `fail` (N) or `warn` (M), not a count of check-hours.
 
 ### How the site shows them
-- **Coverage glyph:** a five-segment meter and "N% cov." under every number. 70% and over is shown, 50 to
+- **Coverage glyph:** a five-segment meter and "N% of trips observed" under every number ("N% cov." only in dense tables, where the page carries the key "cov. = coverage: the share of scheduled trips Headway observed"). 70% and over is shown, 50 to
   under 70 is shown as partial (amber dot and the word), under 50 is withheld.
 - **Spacing colours** (even, some bunching, bunched or gaps) apply to segment health only; they are not line
   colours. Withheld segments are hatched, data-outage hours are hatched darker, and a disrupted stretch is
@@ -709,6 +709,8 @@ the number of distinct checks whose worst status is `fail` (N) or `warn` (M), no
 - **Capture and checks** on the trust strip count Headway's own runs: captures is `1 - missed_runs / expected_runs`
   over the last 24 hourly heartbeat rows; checks are the data-quality checks of `/v1/pipeline/checks` over the
   last 24 hours (distinct checks failing or warning, see above).
+- **Clocks.** "Data to HH:MM ET" is the last hour inside the figures (`metrics_as_of`); "Exported HH:MM ET" is when Headway published them (`exported_at`); "Updated N min ago" in the header is the age of the export. A key on the home and line pages says so.
+- **Direction.** A page never says "Direction 0/1": it names the end of the line the trains run to ("toward Forest Hills", `web/src/lib/direction.ts`, held against the published segments by a test).
 - **Prediction error** below the 20 s timing floor of the reconstruction is shown as "~20 s", and the
   popover of that figure says "Below our ±20 s timing precision; the measured median was N s" with the
   API's own median (display rounding to one decimal only).

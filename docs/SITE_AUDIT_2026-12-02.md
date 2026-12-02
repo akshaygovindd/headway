@@ -55,6 +55,13 @@ keyboard-focusable scroll regions (charts and tables). Per page (1440):
 | forecast | 135 | 135 | 0 | 0 |
 | how we measure / data / about / 404 | 25 / 78 / 15 / 13 | all | 0 | 0 |
 
+## Resolutions (clarity pass, 2 Dec 2026)
+
+Done in `web/` (commits after 3820a14; tests: `test/clarity.test.tsx`, `test/pipeline-links.test.tsx`, `test/direction.test.ts`, `e2e/console.spec.ts` stays green; before/after screenshots in `.local/clarity/`):
+A1 toggle focus ring (blue, 3 px, offset); A2 "Download metadata (.txt)" under "Data for this page"; A3 Marey titled by the path's terminus and the other direction in a disclosure from the existing API rows; A4 note on open incidents that the sentence is rewritten every three hours (the cause is a stale stored summary, not the header); A5 footer links About, Slow zones, Elevators; A6 same-station message; A7 pill closes on an outside click; A8 skip link focuses `main`; A9 shared trunk drawn once, "not enough data" in words; A10 separators in the day heading and a neutral "Still open" chip; A11 SLO cards link `docs/SLO.md`; A12 "Lines" goes to `/#lines`; A13 24 px standalone links; A14 unique link names; A15 forecast baselines once per line and "baselines only, no model yet"; A16 slow-zones wording; A19 "24 hours / 7 days"; A20 SLO notes with a link to the coverage analysis; U1-U7, C4 (plain line under the diagram title, legend above the bars with "Bunched / Gap", coverage in words, one name for the withheld state, caption on spacing vs on-time, headway defined, glossary on /how-we-measure, "~20 s" note at first use and in the tile, Marey legend in plain words, the three-clocks key, toward instead of Direction 0/1 including the incidents CSV `toward` column); V1-V3, V5, V7-V9.
+
+Not done: A17 (duplicate segment buttons on the phone: page weight); A18 (misread in this audit: the collapsed "How Headway works" holds the explanation paragraph and its label is right; the neighbouring heading "Our data, not the trains" was renamed "How healthy is Headway's own data?" instead); V4 (phone home length); V6 (phone Marey axis); V10 (not reproduced: cards in a row have equal heights); C1 (one percent rule), C2 (one line-name function), C5 (one date format), C6 (popovers on slow-zone figures): each needs a site-wide pass.
+
 ## 1. Interactive elements: does each do what its label says
 
 ### 1.1 Element by element

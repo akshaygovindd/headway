@@ -122,18 +122,21 @@ test("the Accuracy link leads to the accuracy section with one #accuracy, howeve
 });
 
 // Audit V1/V3: the network and its key are on the first laptop screen, not below an empty hero.
-test("at 1440 x 800 the legend and the first lines of the network are visible without scrolling", async ({ page }) => {
+test("at 1440 x 800 the legend and the first five lines of the network are visible without scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto("/", { waitUntil: "networkidle" });
   const h1 = (await page.getByTestId("hero").boundingBox())!;
   const main = (await page.locator("main").boundingBox())!;
   expect(h1.y - main.y, "space between the top of the page body and the headline").toBeLessThanOrEqual(40);
+  // the mock data is days old, so the stale-data notice sits above the page here; the live site has none when fresh
+  const notice = await page.getByTestId("stale-banner").boundingBox().catch(() => null);
+  const offset = notice?.height ?? 0;
   const legend = (await page.getByTestId("legend-terms").boundingBox())!;
-  expect(legend.y + legend.height).toBeLessThanOrEqual(800);
+  expect(legend.y + legend.height - offset).toBeLessThanOrEqual(800);
   const rows = page.getByTestId("network-row");
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     const b = (await rows.nth(i).boundingBox())!;
-    expect(b.y + b.height, `network row ${i}`).toBeLessThanOrEqual(800);
+    expect(b.y + b.height - offset, `network row ${i}`).toBeLessThanOrEqual(800);
   }
 });
 

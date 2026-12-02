@@ -89,7 +89,7 @@ export default async function Home() {
   return (
     <div className="grid gap-12 max-sm:gap-8">
       <section aria-labelledby="hero-h">
-        <h1 id="hero-h" data-testid="hero" className="max-w-5xl text-[2rem] font-bold leading-9 sm:text-[2.75rem] sm:leading-[3rem]">
+        <h1 id="hero-h" data-testid="hero" className="text-[2rem] font-bold leading-9 sm:text-[2.75rem] sm:leading-[3rem]">
           Boston subway service, measured from public feeds.
         </h1>
         <p className="mt-3 max-w-[45rem] text-base leading-7 text-muted sm:text-lg sm:leading-7" data-testid="subhead">
@@ -98,10 +98,8 @@ export default async function Home() {
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
           <LinesPill count={reportable.count} total={reportable.total} left={reportable.left.map((l) => l.text)} />
           <Link href="/how-we-measure" className="tap text-sm font-medium">How we measure →</Link>
+          <span className="text-xs text-muted lg:ml-auto" data-testid="builder">Built by Akshay Govind · data engineering &amp; analytics engineering</span>
         </div>
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-4 text-xs text-muted" data-testid="builder">
-          <span>Built by Akshay Govind · data engineering &amp; analytics engineering</span>
-        </p>
       </section>
 
       <section aria-labelledby="network-h">
@@ -109,11 +107,11 @@ export default async function Home() {
         <p className="mt-1 text-sm text-muted" data-testid="network-plain">
           Evenly spaced means trains arrive about when the timetable says, with similar gaps between them. Each bar is the stretch between two stations, over the last 24 hours.
         </p>
-        <div className="mb-5"><ClockKey dataTo={time} exported={hhmmET(exportedAt)} /></div>
-        <div className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]">
+        <div className="mt-4 rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]">
           <RampLegend className="mb-5" />
           <NetworkInteractive lines={netLines} dataTime={time} />
         </div>
+        <div className="mt-3"><ClockKey dataTo={time} exported={hhmmET(exportedAt)} /></div>
       </section>
 
       <section id="lines" aria-labelledby="cards-h">
