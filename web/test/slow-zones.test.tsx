@@ -15,7 +15,7 @@ const page = async () => {
 };
 
 /** Serve the fixtures, but the slow-zones body comes from `slow(body)`. */
-function stubSlowZones(slow: (body: ReturnType<typeof load>) => void) {
+function stubSlowZones(slow: (body: ReturnType<typeof load>) => void, days: number | null = 12) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string | URL | Request) => {
@@ -26,6 +26,8 @@ function stubSlowZones(slow: (body: ReturnType<typeof load>) => void) {
         return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
       }
       const { status, body } = respond(url.pathname, url.search);
+      // The fixture's SLO rows hold 5 days of history; `days` sets what the rollups hold (null leaves the fixture).
+      if (url.pathname === "/v1/slo" && days != null) for (const s of (body as { data: { slos: { days_covered: number }[] } }).data.slos) s.days_covered = days;
       return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
     }),
   );
@@ -152,5 +154,35 @@ describe("/slow-zones when nothing is slow", () => {
     expect(screen.getByTestId("no-slow")).toBeInTheDocument();
     expect(screen.getByTestId("no-comparison").textContent).toMatch(/No comparison yet/);
     expect(screen.queryAllByTestId("slow-line")).toHaveLength(0);
+  });
+});
+
+describe("/slow-zones when it cannot yet flag anything", () => {
+  const withheldRow = (body: ReturnType<typeof load>) => {
+    body.data.segments = [{ ...body.data.segments[0], observed_s: null, excess_s: null, excess_pct: null, share_slow_pct: null, severity: null, coverage_pct: 43.1, withheld_reason: "coverage 43.1% is below 50%" }];
+    body.data.comparison = [];
+    body.data.counts = { matched: 0, observed_only: 0, listed_only: 0, listed_unmapped: 0 };
+  };
+  it("says how many days there are and how many it needs when history is shorter than the normal", async () => {
+    stubSlowZones((body) => {
+      body.data.segments = [];
+      body.data.comparison = [];
+      body.data.counts = { matched: 0, observed_only: 0, listed_only: 0, listed_unmapped: 0 };
+    }, 5);
+    await page();
+    const box = screen.getByTestId("slow-not-enough");
+    expect(box).toHaveTextContent("Not enough history to flag stretches yet");
+    expect(box).toHaveTextContent("5 days of history; flagging a slow stretch needs 7");
+    expect(screen.queryByTestId("count-observed_only")).toBeNull();
+    expect(screen.queryAllByTestId("slow-line")).toHaveLength(0);
+  });
+  it("shows one state, not a flagged-looking row with a hatched figure beside a count of zero", async () => {
+    stubSlowZones(withheldRow, 12);
+    await page();
+    const box = screen.getByTestId("slow-not-enough");
+    expect(box).toHaveTextContent("1 stretch looked slow but was withheld");
+    expect(box).toHaveTextContent("12 days of data");
+    expect(screen.queryByTestId("count-observed_only")).toBeNull();
+    expect(document.querySelector('[data-testid="withheld"]')).toBeNull();
   });
 });

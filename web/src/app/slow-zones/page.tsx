@@ -7,7 +7,8 @@ import { lineName } from "@/lib/lines";
 import { LINES } from "@/lib/map";
 import { pageMeta } from "@/lib/site";
 import { segmentsOf } from "@/lib/site-data";
-import type { SlowZoneStatus, SlowZonesData } from "@/lib/types";
+import type { SlowZoneStatus, SlowZonesData, SloData } from "@/lib/types";
+import { slowZonesState } from "@/lib/slow-zones-state";
 
 export const revalidate = 300;
 export const metadata: Metadata = pageMeta(
@@ -19,9 +20,12 @@ export const metadata: Metadata = pageMeta(
 const ORDER: SlowZoneStatus[] = ["matched", "observed_only", "listed_only", "listed_unmapped"];
 
 export default async function SlowZonesPage() {
-  const r = await getApi<SlowZonesData>("/slow-zones?window=last_7d");
+  const [r, slo] = await Promise.all([getApi<SlowZonesData>("/slow-zones?window=last_7d"), getApi<SloData>("/slo")]);
   const d = r.ok ? r.body.data : null;
   const captured = d?.official.status === "captured";
+  // The days of history the rollups hold: the longest window's days of events, the same figure the pipeline page shows.
+  const historyDays = slo.ok ? Math.max(0, ...slo.body.data.slos.filter((s) => s.window === "last_30d").map((s) => s.days_covered)) : null;
+  const state = d ? slowZonesState(d.segments, historyDays) : null;
   const flaggedLines = d ? LINES.filter((l) => d.segments.some((s) => s.line === l)) : [];
   const diagrams = await Promise.all(flaggedLines.map(async (l) => ({ line: l, seg: await segmentsOf(l, "last_24h") })));
   return (
@@ -55,6 +59,18 @@ export default async function SlowZonesPage() {
             </div>
           </Card>
 
+          {state && !state.enough ? (
+            <section aria-labelledby="notenough-h" data-testid="slow-not-enough">
+              <h2 id="notenough-h" className="mb-2 text-xl">Not enough history to flag stretches yet</h2>
+              <div className="rounded-lg border border-line bg-card p-4">
+                <p>{state.headline}</p>
+                <p className="mt-2 text-sm text-muted">{state.detail}</p>
+              </div>
+            </section>
+          ) : null}
+
+          {state?.enough ? (
+          <>
           <section aria-labelledby="summary-h">
             <h2 id="summary-h" className="mb-2 text-xl">{captured ? "Seen in the data and on the official list" : "Slow in our data"}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Counts by status">
@@ -95,6 +111,9 @@ export default async function SlowZonesPage() {
               <p className="mt-2 text-sm text-muted">A segment is flagged when its typical time is at least 20% and 30 seconds over its own 7-day normal, on at least 15 trips, most of them slow. It can be a speed restriction, a recurring signal problem or a reconstruction error: it is a signal, not a cause.</p>
             </div>
           </section>
+
+          </>
+          ) : null}
 
           <section aria-labelledby="compare-h">
             <h2 id="compare-h" className="mb-2 text-xl">Compared with the official list</h2>
