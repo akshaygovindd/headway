@@ -1,3 +1,4 @@
+import { coverageKindOf } from "@/lib/coverage";
 import { formatValue, round, shown, TIMING_FLOOR_S, type Cell, type Unit } from "@/lib/map";
 import { CoverageBadge } from "./CoverageBadge";
 import { Unavailable, Withheld } from "./Withheld";
@@ -40,6 +41,7 @@ export function Metric({
 }) {
   const s = shown(cell);
   const short = size === "md" && !long;
+  const kind = coverageKindOf(info?.k);
   if (s.kind === "unavailable") {
     return (
       <span className={block ? "flex min-w-0 flex-1 sm:block" : "inline-flex"} data-testid="metric">
@@ -50,7 +52,7 @@ export function Metric({
   if (s.kind !== "value") {
     return (
       <span className={block ? "flex min-w-0 flex-1 sm:block" : "inline-flex"} data-testid="metric">
-        <Withheld coverage={s.coverage} reason={s.reason} block={block} short={short} />
+        <Withheld coverage={s.coverage} reason={s.reason} block={block} short={short} kind={kind} />
       </span>
     );
   }
@@ -72,7 +74,7 @@ export function Metric({
       >
         {formatValue(s.value, unit)}
       </button>
-      <CoverageBadge coverage={s.coverage} short={short} />
+      <CoverageBadge coverage={s.coverage} short={short} kind={kind} />
     </span>
   );
 }
@@ -106,14 +108,15 @@ export function OwnMetric({ value, unit, info, size = "md" }: { value: number; u
  * already a link (a line card): the value in large type with its coverage, or the withheld block.
  * The popover is then opened from a separate `MeasuredButton`, never from inside the link.
  */
-export function MetricFigure({ cell, unit, block = false }: { cell: Cell; unit: Unit; block?: boolean }) {
+export function MetricFigure({ cell, unit, block = false, k }: { cell: Cell; unit: Unit; block?: boolean; k?: string }) {
   const s = shown(cell);
+  const kind = coverageKindOf(k);
   if (s.kind === "unavailable") return <span className="flex min-w-0 flex-1 sm:block" data-testid="metric"><Unavailable block={block} /></span>;
-  if (s.kind !== "value") return <span className="flex min-w-0 flex-1 sm:block" data-testid="metric"><Withheld coverage={s.coverage} reason={s.reason} block={block} /></span>;
+  if (s.kind !== "value") return <span className="flex min-w-0 flex-1 sm:block" data-testid="metric"><Withheld coverage={s.coverage} reason={s.reason} block={block} kind={kind} /></span>;
   return (
     <span className="inline-flex flex-col items-start gap-1" data-testid="metric">
       <span className="font-display text-[2.25rem] font-bold leading-10 tabular-nums sm:text-5xl sm:leading-[3.25rem]" data-testid="figure">{formatValue(s.value, unit)}</span>
-      <CoverageBadge coverage={s.coverage} />
+      <CoverageBadge coverage={s.coverage} kind={kind} />
     </span>
   );
 }

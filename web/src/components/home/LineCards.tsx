@@ -29,7 +29,7 @@ export function LineCards({ cards }: { cards: { stat: LineStat; chips: CardChips
                 </h3>
               </div>
               <p className="text-sm text-muted">{stat.label}</p>
-              <div className="max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 max-sm:self-center"><MetricFigure cell={stat.cell} unit="pct0" block /></div>
+              <div className="max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 max-sm:self-center"><MetricFigure cell={stat.cell} unit="pct0" block k={stat.k} /></div>
               <div className="flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden max-sm:col-span-2">
                 {chips.disrupted ? <DisruptionChip open label={disruptionLabel(chips.header, false).text} /> : null}
                 {chips.skipped ? <StopsSkippedChip /> : null}

@@ -28,3 +28,25 @@ describe("coverage states", () => {
     expect(covText(null, true)).toBe("cov. unknown");
   });
 });
+
+import { COVERAGE_KINDS, coverageKindOf } from "@/lib/coverage";
+import { DEFINITIONS } from "@/lib/definitions";
+
+describe("coverage names what it counts", () => {
+  it("says gaps, arrivals, trips or service hours, never one unexplained 'trips' for all", () => {
+    expect(covText(59, false, "gaps")).toBe("59% of gaps observed");
+    expect(covText(76, false, "arrivals")).toBe("76% of arrivals observed");
+    expect(covText(43, false, "trips")).toBe("43% of trips observed");
+    expect(covText(80, false, "hours")).toBe("80% of service hours observed");
+    expect(covText(59, true, "gaps")).toBe("59% cov."); // dense tables keep the key
+  });
+  it("maps every metric of the definitions to a kind that has a definition", () => {
+    expect(coverageKindOf("within_band")).toBe("gaps");
+    expect(coverageKindOf("on_time")).toBe("arrivals");
+    expect(coverageKindOf("accuracy")).toBe("arrivals");
+    expect(coverageKindOf("trip_time")).toBe("trips");
+    expect(coverageKindOf("slow_segment")).toBe("trips");
+    expect(coverageKindOf("outage_hours")).toBe("hours");
+    for (const k of Object.keys(DEFINITIONS)) expect(COVERAGE_KINDS[coverageKindOf(k)].counts.length).toBeGreaterThan(20);
+  });
+});

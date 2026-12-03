@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 import { Card, ErrorState, PageHeader } from "@/components/ui";
 import { getApi } from "@/lib/api";
+import { COVERAGE_KINDS } from "@/lib/coverage";
 import { docUrl } from "@/lib/definitions";
 import { methodologyUrl } from "@/lib/map";
 import type { MetricDef } from "@/lib/types";
@@ -24,9 +25,22 @@ export default async function HowWeMeasure() {
             <dt className="font-semibold">Evenly spaced</dt><dd>The gap is close to what the timetable plans (between half and one and a half times as long).</dd>
             <dt className="font-semibold">Bunched</dt><dd>Two trains arrive almost together, so the gap is much shorter than planned.</dd>
             <dt className="font-semibold">Gap</dt><dd>A long wait: the gap is much longer than planned.</dd>
-            <dt className="font-semibold">Coverage</dt><dd>The share of scheduled trips Headway could observe in the period (&ldquo;86% of trips observed&rdquo;).</dd>
+            <dt className="font-semibold">Coverage</dt><dd>How much of what the timetable plans Headway could observe. It counts different things for different figures (gaps, arrivals, trips, service hours), so each figure names what it counts; the definitions are just below.</dd>
             <dt className="font-semibold">Not enough data</dt><dd>Under half of the trips were observed, so the figure is withheld rather than guessed.</dd>
             <dt className="font-semibold">~20 s</dt><dd>20 seconds or better: Headway&rsquo;s own timing cannot resolve smaller prediction errors.</dd>
+          </dl>
+        </Card>
+        <Card title="What each coverage counts">
+          <p className="text-sm text-muted">
+            One line can show several coverage figures at once (&ldquo;59% of gaps observed&rdquo; on its spacing, &ldquo;76% of arrivals observed&rdquo; for the arrival objective, &ldquo;43% of trips observed&rdquo; on a slow stretch). They are not the same number: each divides a different thing by what the timetable plans.
+          </p>
+          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-[10rem_1fr]" data-testid="coverage-kinds" id="coverage">
+            {Object.entries(COVERAGE_KINDS).map(([kind, c]) => (
+              <div key={kind} className="contents" data-kind={kind}>
+                <dt className="font-semibold">{c.label}<span className="block text-xs font-normal text-muted">&ldquo;N% of {c.noun} observed&rdquo;</span></dt>
+                <dd>{c.counts} <span className="text-muted">Shown on: {c.shown}</span></dd>
+              </div>
+            ))}
           </dl>
         </Card>
         <Card title="The coverage rule">
@@ -36,7 +50,7 @@ export default async function HowWeMeasure() {
               : "A value from a row whose coverage is under 50% is withheld: shown as not enough data, with the coverage next to it."}
           </p>
           <p className="mt-2 text-sm text-muted">
-            Coverage is the share of scheduled trips Headway could observe in the period.
+            Whichever kind a figure uses, under 50% it is withheld, and 50 to 70% is shown marked partial.
           </p>
         </Card>
         <Card title="What is verified">

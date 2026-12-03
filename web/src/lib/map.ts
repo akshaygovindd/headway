@@ -105,8 +105,9 @@ export function coverageText(coverage: number | null | undefined): string {
   return coverage == null ? "coverage unknown" : `coverage ${formatNumber(coverage, 1)}%`;
 }
 
-export function withheldText(coverage: number | null | undefined, short = false): string {
-  const c = coverage == null ? (short ? "cov. unknown" : "coverage unknown") : short ? `${Math.round(coverage)}% cov.` : `${Math.round(coverage)}% of trips observed`;
+/** `noun` is what the coverage counts ("gaps", "arrivals", "trips", "service hours"); see lib/coverage.ts. */
+export function withheldText(coverage: number | null | undefined, short = false, noun = "trips"): string {
+  const c = coverage == null ? (short ? "cov. unknown" : "coverage unknown") : short ? `${Math.round(coverage)}% cov.` : `${Math.round(coverage)}% of ${noun} observed`;
   return `Not enough data \u00b7 ${c}`;
 }
 

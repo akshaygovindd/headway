@@ -43,7 +43,7 @@ export function windowOf(s: Seg): SegWindow {
     state: s.state,
     stateWord: STATE_LABEL[s.state],
     value: s.state === "withheld" || r.pct_within_band == null ? null : `${Math.round(r.pct_within_band)}% of gaps within the band`,
-    coverage: covText(r.coverage_pct),
+    coverage: covText(r.coverage_pct, false, "gaps"),
     n: r.n_headways,
     disrupted: r.disrupted,
     why: r.withheld_reason,

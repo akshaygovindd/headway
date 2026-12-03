@@ -46,7 +46,7 @@ describe("line page", () => {
   it("shows Red as withheld with the disruption chip and dashed stretch data", async () => {
     await open("/lines/Red (withheld, shuttle)");
     const keys = within(screen.getAllByTestId("key-numbers")[0]!);
-    expect(keys.getAllByTestId("withheld")[0]).toHaveTextContent("Not enough data · 35% of trips observed");
+    expect(keys.getAllByTestId("withheld")[0]).toHaveTextContent("Not enough data · 35% of gaps observed");
     expect(screen.getByTestId("banner")).toHaveTextContent("Service disruption");
     expect(document.querySelectorAll('[data-testid="station-strip"] [data-state="withheld"]').length).toBeGreaterThan(10);
     expect(document.querySelectorAll('[data-testid="station-strip"] .band-disruption').length).toBeGreaterThan(0);
@@ -57,7 +57,7 @@ describe("line page", () => {
     const badges = within(screen.getAllByTestId("key-numbers")[0]!).getAllByTestId("coverage-badge");
     const pct = headwayRow("Orange").coverage_pct;
     expect(badges[0]).toHaveAttribute("data-state", coverageState(pct));
-    expect(badges[0]).toHaveTextContent(covText(pct));
+    expect(badges[0]).toHaveTextContent(covText(pct, false, "gaps"));
   });
 
   it("draws the Marey chart with annotations and a phone fallback", async () => {

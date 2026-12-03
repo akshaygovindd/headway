@@ -51,7 +51,7 @@ describe("home page, plain words", () => {
   it("uses words for coverage on the cards and the accuracy rows, not the abbreviation", async () => {
     await open("/");
     const cards = screen.getByRole("list", { name: "Lines" });
-    expect(cards.textContent).toMatch(/\d+% of trips observed/);
+    expect(cards.textContent).toMatch(/\d+% of (gaps|arrivals) observed/);
     expect(cards.textContent).not.toMatch(/% cov\./);
     expect(screen.getByRole("list", { name: "Prediction accuracy by line" }).textContent).not.toMatch(/% cov\./);
   });
@@ -77,8 +77,8 @@ describe("line page, plain words", () => {
 
   it("puts a key for cov. where the dense tables are, and words in the tiles", async () => {
     await open("/lines/Orange");
-    expect(within(screen.getByTestId("detail-trip")).getByTestId("cov-key")).toHaveTextContent("cov. = coverage: the share of scheduled trips Headway observed.");
-    expect(within(screen.getAllByTestId("key-numbers")[0]!).getAllByTestId("coverage-badge")[0]).toHaveTextContent("of trips observed");
+    expect(within(screen.getByTestId("detail-trip")).getByTestId("cov-key")).toHaveTextContent("cov. = coverage: the share of what the timetable plans that Headway observed");
+    expect(within(screen.getAllByTestId("key-numbers")[0]!).getAllByTestId("coverage-badge")[0]).toHaveTextContent("of gaps observed");
   });
 
   it("describes the Marey lines in plain words", async () => {
@@ -162,5 +162,21 @@ describe("the line figure and the stretch states are one measurement", () => {
     expect(note).toHaveTextContent("share of all its gaps");
     expect(note).toHaveTextContent("80% or more is evenly spaced, 60 to 79% some bunching, under 60% bunched or gaps");
     expect(note).toHaveTextContent("most of its stretches read as some bunching");
+  });
+});
+
+describe("one definitions block for coverage", () => {
+  it("how-we-measure defines each coverage a figure can name, and the home cards name theirs", async () => {
+    await open("/how-we-measure");
+    const block = screen.getByTestId("coverage-kinds");
+    for (const kind of ["gaps", "arrivals", "trips", "hours"]) expect(block.querySelector(`[data-kind="${kind}"]`)).not.toBeNull();
+    expect(block).toHaveTextContent("Spacing coverage");
+    expect(block).toHaveTextContent("80% arrival-coverage objective");
+    cleanup();
+    await open("/");
+    const cards = within(screen.getByRole("list", { name: "Lines" })).getAllByRole("listitem");
+    // Red, Orange and Blue are judged on spacing (gaps); Green and Mattapan on on-time arrivals.
+    expect(cards[1]!.textContent).toMatch(/\d+% of gaps observed/);
+    expect(cards[3]!.textContent).toMatch(/\d+% of arrivals observed/);
   });
 });

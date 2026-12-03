@@ -701,7 +701,7 @@ evaluated. A check's worst status over the window is `fail`, `warn` or `ok`. "N 
 the number of distinct checks whose worst status is `fail` (N) or `warn` (M), not a count of check-hours.
 
 ### How the site shows them
-- **Coverage glyph:** a five-segment meter and "N% of trips observed" under every number ("N% cov." only in dense tables, where the page carries the key "cov. = coverage: the share of scheduled trips Headway observed"). 70% and over is shown, 50 to
+- **Coverage glyph:** a five-segment meter and "N% of gaps | arrivals | trips | service hours observed" under every number, naming what that figure counts (spacing: gaps; on-time, deviation, accuracy, countdown: arrivals; trip time, budget, slow zones: trips; outage hours: service hours; defined once on /how-we-measure) ("N% cov." only in dense tables, where the page carries the key "cov. = coverage: the share of what the timetable plans that Headway observed"). 70% and over is shown, 50 to
   under 70 is shown as partial (amber dot and the word), under 50 is withheld.
 - **Spacing colours** (even, some bunching, bunched or gaps) apply to segment health only; they are not line
   colours. Withheld segments are hatched, data-outage hours are hatched darker, and a disrupted stretch is

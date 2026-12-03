@@ -50,7 +50,7 @@ describe("home page", () => {
     expect(cards.map((c) => within(c).getByRole("heading").textContent)).toEqual([
       "Red Line", "Orange Line", "Blue Line", "Green Line B", "Green Line C", "Green Line D", "Green Line E", "Mattapan Trolley",
     ]);
-    expect(within(cards[0]!).getByTestId("withheld")).toHaveTextContent("Not enough data · 35% of trips observed");
+    expect(within(cards[0]!).getByTestId("withheld")).toHaveTextContent("Not enough data · 35% of gaps observed");
     const chip = within(cards[0]!).getByTestId("disruption");
     expect(chip).toHaveTextContent("Service disruption: Shuttle buses replace Red Line trains between Broadway and North Quincy");
     expect(chip).toHaveAttribute("title", chip.textContent ?? "");
@@ -61,7 +61,7 @@ describe("home page", () => {
       const row = headwayRow(line);
       const badge = within(cards[i]!).getByTestId("coverage-badge");
       expect(badge).toHaveAttribute("data-state", coverageState(row.coverage_pct));
-      expect(badge).toHaveTextContent(covText(row.coverage_pct));
+      expect(badge).toHaveTextContent(covText(row.coverage_pct, false, "gaps"));
     }
     const blue = headwayRow("Blue");
     expect(within(cards[2]!).getByTestId("figure")).toHaveTextContent(`${Math.round(blue.pct_within_band)}%`);

@@ -14,7 +14,7 @@ export function segmentFill(state: SegmentState): string | undefined {
 export function segmentTitle(s: Seg): string {
   const r = s.row;
   const head = `${r.from_stop_name} to ${r.to_stop_name}: ${STATE_LABEL[s.state]}`;
-  const more = s.state === "withheld" ? `, ${covText(r.coverage_pct)}` : `, ${Math.round(r.pct_within_band ?? 0)}% within the band, ${covText(r.coverage_pct)}`;
+  const more = s.state === "withheld" ? `, ${covText(r.coverage_pct, false, "gaps")}` : `, ${Math.round(r.pct_within_band ?? 0)}% within the band, ${covText(r.coverage_pct, false, "gaps")}`;
   return head + more + (r.disrupted ? " (service disruption)" : "");
 }
 
