@@ -598,3 +598,32 @@ Format, one entry per drill, newest last:
 - **Detection:** `ReleaseWouldBlock` in the run summary (report mode exists to find this before enforcing).
 - **Guard:** `tests/unit/test_release_gate.py`: the 3 Dec case at `data_as_of` 06:50Z and 07:00Z, a missing
   quality row decided by the timetable, an unreadable timetable (never read as no service) and the Marey hour.
+
+## Arrival coverage alarm on 2 and 3 Dec: a midday Blue and Orange dip (3 Dec)
+
+- **Symptom:** `headway-arrival-coverage-low` (`ArrivalCoveragePct` under 70 for 3 hours) went to ALARM on
+  2 Dec at 13:29 ET and back to OK at 15:29 ET, then to ALARM on 3 Dec at **13:29:59 ET (18:29:59Z, not
+  13:29Z)** and was still in ALARM at 14:00 ET. The hourly values were 64.3, 62.9 and 60.8 for 11:00, 12:00 and
+  13:00 ET on 3 Dec (54.8 for 14:00), against 56.4 to 83.5 the day before.
+- **Which lines and hours (3 Dec, `agg_actual_deviation_hourly`):** the dip is **Blue** and **Orange**. Blue had
+  **no usable arrival at 10:00, 11:00 and 12:00 ET** (0 of 237, 222 and 219 scheduled trip stops), 54 % at 13:00
+  and 40 % at 09:00; Blue's morning peak was normal (97 to 99 %). Orange fell to 42, 30 and 42 % at 11:00 to
+  13:00 ET (80 % at 10:00). Red, Mattapan and Green stayed between 40 and 85 % (Red 40 % at 10:00, 57 to 73 %
+  after); Green-D 53 to 59 %.
+- **Capture health was fine:** `agg_capture_heartbeat_hourly` has 60 of 60 expected runs, 0 missed and a 0 minute
+  feed gap in every hour from 09:00 to 13:00 ET, and no hour is flagged `data_outage`. So the feed was being
+  captured; the arrivals were not reconstructed.
+- **MBTA alerts at the time:** none that explains it. Every Blue, Orange and Red alert in those hours is an
+  accessibility issue, an unknown or other effect (elevators, a station); none is a service disruption and none
+  excluded a trip stop (`n_stop_excluded` is 0). Only Green-C and Green-E carried a service disruption.
+  `agg_active_alerts` holds no delay data, so delays on the day are not visible there.
+- **Not a new regression of the transform:** the same Blue gap occurred at 11:00 ET on 1 Dec (0 of 222) and on
+  2 Dec (45 %), and Orange dips in the same hours every day (52 and 76 % at 11:00). It is the midday thinning
+  that the 77 % arrival coverage SLO already reports as not met, deeper today.
+- **Cause: not established.** Capture, alerts and the outage flags are ruled out; what the vehicle positions
+  looked like for Blue at 10:00 to 12:00 ET (a feed that carried no Blue positions, or positions that
+  reconstruction rejected) has not been read. Next step: read `int_vehicle_stop_events` for Blue on 3 Dec for
+  those hours on a production copy. Until then the alarm is recorded as real thin coverage, not as a fault of
+  a deploy: the first transform run on image `f88ea53` was the 18:20Z one, after the alarm's three bad hours
+  had passed (16:00 to 18:00Z).
+- **Detection:** the alarm worked as designed.

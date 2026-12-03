@@ -59,8 +59,19 @@ MIN_HANDCHECK_ROWS = 10
 HANDCHECK_KINDS = ("matched incident", "unmatched incident", "unmatched alert")
 FEATURES = ("rolling_median_30m", "rolling_median_60m", "headway_share", "alert", "skipped_share")
 # Alarm transitions since the R3 switch-on that are understood (same shape as acceptance_r2):
-# empty, so every alarm is unexplained until a commit adds its cause.
-KNOWN_CAUSES: dict[str, list[r2.Cause]] = {}
+# an alarm with no entry here is unexplained until a commit adds its cause.
+KNOWN_CAUSES: dict[str, list[r2.Cause]] = {
+    "headway-arrival-coverage-low": [
+        (
+            datetime(2026, 12, 3, 18, 0, tzinfo=UTC),
+            datetime(2026, 12, 4, 0, 0, tzinfo=UTC),
+            "midday thin coverage 3 Dec, 11:00-13:00 ET: Blue had no usable arrival 10:00-12:00 ET "
+            "and Orange 30-42 %; capture healthy (60/60 runs), no service-disruption alert on "
+            "either line; root cause not established (INCIDENTS.md: Arrival coverage alarm on "
+            "2 and 3 Dec)",
+        )
+    ]
+}
 WRITES = r"boto3|s3://|\b(insert|update|delete|drop|create|copy)\s+(into|table|from)\b"
 RANDOM_SPLIT = re.compile(
     r"train_test_split|ShuffleSplit|\bKFold\b|StratifiedKFold|shuffle\s*=\s*True|"
@@ -491,14 +502,15 @@ def x_r3_tables(now: datetime) -> Result:
     sys.path.insert(0, str(ROOT / "dbt"))
     from headway_transform.publish import R3_GOLD_TABLES
 
+    root = r1.gold_root(r1.base_url())
     missing = []
     for name in R3_GOLD_TABLES:
         try:
-            r1.fetch(f"{r1.base_url()}/gold/{name}.parquet")
+            r1.fetch(f"{root}/{name}.parquet")
         except OSError:
             missing.append(name)
     try:
-        exported = json.loads(r1.fetch(f"{r1.base_url()}/gold/manifest.json"))["exported_at"]
+        exported = json.loads(r1.fetch(f"{root}/manifest.json"))["exported_at"]
         age = (now - datetime.fromisoformat(exported.replace("Z", "+00:00"))).total_seconds() / 60
     except (OSError, KeyError, ValueError):
         return "FAIL", "gold manifest not readable"

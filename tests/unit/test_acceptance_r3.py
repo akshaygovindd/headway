@@ -131,3 +131,59 @@ def test_c6_is_manual_until_a_line_passes(monkeypatch: pytest.MonkeyPatch) -> No
     assert r3.c6([{"line": "Red", "gate_passed": False}])[0] == "MANUAL"
     # a line passed and the README does not state the result: not acceptable
     assert r3.c6([{"line": "Red", "gate_passed": True}])[0] == "FAIL"
+
+
+def _fake_gold(monkeypatch: pytest.MonkeyPatch, files: dict[str, bytes]) -> None:
+    def fetch(url: str) -> bytes:
+        if url not in files:
+            raise OSError(f"404 {url}")
+        return files[url]
+
+    monkeypatch.setattr(r3.r1, "fetch", fetch)
+    monkeypatch.setattr(r3.r1, "base_url", lambda: "https://d")
+
+
+def test_x3_reads_gold_through_the_release_pointer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The old root gold/ layout was last written on 1 Dec; the current release is what counts."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "dbt"))
+    from headway_transform.publish import R3_GOLD_TABLES
+
+    now = datetime(2026, 12, 3, 19, 0, tzinfo=UTC)
+    rel = "https://d/gold/releases/r1"
+    fresh = json.dumps({"exported_at": "2026-12-03T18:50:00Z"}).encode()
+    stale = json.dumps({"exported_at": "2026-12-01T14:27:00Z"}).encode()
+    files = {
+        "https://d/gold/current.json": json.dumps({"prefix": "releases/r1"}).encode(),
+        f"{rel}/manifest.json": fresh,
+        "https://d/gold/manifest.json": stale,  # the old layout, never rewritten
+        **{f"{rel}/{n}.parquet": b"x" for n in R3_GOLD_TABLES},
+    }
+    _fake_gold(monkeypatch, files)
+    state, detail = r3.x_r3_tables(now)
+    assert state == "PASS", detail
+    assert "10 min old" in detail
+
+
+def test_x3_still_fails_when_the_current_release_is_old(monkeypatch: pytest.MonkeyPatch) -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "dbt"))
+    from headway_transform.publish import R3_GOLD_TABLES
+
+    now = datetime(2026, 12, 3, 19, 0, tzinfo=UTC)
+    rel = "https://d/gold/releases/r1"
+    files = {
+        "https://d/gold/current.json": json.dumps({"prefix": "releases/r1"}).encode(),
+        f"{rel}/manifest.json": json.dumps({"exported_at": "2026-12-03T10:00:00Z"}).encode(),
+        **{f"{rel}/{n}.parquet": b"x" for n in R3_GOLD_TABLES},
+    }
+    _fake_gold(monkeypatch, files)
+    assert r3.x_r3_tables(now)[0] == "FAIL"
+
+
+def test_the_3_dec_coverage_alarm_is_explained_but_another_day_is_not() -> None:
+    on = datetime(2026, 12, 3, 18, 29, 59, tzinfo=UTC)
+    state, detail = r3.r2.judge_alarms([("headway-arrival-coverage-low", on)], r3.KNOWN_CAUSES)
+    assert state == "PASS", detail
+    later = datetime(2026, 12, 5, 18, 29, tzinfo=UTC)
+    assert (
+        r3.r2.judge_alarms([("headway-arrival-coverage-low", later)], r3.KNOWN_CAUSES)[0] == "FAIL"
+    )

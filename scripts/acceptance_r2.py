@@ -629,14 +629,15 @@ def r2_tables_fresh(now: datetime) -> Result:
     sys.path.insert(0, str(ROOT / "dbt"))
     from headway_transform.publish import R2_GOLD_TABLES
 
+    root = r1.gold_root(r1.base_url())
     missing = []
     for name in R2_GOLD_TABLES:
         try:
-            r1.fetch(f"{r1.base_url()}/gold/{name}.parquet")
+            r1.fetch(f"{root}/{name}.parquet")
         except OSError:
             missing.append(name)
     try:
-        exported = json.loads(r1.fetch(f"{r1.base_url()}/gold/manifest.json"))["exported_at"]
+        exported = json.loads(r1.fetch(f"{root}/manifest.json"))["exported_at"]
         age = (now - datetime.fromisoformat(exported.replace("Z", "+00:00"))).total_seconds() / 60
     except (OSError, KeyError, ValueError):
         return "FAIL", "gold manifest not readable"

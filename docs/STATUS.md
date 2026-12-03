@@ -50,6 +50,14 @@ level is not one of the five.
 | Elevator and escalator outages | `web:/accessibility`, `api:/v1/accessibility` | running in production | Release 4 table `agg_accessibility_outages` (248 rows on 3 Dec) | 2026-12-03 | [RUNBOOK](RUNBOOK.md#elevator-and-escalator-outages) |
 | Gold release model: validated releases behind a pointer, gate, rollback (ADR-027) |  | deployed | In production in **report mode** (`HEADWAY_RELEASE_GATE=report`): every run writes `gold/releases/<run_id>/`, runs the gate and switches the pointer whatever the gate says; 50 releases retained, the oldest from 1 Dec 15:27Z, and the API reports the pointer's `release_id`. Rehearsed on 30 Nov on a read-only copy of production under `docker --memory=3008m` (gate passed 5 of 5 runs, +1.5-2.0 s). The overnight release of 3 Dec 07:27Z had `release_would_block` true on an empty hour-scoped table; the cause was the rule judging the wrong hours ([INCIDENTS](INCIDENTS.md#release-gate-flagged-an-empty-forecast-in-a-no-service-hour-3-dec)); the first hour-scoped fix (`9e7e8b2`) has run since 2 Dec (image `5461e76`), the second (`617d83b`, forecast judged on its target hour, timetable read directly) was **deployed on 3 Dec at 13:00 ET** (image `f88ea53`; its first scheduled run is the 18:20Z one, so no release has been judged by it at the time of writing). Enforce mode is not switched on | 2026-12-03 | [DEPLOY](DEPLOY.md#switching-to-gold-releases-adr-027), [ADR-027](ARCHITECTURE_DECISIONS.md#adr-027-gold-is-published-as-validated-immutable-releases-behind-a-pointer) |
 
+## Release 3 soak
+
+The R3 soak clock **restarted at 2026-12-03 18:00Z** with that day's transform deploy (`f88ea53`, the release
+gate fix and the API and site changes). Acceptance items **C4 and C6 complete only after the first forecast gate
+pass, which cannot come before 2026-12-12** (the gate needs 21 days of history per line; on 1 Dec it stood at 4
+to 9). Until then they stay MANUAL, not PASS. The `headway-arrival-coverage-low` alarm on 3 Dec is explained in
+[INCIDENTS](INCIDENTS.md#arrival-coverage-alarm-on-2-and-3-dec-a-midday-blue-and-orange-dip-3-dec).
+
 ## Experimental
 
 Not part of what the project claims to have shown. The Release 3 rows are **switched on in production
