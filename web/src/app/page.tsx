@@ -111,6 +111,9 @@ export default async function Home() {
           <RampLegend className="mb-5" />
           <NetworkInteractive lines={netLines} dataTime={time} />
         </div>
+        <p className="mt-3 max-w-[45rem] text-sm text-muted" data-testid="line-vs-stretch">
+          A line&rsquo;s card figure is the share of all its gaps between trains that were evenly spaced (within 0.5 to 1.5 times the scheduled gap). Each stretch is coloured by its own share: 80% or more is evenly spaced, 60 to 79% some bunching, under 60% bunched or gaps. So a line can be partly evenly spaced, with only some of its gaps within the band, while most of its stretches read as some bunching.
+        </p>
         <div className="mt-3"><ClockKey dataTo={time} exported={hhmmET(exportedAt)} /></div>
       </section>
 

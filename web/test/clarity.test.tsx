@@ -139,3 +139,28 @@ describe("line page clocks", () => {
     expect(screen.getByTestId("clock-key")).toHaveTextContent("Updated in the header is how long ago that was");
   });
 });
+
+describe("the line figure and the stretch states are one measurement", () => {
+  // The card's figure (agg_headway_window) and the stretches (agg_headway_segment_window) come from the same
+  // headways with the same band. Pooled over the stretches, the share within the band must be the line's
+  // figure to within the headways of stretches withheld for low coverage (which only the line counts).
+  it.each(["Red", "Orange", "Blue"])("%s: the headway-weighted share over its stretches matches the card figure", async (line) => {
+    const { readFileSync } = await import("node:fs");
+    const read = (f: string) => JSON.parse(readFileSync(`${__dirname}/fixtures/real/${f}.json`, "utf8")).body;
+    const card = read(`lines__${line}__headways--window=last_24h`).data.headway_adherence.rows[0];
+    const segs = read(`lines__${line}__segments--window=last_24h`).data.rows as { pct_within_band: number | null; n_headways: number; withheld_reason: string | null }[];
+    const shown = segs.filter((r) => r.pct_within_band != null && r.n_headways > 0);
+    const n = shown.reduce((a, r) => a + r.n_headways, 0);
+    const pooled = shown.reduce((a, r) => a + r.pct_within_band! * r.n_headways, 0) / n;
+    expect(Math.abs(pooled - card.pct_within_band)).toBeLessThan(2.5);
+    expect(n).toBeLessThanOrEqual(card.n_observations); // the line counts the withheld stretches' headways too
+  });
+
+  it("the home page says why a line can be partly even while most stretches show bunching", async () => {
+    await open("/");
+    const note = screen.getByTestId("line-vs-stretch");
+    expect(note).toHaveTextContent("share of all its gaps");
+    expect(note).toHaveTextContent("80% or more is evenly spaced, 60 to 79% some bunching, under 60% bunched or gaps");
+    expect(note).toHaveTextContent("most of its stretches read as some bunching");
+  });
+});
