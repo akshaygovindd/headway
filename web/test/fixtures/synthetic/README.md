@@ -17,3 +17,4 @@ Add a synthetic file only for a state the real snapshot cannot produce; name it 
 does (`slug` in `web/scripts/mock-api.mjs`).
 - **A band with no trips observed**: `lines__Orange__trip-time*` (the real Orange trip time with its
   afternoon-peak band, direction 0, turned into no trips).
+- **Transform success missed over 30 days**: `slo` (the real SLO rows plus transform_success, 30 days not met, 7 days met), so the pipeline page renders its miss note under the axe e2e.

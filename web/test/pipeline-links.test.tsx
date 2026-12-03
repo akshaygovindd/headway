@@ -125,3 +125,11 @@ describe("the transform-success note on the pipeline page", () => {
     expect(screen.queryByTestId("transform-miss")).toBeNull();
   });
 });
+
+describe("the mock fixtures render the miss note", () => {
+  it("the default fixtures miss the 30-day transform objective, so the axe e2e sees the note and its links", async () => {
+    await open("/pipeline");
+    const box = screen.getByTestId("transform-miss");
+    expect(within(box).getAllByRole("link").length).toBe(3);
+  });
+});

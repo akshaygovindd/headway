@@ -24,6 +24,9 @@ describe("the longest gap in fresh data", () => {
     const rows = [{ ...hb("2026-11-24T17:00:00Z", 0), feed_gap_min: 7 }, hb("2026-11-24T18:00:00Z", 0)];
     expect(longestGapText(rows)).toBe("Longest gap in fresh data: 7 min at 12:00 ET");
   });
+  it("says there was no gap when the longest gap is zero", () => {
+    expect(longestGapText([hb("2026-11-24T17:00:00Z", 0), hb("2026-11-24T18:00:00Z", 0)])).toBe("No gap in fresh data in the last 24 hours");
+  });
   it("is absent without data", () => {
     expect(longestGapText([])).toBeNull();
   });

@@ -47,7 +47,7 @@ describe("home page", () => {
   it("says how often it refreshes, and names the longest gap in fresh data on the heartbeat", async () => {
     await home();
     expect(screen.getByTestId("how-it-works")).toHaveTextContent("rebuilds its numbers hourly");
-    expect(screen.getByTestId("longest-gap")).toHaveTextContent(/^Longest gap in fresh data: .+ ET/);
+    expect(screen.getByTestId("longest-gap")).toHaveTextContent(/^(Longest gap in fresh data: .+ ET|No gap in fresh data in the last 24 hours)/);
   });
 
   it("lists the lines in fixed order with Red withheld and the others as measured", async () => {

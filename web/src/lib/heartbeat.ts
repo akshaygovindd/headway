@@ -43,5 +43,6 @@ export function longestGapText(rows: HeartbeatRow[]): string | null {
   const g = longestGap(rows);
   if (!g) return null;
   const mins = g.minutes >= 120 ? `${Math.round(g.minutes / 60)} h` : `${Math.round(g.minutes)} min`;
+  if (g.minutes <= 0) return "No gap in fresh data in the last 24 hours";
   return `Longest gap in fresh data: ${mins} at ${g.hour} ET${g.overnight ? " (overnight, no scheduled service)" : ""}`;
 }

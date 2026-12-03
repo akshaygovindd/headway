@@ -60,6 +60,8 @@ a {
 }
 
 /* Links inside running text are told apart by more than colour (WCAG 1.4.1). */
+/* Lists, definitions and captions too: any link inside text. Component classes (nav, line names, cards) set their own and win. */
+main :where(p, li, dd, figcaption, td) a,
 p a {
   text-decoration: underline;
 }
