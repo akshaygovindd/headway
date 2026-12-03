@@ -593,8 +593,8 @@ Format, one entry per drill, newest last:
 - **Fix:** `617d83b`. The forecast table is judged on the hours of its own target slot, the Marey table on the
   last complete hour; the timetable (`int_scheduled_stop_times`) is read directly and an hour it does not list
   counts as no service; the message names the branch ("empty while the timetable has service" or "cannot be
-  told"). Committed 3 Dec, **not deployed** (the running image is `5461e76`, which has the earlier fix `9e7e8b2`
-  for the row-count band and the non-empty rule).
+  told"). Deployed on 3 Dec at 13:00 ET (image `f88ea53`, function `LastModified` 18:00:48Z; before it, `5461e76` had the earlier
+  fix `9e7e8b2` for the row-count band and the non-empty rule). The first run on it is the 18:20Z one.
 - **Detection:** `ReleaseWouldBlock` in the run summary (report mode exists to find this before enforcing).
 - **Guard:** `tests/unit/test_release_gate.py`: the 3 Dec case at `data_as_of` 06:50Z and 07:00Z, a missing
   quality row decided by the timetable, an unreadable timetable (never read as no service) and the Marey hour.

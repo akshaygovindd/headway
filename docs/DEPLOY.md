@@ -1044,11 +1044,11 @@ diagnose afterwards.
 ## Switching to gold releases (ADR-027)
 
 **Status, 3 Dec 2026:** deployed, gate in **report mode** (`HEADWAY_RELEASE_GATE=report` on `headway-transform`, image
-`5461e76`). Every run since 1 Dec writes `gold/releases/<run_id>/` and moves the pointer whatever the gate says (50
+`f88ea53`, deployed 3 Dec 13:00 ET, function `LastModified` 18:00:48Z). Every run since 1 Dec writes `gold/releases/<run_id>/` and moves the pointer whatever the gate says (50
 releases retained, the oldest 1 Dec 15:27Z; the last export to the old top-level layout was 14:27Z). Step 4 (a day
 in report mode) is being run: the one release flagged `release_would_block` after the first fixes was 3 Dec 07:27Z
 ([INCIDENTS](INCIDENTS.md#release-gate-flagged-an-empty-forecast-in-a-no-service-hour-3-dec)). Fixes: `9e7e8b2`
-(deployed in `5461e76`) and `617d83b` (committed 3 Dec, **not deployed**). Enforce mode (step 5) is not switched on; the
+(deployed in `5461e76`, 2 Dec) and `617d83b` (deployed 3 Dec 13:00 ET in `f88ea53`). Enforce mode (step 5) is not switched on; the
 rollback drill (step 6) has not been run. The sequence below is the plan as written on 30 Nov.
 
 Gold moves from overwritten `gold/*.parquet` to immutable `gold/releases/<run_id>/` behind the

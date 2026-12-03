@@ -37,7 +37,7 @@ Units are those of METRICS.md: `pct_*`, `share_*` (reconstruction) and every `co
 ## Release gate (ADR-027)
 
 **Where it stands (3 Dec 2026).** The gate is deployed and in **report mode**
-(`HEADWAY_RELEASE_GATE=report` on `headway-transform`, running image `5461e76`). Every hourly run writes
+(`HEADWAY_RELEASE_GATE=report` on `headway-transform`, running image `f88ea53`, deployed 3 Dec at 13:00 ET). Every hourly run writes
 the release to `gold/releases/<run_id>/`, runs the checks below on those files, records the failures
 and **publishes the release anyway**: the pointer `gold/current.json` always moves, the API and site
 read the new release, and nothing is held back. What report mode produces is evidence: the failed
@@ -48,9 +48,8 @@ any single failed check below keeps the previous release live, emits `ReleaseBlo
 alarm `headway-release-blocked`; the staged release is not switched to (releases are never deleted by the switch, `release.py`). The gate can also fail
 by not running (`gate_error`), which counts as a failed check in either mode.
 
-The deployed `service_hours` rule is the one of `5461e76` (the hours of `data_as_of` and the hour
-before); the corrected rule in the table below is committed (`617d83b`, 3 Dec) and **not deployed
-yet**. It came from the one report-mode release that would have blocked on it, 3 Dec 07:27Z
+The `service_hours` rule in the table below is the corrected one (`617d83b`), deployed on 3 Dec at 13:00 ET
+in image `f88ea53`; until then the hours of `data_as_of` and the hour before were judged (`5461e76`). It came from the one report-mode release that would have blocked on it, 3 Dec 07:27Z
 ([INCIDENTS](INCIDENTS.md#release-gate-flagged-an-empty-forecast-in-a-no-service-hour-3-dec)).
 
 Before the pointer moves, `headway_transform/validate.py` checks the staged release.
