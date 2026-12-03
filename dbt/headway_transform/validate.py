@@ -449,7 +449,7 @@ def _check_hour_scoped(
                         )
                     )
             else:
-                verdicts.append(_timetable_verdict(day, hour, timetable))  # type: ignore[arg-type]
+                verdicts.append(_timetable_verdict(day, hour, timetable))
         with_service = [w for v, w in verdicts if v == "service"]
         unknown = [w for v, w in verdicts if v == "unknown"]
         if with_service:
@@ -561,6 +561,7 @@ def timetable_of(db_path: str) -> Timetable:
             ).fetchone()
         finally:
             con.close()
+        assert row is not None  # an aggregate query always returns one row
         return (int(row[0]), int(row[1]))
 
     return lookup
