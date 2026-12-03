@@ -1,9 +1,9 @@
 {
  "body": {
   "coverage": {
-   "mean_coverage_pct": null,
-   "min_coverage_pct": null,
-   "rows": 0,
+   "mean_coverage_pct": 89.4,
+   "min_coverage_pct": 86.05256926355672,
+   "rows": 49779,
    "rule": "A value from a row whose coverage is under 50% is withheld: null, with a reason next to it.",
    "withheld_rows": 0
   },
@@ -47,28 +47,6 @@
     "Mattapan"
    ],
    "metrics_md": "docs/METRICS.md",
-   "provenance": {
-    "data_as_of": "2026-11-27T03:39:00Z",
-    "exported_at": "2026-11-27T04:22:48Z",
-    "git_sha": null,
-    "metric_versions": {
-     "agg_actual_deviation_daily": 4,
-     "agg_actual_deviation_hourly": 4,
-     "agg_arrival_reconstruction_daily": 4,
-     "agg_countdown_accuracy_daily": 4,
-     "agg_ett_daily": 4,
-     "agg_headway_adherence_daily": 4,
-     "agg_prediction_accuracy_daily": 4,
-     "agg_slo_daily": 4,
-     "agg_stop_deviation_daily": 1,
-     "fct_headways": 3,
-     "fct_reconstructed_arrivals": 3,
-     "fct_stop_predictions": 1,
-     "int_vehicle_stop_events": 1
-    },
-    "release_id": null,
-    "run_id": null
-   },
    "tables_in_export": [
     "agg_accessibility_outages",
     "agg_accuracy_window",
@@ -109,7 +87,21 @@
    "definition": "Export freshness and the rules every value follows",
    "exported_at": "2026-11-27T04:22:48Z",
    "git_sha": null,
-   "metric_versions": {},
+   "metric_versions": {
+    "agg_actual_deviation_daily": 4,
+    "agg_actual_deviation_hourly": 4,
+    "agg_arrival_reconstruction_daily": 4,
+    "agg_countdown_accuracy_daily": 4,
+    "agg_ett_daily": 4,
+    "agg_headway_adherence_daily": 4,
+    "agg_prediction_accuracy_daily": 4,
+    "agg_slo_daily": 4,
+    "agg_stop_deviation_daily": 1,
+    "fct_headways": 3,
+    "fct_reconstructed_arrivals": 3,
+    "fct_stop_predictions": 1,
+    "int_vehicle_stop_events": 1
+   },
    "metrics_md": "docs/METRICS.md#",
    "release_id": null,
    "row_limit": 500,

@@ -162,6 +162,8 @@ class Result:
     rows: list[dict[str, Any]]  # the rows coverage is computed from
     truncated: bool = False
     metric: str | None = None
+    coverage: dict[str, Any] | None = None  # set by /v1/meta: the export's own coverage
+    all_versions: bool = False  # provenance lists every metric version of the export
 
 
 MIN_INCIDENT_HOURS = 2  # dbt var incidents.min_hours

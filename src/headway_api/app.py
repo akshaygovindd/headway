@@ -67,20 +67,41 @@ def _coverage(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _export_coverage(q: queries.Query) -> dict[str, Any]:
+    """What /v1/meta reports as coverage: the export itself. ``rows`` is the export's row count
+    (the manifest's); the coverage figures are those of the line reliability table, null when it
+    cannot be read. Neither is a row of this response, which has none."""
+    counts = q.snap.manifest.get("row_counts") or {}
+    cov: dict[str, Any] = {"rows": sum(int(n) for n in counts.values()), "withheld_rows": 0, "rule": RULE,
+                           "mean_coverage_pct": None, "min_coverage_pct": None}  # fmt: skip
+    if "agg_line_reliability_window" in counts:
+        try:
+            rows, _, _ = q.run(
+                lambda b: f"select coverage_pct from read_parquet('{q.path(b, 'agg_line_reliability_window')}')"
+            )
+        except Exception:  # noqa: BLE001 - an unreadable table is null coverage, not an error
+            rows = []
+        got = _coverage(rows)
+        cov["mean_coverage_pct"], cov["min_coverage_pct"] = got["mean_coverage_pct"], got["min_coverage_pct"]
+    return cov
+
+
 def _envelope(q: queries.Query, res: Result, settings: Settings) -> Envelope:
-    coverage = _coverage(res.rows)
+    coverage = res.coverage or _coverage(res.rows)
     fresh = _freshness(q)
     versions = q.snap.manifest.get("metric_versions") or {}
+    shown = versions if res.all_versions else {t: versions[t] for t in res.tables if t in versions}
     return Envelope(
         data=res.data,
         coverage=coverage,
         status=freshness.response_status(
-            fresh["age_minutes"], coverage["rows"], coverage["withheld_rows"]
+            fresh["age_minutes"], coverage["rows"], coverage["withheld_rows"],
+            needs_coverage=res.coverage is not None, mean_coverage=coverage["mean_coverage_pct"],
         ),
         freshness=fresh,
         provenance={
             **_manifest_provenance(q.snap.manifest, q.snap.release_id),
-            "metric_versions": {t: versions[t] for t in res.tables if t in versions},
+            "metric_versions": shown,
             "tables": res.tables,
             "definition": res.definition,
             "metrics_md": f"{METRICS_DOC}#{res.anchor}",
@@ -360,13 +381,10 @@ def create_app(settings: Settings | None = None, source: GoldSource | None = Non
                 "cache_control": f"public, max-age={st.cache_max_age_s}",
                 "metrics_md": METRICS_DOC,
                 "freshness_rule": freshness.rule(),
-                "provenance": {
-                    **_manifest_provenance(q.snap.manifest, q.snap.release_id),
-                    "metric_versions": q.snap.manifest.get("metric_versions") or {},
-                },
             }  # fmt: skip
             return Result(
-                data, [], [], "", "Export freshness and the rules every value follows", []
+                data, [], [], "", "Export freshness and the rules every value follows", [],
+                coverage=_export_coverage(q), all_versions=True,
             )
 
         return serve(request, call)

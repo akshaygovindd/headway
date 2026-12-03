@@ -49,3 +49,11 @@ def test_the_web_files_are_generated_from_this_module() -> None:
     assert json.loads(RULE_JSON.read_text()) == freshness.rule()
     cases = json.loads(CASES_JSON.read_text())
     assert cases and all(freshness.freshness_status(c["age_minutes"]) == c["status"] for c in cases)
+
+
+def test_a_response_about_the_export_is_not_fresh_without_rows_or_coverage() -> None:
+    kw = {"needs_coverage": True}
+    assert freshness.response_status(10, rows=100, mean_coverage=88.0, **kw) == "fresh"
+    assert freshness.response_status(10, rows=0, mean_coverage=88.0, **kw) == "unavailable"
+    assert freshness.response_status(10, rows=100, mean_coverage=None, **kw) == "withheld"
+    assert freshness.response_status(500, rows=100, mean_coverage=88.0, **kw) == "stale"

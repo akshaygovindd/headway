@@ -58,7 +58,14 @@ def freshness_status(age: float | None) -> Status:
     return "stale"
 
 
-def response_status(age: float | None, rows: int = 0, withheld_rows: int = 0) -> Status:
+def response_status(
+    age: float | None,
+    rows: int = 0,
+    withheld_rows: int = 0,
+    *,
+    needs_coverage: bool = False,
+    mean_coverage: float | None = None,
+) -> Status:
     """The status of one response. unavailable (age unknown) beats withheld (every row of the
     answer withheld by the coverage rule) beats the age states stale, delayed and fresh."""
     base = freshness_status(age)
@@ -66,4 +73,11 @@ def response_status(age: float | None, rows: int = 0, withheld_rows: int = 0) ->
         return base
     if rows > 0 and withheld_rows >= rows:
         return "withheld"
+    if needs_coverage:
+        # an answer about the export itself: an export with no rows is unavailable, and one whose
+        # coverage cannot be read is withheld, never "fresh" (a timestamp alone proves nothing)
+        if rows == 0:
+            return "unavailable"
+        if mean_coverage is None:
+            return "withheld"
     return base

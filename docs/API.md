@@ -93,7 +93,7 @@ add a label beside "updated N min ago", and `stale` and `unavailable` show the s
 | `/pipeline/checks?hours=` | data-quality checks over the last hours: fail and warn hours per check (see below; 1 to 720 hours, default 24) |
 | `/slo` | service level objectives over 7 and 30 days |
 | `/metrics` | metric definitions with `docs/METRICS.md` anchors |
-| `/meta` | tables in the export, coverage rules, limits, the status rule (`freshness_rule`) and the export's provenance (`provenance`: run, commit, export time, newest data, metric versions) |
+| `/meta` | tables in the export, coverage rules, limits, the status rule (`freshness_rule`) and the export's provenance in the envelope's `provenance` (run, commit, export time, newest data, every metric version; not repeated in `data`). Its `coverage` describes the export (its row count and the mean and minimum coverage of the line reliability table), and its `status` is never `fresh` for an export with no rows (`unavailable`) or no readable coverage (`withheld`) |
 
 The R4 endpoints (segments, marey, heartbeat, trip-time, trip-time-budget, slow-zones, accessibility, disruptions) answer `404 not_available` until the export holds their tables (`enable_r4`
 on the transform, `docs/DEPLOY.md`). Their `data` is `{line, window?, direction, rows}` (`hours` for

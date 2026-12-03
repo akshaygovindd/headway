@@ -819,9 +819,12 @@ def test_provenance_comes_from_the_manifest(root: str, tmp_path: Path) -> None:
     assert prov["data_as_of"] == body["freshness"]["data_as_of"] == "2026-11-23T00:00:00Z"
     assert prov["exported_at"] == body["freshness"]["exported_at"]
     assert prov["metric_versions"] == {"agg_line_reliability_window": 4}  # only the tables used
-    meta = c.get("/v1/meta").json()["data"]
-    assert meta["provenance"]["metric_versions"]["other"] == 9  # /v1/meta lists them all
-    assert meta["provenance"]["git_sha"] == "abc1234"
+    whole = c.get("/v1/meta").json()
+    meta = whole["data"]
+    assert "provenance" not in meta  # one provenance block: the envelope's
+    assert whole["provenance"]["metric_versions"]["other"] == 9  # /v1/meta lists them all
+    assert whole["provenance"]["metric_versions"]  # never an empty dict beside a populated manifest
+    assert whole["provenance"]["git_sha"] == "abc1234"
     assert meta["freshness_rule"]["fresh_max_minutes"] == 90
 
 
@@ -835,3 +838,23 @@ def test_the_root_redirects_to_the_docs_and_is_not_in_the_schema(client: TestCli
     assert r.status_code == 307 and r.headers["location"] == "/docs"
     assert client.get("/", follow_redirects=True).status_code == 200  # the docs page itself
     assert "/" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_meta_never_reports_fresh_for_an_empty_export_or_null_coverage(
+    root: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from headway_api import app as api_app
+
+    c = _export_aged(root, tmp_path, 5)
+    body = c.get("/v1/meta").json()
+    assert body["status"] == "fresh"
+    assert body["coverage"]["rows"] > 0 and body["coverage"]["mean_coverage_pct"] is not None
+    # the export holds no rows at all
+    real = api_app._export_coverage
+    monkeypatch.setattr(api_app, "_export_coverage", lambda q: {**real(q), "rows": 0})
+    assert c.get("/v1/meta").json()["status"] == "unavailable"
+    # rows, but no coverage figure can be read
+    monkeypatch.setattr(
+        api_app, "_export_coverage", lambda q: {**real(q), "mean_coverage_pct": None, "min_coverage_pct": None}
+    )
+    assert c.get("/v1/meta").json()["status"] == "withheld"

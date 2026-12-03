@@ -299,7 +299,6 @@ export type MetaData = {
   lines: string[];
   tables_in_export: string[];
   freshness_rule: FreshnessRule;
-  provenance: MetaProvenance;
 };
 
 // --- Trip time, spacing by hour, disruptions, checks ---------------------------------------

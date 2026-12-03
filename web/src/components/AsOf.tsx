@@ -29,7 +29,7 @@ export async function StaleNotice() {
 /** The "How this was measured" dialog, given the export's provenance from the same /v1/meta. */
 export async function PopoverHost() {
   const meta = await getApi<MetaData>("/meta");
-  return <MetricPopover provenance={meta.ok ? meta.body.data.provenance : undefined} />;
+  return <MetricPopover provenance={meta.ok ? meta.body.provenance : undefined} />;
 }
 
 /** The header's status pill: the export age under the shared freshness rule, unavailable when /v1/meta is. */

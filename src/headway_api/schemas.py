@@ -328,21 +328,11 @@ class FreshnessRule(Row):
     banner_statuses: list[Status]
 
 
-class MetaProvenance(Row):
-    release_id: str | None = None
-    run_id: str | None
-    git_sha: str | None
-    exported_at: str | None
-    data_as_of: str | None
-    metric_versions: dict[str, int]
-
-
 class MetaData(Row):
     api_version: str
     lines: list[str]
     tables_in_export: list[str]
     freshness_rule: FreshnessRule
-    provenance: MetaProvenance
 
 
 class TripTimeRow(Row):

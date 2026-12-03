@@ -2083,9 +2083,6 @@
       "title": "Lines",
       "type": "array"
      },
-     "provenance": {
-      "$ref": "#/components/schemas/MetaProvenance"
-     },
      "tables_in_export": {
       "items": {
        "type": "string"
@@ -2098,87 +2095,9 @@
      "api_version",
      "lines",
      "tables_in_export",
-     "freshness_rule",
-     "provenance"
+     "freshness_rule"
     ],
     "title": "MetaData",
-    "type": "object"
-   },
-   "MetaProvenance": {
-    "additionalProperties": true,
-    "properties": {
-     "data_as_of": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Data As Of"
-     },
-     "exported_at": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Exported At"
-     },
-     "git_sha": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Git Sha"
-     },
-     "metric_versions": {
-      "additionalProperties": {
-       "type": "integer"
-      },
-      "title": "Metric Versions",
-      "type": "object"
-     },
-     "release_id": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Release Id"
-     },
-     "run_id": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Run Id"
-     }
-    },
-    "required": [
-     "run_id",
-     "git_sha",
-     "exported_at",
-     "data_as_of",
-     "metric_versions"
-    ],
-    "title": "MetaProvenance",
     "type": "object"
    },
    "MetricDef": {

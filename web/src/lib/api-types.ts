@@ -1006,31 +1006,8 @@ export interface components {
             freshness_rule: components["schemas"]["FreshnessRule"];
             /** Lines */
             lines: string[];
-            provenance: components["schemas"]["MetaProvenance"];
             /** Tables In Export */
             tables_in_export: string[];
-        } & {
-            [key: string]: unknown;
-        };
-        /** MetaProvenance */
-        MetaProvenance: {
-            /** Data As Of */
-            data_as_of: string | null;
-            /** Exported At */
-            exported_at: string | null;
-            /** Git Sha */
-            git_sha: string | null;
-            /** Metric Versions */
-            metric_versions: {
-                [key: string]: number;
-            };
-            /**
-             * Release Id
-             * @default null
-             */
-            release_id?: string | null;
-            /** Run Id */
-            run_id: string | null;
         } & {
             [key: string]: unknown;
         };
