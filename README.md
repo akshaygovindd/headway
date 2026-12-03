@@ -1,11 +1,12 @@
 # Headway
 
-**Can you trust a real-time transit metric? Every Headway number shows how much data stands behind it.**
+**Can you trust a transit metric? Every Headway number shows how much data stands behind it.**
 
 Headway is a data platform for MBTA subway reliability, running on AWS since 22 Nov 2026. It
 captures MBTA's public real-time feeds, keeps every raw object, validates and curates it, builds
 reliability metrics with dbt on DuckDB, and publishes each number with its coverage and freshness.
-These are Headway's own calculations from MBTA's feeds, not official MBTA metrics.
+These are Headway's own calculations from MBTA's feeds, not official MBTA metrics. Capture is every
+minute; the published metrics are rebuilt **hourly**, so the site is hours-fresh, not live.
 
 **What is verified, and what is not, is in [docs/STATUS.md](docs/STATUS.md)**: one row per capability
 with a single level (built and tested locally, tested on production data, deployed, running in
@@ -36,6 +37,11 @@ API are deployed (1 Dec 2026), the redesign and the clarity pass are live (2 Dec
 - **Data quality as tests that ran on production.** Invariants found bugs on production data and each
   has a regression fixture ([DATA_QUALITY](docs/DATA_QUALITY.md#bugs-these-tests-found-on-production-data),
   [regression catalogue](tests/regressions/README.md)).
+- **What the counts include** (3 Dec 2026). Python: 1,802 pytest cases at the repository root (each
+  parametrized case counts once; 5 are skipped without the real capture) plus 70 in `ml/`. dbt: 797 data tests
+  and 81 unit tests of the project package, over 107 project models (20 staging, 37 intermediate, 50 marts:
+  38 `agg_`, 8 `fct_`, 3 `dim_`, `route_shapes`); the 30 models of the Elementary monitoring package are not
+  counted. Web: 450 vitest cases. A count of tests is not a measure of coverage.
 - **Incremental rebuilds.** Facts of closed days are computed once, versioned and reused; history is
   immutable per metric family ([ADR-024](docs/ARCHITECTURE_DECISIONS.md#adr-024-account-lambda-memory-cap),
   [ADR-015](docs/ARCHITECTURE_DECISIONS.md#adr-015-immutable-history-of-daily-aggregates-versioned-per-metric-family)).
@@ -158,8 +164,9 @@ the rest is built and tested only. Status per item in [docs/STATUS.md](docs/STAT
 - **Incident detection, alert matching, weather comparison.** Running in production, not validated;
   the alert hand check is pending.
 - **Alert classifier.** A pilot on 50 hand labels; nothing depends on it ([ALERT_CLASSIFIER](docs/ALERT_CLASSIFIER.md)).
-- **AI analyst and LLM incident summaries.** Five read-only tools over gold; tested with scripted
-  models, the evaluation with a real key has not been run. Without a key the analyst serves cached
+- **AI analyst and LLM incident summaries.** Five read-only tools over gold; designed to verify every
+  number it states against the tool results, tested with scripted models; the evaluation with a real key
+  is pending. Without a key the analyst serves cached
   examples and summaries use a deterministic template
   ([ADR-020](docs/ARCHITECTURE_DECISIONS.md#adr-020-analyst-data-access-through-the-public-gold-tables)).
 

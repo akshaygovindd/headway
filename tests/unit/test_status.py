@@ -122,4 +122,32 @@ def test_a_30_day_figure_says_how_many_days_it_rests_on() -> None:
     for name in ("README.md", "docs/STATUS.md"):
         for n, line in enumerate((ROOT / name).read_text().splitlines(), 1):
             if re.search(r"over 30 days|\(30 days\)", line):
-                assert "days of data" in line, f"{name}:{n} states a 30-day figure without its real window"
+                assert "days of data" in line, (
+                    f"{name}:{n} states a 30-day figure without its real window"
+                )
+
+
+def test_the_readme_model_counts_match_the_project() -> None:
+    """The README says what its counts include; the model counts are held against the files."""
+    text = (ROOT / "README.md").read_text()
+    models = ROOT / "dbt/headway/models"
+    counts = {
+        d: len(list((models / d).glob("*.sql"))) for d in ("staging", "intermediate", "marts")
+    }
+    m = re.search(
+        r"over (\d+) project models \((\d+) staging, (\d+) intermediate, (\d+) marts", text
+    )
+    assert m, "README must state the project model counts and what they include"
+    total, stg, inter, marts = map(int, m.groups())
+    assert (stg, inter, marts) == (counts["staging"], counts["intermediate"], counts["marts"])
+    assert total == stg + inter + marts
+    assert "Elementary" in text and "parametrized" in text
+
+
+def test_no_forecast_accuracy_result_is_published_before_a_line_passes_the_gate() -> None:
+    """README and STATUS carry no forecast MAE/RMSE number while no line has passed the gate."""
+    for name in ("README.md", "docs/STATUS.md"):
+        for n, line in enumerate((ROOT / name).read_text().splitlines(), 1):
+            assert not re.search(r"\b(MAE|RMSE)\b[^|]{0,40}\d", line), (
+                f"{name}:{n} states a forecast error figure"
+            )
