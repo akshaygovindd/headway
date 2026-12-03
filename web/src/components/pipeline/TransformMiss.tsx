@@ -12,11 +12,11 @@ export const TRANSFORM_MISSES = [
   { when: "29 Nov, the 14:00 ET slot", what: "the facts migration timed out at 900 s", anchor: "facts-v3-migration-deadlock-after-the-81c15c1-deploy-29-nov", title: "Facts v3 migration deadlock after the 81c15c1 deploy (29 Nov)" },
 ] as const;
 
-export function TransformMiss({ missed, total }: { missed: number; total: number }) {
+export function TransformMiss({ missed, total, window }: { missed: number; total: number; window: string }) {
   return (
     <div data-testid="transform-miss" className="grid gap-1">
       <p>
-        <strong>Why transform success is below 99% over 30 days:</strong> {missed} of {total} hourly slots had no published run, all between 24 and 29 Nov, none since.
+        <strong>Why transform success is below 99% over {window}:</strong> {missed} of {total} hourly slots had no published run, all between 24 and 29 Nov, none since.
       </p>
       <ul className="ml-5 list-disc">
         {TRANSFORM_MISSES.map((m) => (

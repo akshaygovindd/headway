@@ -91,7 +91,7 @@ add a label beside "updated N min ago", and `stale` and `unavailable` show the s
 | `/pipeline/health?days=` | daily pipeline runs, feed polls, duplicates, quarantine (1 to 30 days, default 7) |
 | `/pipeline/heartbeat?hours=` | hourly capture heartbeat: `rows[]` of `hour_start, expected_runs, missed_runs, feed_gap_min, data_outage` (1 to 720 hours, default 24; R4 export) |
 | `/pipeline/checks?hours=` | data-quality checks over the last hours: fail and warn hours per check (see below; 1 to 720 hours, default 24) |
-| `/slo` | service level objectives over 7 and 30 days |
+| `/slo` | service level objectives over 7 and 30 days; a window with fewer days of history than its name says so in `days_covered`, and every display of it names the real dates |
 | `/metrics` | metric definitions with `docs/METRICS.md` anchors |
 | `/meta` | tables in the export, coverage rules, limits, the status rule (`freshness_rule`) and the export's provenance in the envelope's `provenance` (run, commit, export time, newest data, every metric version; not repeated in `data`). Its `coverage` describes the export (its row count and the mean and minimum coverage of the line reliability table), and its `status` is never `fresh` for an export with no rows (`unavailable`) or no readable coverage (`withheld`) |
 

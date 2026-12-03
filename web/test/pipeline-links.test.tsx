@@ -82,7 +82,7 @@ describe("the transform-success miss", () => {
   it("names the slots, links each incident at a heading that exists, and says when the budget recovers", async () => {
     const { render: r } = await import("@testing-library/react");
     const { TransformMiss, TRANSFORM_MISSES } = await import("@/components/pipeline/TransformMiss");
-    r(<TransformMiss missed={3} total={216} />);
+    r(<TransformMiss missed={3} total={216} window="the last 30 days" />);
     const box = screen.getByTestId("transform-miss");
     expect(box).toHaveTextContent("3 of 216 hourly slots");
     expect(box).toHaveTextContent("passes 99% from about 7 Dec");
@@ -114,6 +114,11 @@ describe("the transform-success note on the pipeline page", () => {
     withSlo(false);
     await open("/pipeline");
     expect(screen.getByTestId("transform-miss")).toHaveTextContent("3 of 216 hourly slots");
+    // 10 days of events in a 30-day window: the page says so, with dates from the data's own as-of.
+    expect(screen.getByTestId("transform-miss")).toHaveTextContent(/below 99% over .*10 days of data, not yet 30/);
+    const row = screen.getByRole("row", { name: /Transform Success/ });
+    expect(row).toHaveTextContent(/[A-Z][a-z]{2} \d+–[A-Z][a-z]{2} \d+, 10 days of data \(not yet 30\)/);
+    expect(row).not.toHaveTextContent("last 30 days");
     cleanup();
     withSlo(true);
     await open("/pipeline");

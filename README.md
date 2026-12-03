@@ -136,7 +136,7 @@ Reported per criterion; additional checks are separate and are not counted among
 | 4 | none defined | go-live checklist only; the API and the site were deployed on 1 Dec (reserved concurrency 50), the redesign and clarity pass on 2 Dec | [DEPLOY](docs/DEPLOY.md#release-4-switch-public-metric-api-off-by-default) |
 
 Known open items on 3 Dec: the alert-versus-reality hand check is pending; the first weekly
-training run that can pass the forecast gate is Mon 14 Dec at the earliest, and training now runs on GitHub Actions ([DEPLOY](docs/DEPLOY.md#forecast-gate-when-it-can-open-and-the-22-nov-backfill)); transform success is 98.6 % over 30 days against 99 % (3 missed slots on 24-29 Nov, [STATUS](docs/STATUS.md), [pipeline page](https://headway-boston.vercel.app/pipeline)); arrival coverage is 76.7 % against 80 % ([MEASUREMENTS](docs/MEASUREMENTS.md)).
+training run that can pass the forecast gate is Mon 14 Dec at the earliest, and training now runs on GitHub Actions ([DEPLOY](docs/DEPLOY.md#forecast-gate-when-it-can-open-and-the-22-nov-backfill)); transform success is 98.6 % over the 12 days of data (22 Nov to 3 Dec; the "30-day" window is not yet full) against 99 % (3 missed slots on 24-29 Nov, [STATUS](docs/STATUS.md), [pipeline page](https://headway-boston.vercel.app/pipeline)); arrival coverage is 76.7 % against 80 % ([MEASUREMENTS](docs/MEASUREMENTS.md)).
 The dbt test `capture_slo_matches_manifests` that failed from 29 Nov 21:23Z is fixed and deployed (image
 `bd75546`, live 30 Nov 20:35Z); the six runs since have `tests_failed` 0.
 

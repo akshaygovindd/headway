@@ -8,6 +8,7 @@ import { formatNumber } from "@/lib/map";
 import { OwnMetric } from "@/components/trust";
 import { TransformMiss } from "@/components/pipeline/TransformMiss";
 import { capturePct } from "@/lib/heartbeat";
+import { windowLabel, windowPhrase } from "@/lib/windows";
 import { quarantineReasons } from "@/lib/health-days";
 import type { HealthData, HeartbeatData, SloData } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export default async function PipelinePage() {
   // The same figure, from the same function, as the "Captures" number on the home page.
   // The 30-day transform-success objective, when it is judged and missed: the note below says which slots and when it recovers.
   const miss = slo.ok ? slo.body.data.slos.find((s) => s.slo_name === "transform_success" && s.window === "last_30d" && s.counts_toward_slo && !s.met) : undefined;
+  const asOf = slo.ok ? (slo.body.freshness.data_as_of ?? slo.body.provenance.data_as_of ?? slo.body.freshness.metrics_as_of) : null;
   const capture = heartbeat.ok ? capturePct(heartbeat.body.data.rows) : null;
   return (
     <>
@@ -52,7 +54,7 @@ export default async function PipelinePage() {
               {slo.body.data.slos.map((s) => (
                 <tr key={`${s.slo_name}-${s.window}`}>
                   <Td>{sloTitle(s.slo_name)}</Td>
-                  <Td>{s.window.replace("last_", "last ")}</Td>
+                  <Td>{windowLabel(s.window, s.days_covered, asOf)}</Td>
                   <Td>{formatNumber(s.target_pct, 1)}%</Td>
                   <Td>{s.actual_pct == null ? "no data" : `${formatNumber(s.actual_pct, 2)}%`}</Td>
                   <Td>{formatNumber(s.good_events)} of {formatNumber(s.total_events)} events over {s.days_covered} {s.days_covered === 1 ? "day" : "days"}</Td>
@@ -69,7 +71,7 @@ export default async function PipelinePage() {
               Arrival coverage is the share of scheduled arrivals Headway could match to an observed train. It is the objective that is not met: the analysis found the shortfall is trips and stops the feeds never show, not how often Headway polls.{" "}
               <a href={docUrl(`docs/MEASUREMENTS.md#${COVERAGE_ANALYSIS_ANCHOR}`)}>Read the coverage analysis</a>.
             </p>
-            {miss ? <TransformMiss missed={miss.total_events - miss.good_events} total={miss.total_events} /> : null}
+            {miss ? <TransformMiss missed={miss.total_events - miss.good_events} total={miss.total_events} window={windowPhrase(miss.window, miss.days_covered, asOf)} /> : null}
           </div>
         </Card>
         <Card title="Daily pipeline runs" definition="4-freshness">

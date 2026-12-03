@@ -114,3 +114,12 @@ def test_the_readme_does_not_call_deployed_things_undeployed() -> None:
     assert "_not deployed_" not in text
     live = re.search(r"\| Site \| (\S+) \|", text)
     assert live and live.group(1).startswith("https://")
+
+
+def test_a_30_day_figure_says_how_many_days_it_rests_on() -> None:
+    """A rolling "30-day" window shorter than 30 days is named by what it holds, with the dates
+    (the site derives them from the data; the prose here must not claim a full window)."""
+    for name in ("README.md", "docs/STATUS.md"):
+        for n, line in enumerate((ROOT / name).read_text().splitlines(), 1):
+            if re.search(r"over 30 days|\(30 days\)", line):
+                assert "days of data" in line, f"{name}:{n} states a 30-day figure without its real window"
