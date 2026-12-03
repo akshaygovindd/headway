@@ -93,3 +93,22 @@ def test_each_row_has_one_level_a_date_and_working_evidence(row: list[str]) -> N
 
 def test_there_are_rows() -> None:
     assert len(_rows()) >= 15
+
+
+def test_status_was_verified_within_the_last_7_days() -> None:
+    """The header date is when someone last read production and updated the rows. A page older than a
+    week fails here, so the table cannot drift from what is deployed without anyone noticing."""
+    m = re.search(r"as of \*\*(\d{4}-\d{2}-\d{2})\*\*", STATUS.read_text())
+    assert m, "docs/STATUS.md must say 'as of **YYYY-MM-DD**'"
+    as_of = date.fromisoformat(m.group(1))
+    age = (date.today() - as_of).days
+    assert age <= 7, f"STATUS.md was last verified {as_of} ({age} days ago): re-read production and update it"
+    newest = max(date.fromisoformat(r[4]) for r in _rows())
+    assert newest <= as_of, "a row is dated after the page's own as-of date"
+
+
+def test_the_readme_does_not_call_deployed_things_undeployed() -> None:
+    text = (ROOT / "README.md").read_text()
+    assert "_not deployed_" not in text
+    live = re.search(r"\| Site \| (\S+) \|", text)
+    assert live and live.group(1).startswith("https://")

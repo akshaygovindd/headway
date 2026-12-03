@@ -1,12 +1,12 @@
-# Weekly training on GitHub Actions (implemented 30 Nov, not deployed)
+# Weekly training on GitHub Actions (implemented 30 Nov, deployed 1 Dec)
 
-**Status:** implemented on the `atomic-publish` branch and not deployed: `ml/headway_ml/train_job.py`,
-`.github/workflows/train.yml`, `infra/main/train_actions.tf` (OIDC role, plan only), the run record
+**Status (3 Dec 2026):** deployed on 1 Dec; run 46704858038 succeeded (868,655 examples, baselines only), the Monday schedule first fires 7 Dec. The parts: `ml/headway_ml/train_job.py`,
+`.github/workflows/train.yml`, `infra/main/train_actions.tf` (OIDC role), the run record
 (`models/forecast/last_run.json`), the alarm `headway-train-job-failed` and the flag
 `training_host`. The sizing below is settled by a measurement on synthetic data at the real volume
 ([MEASUREMENTS](MEASUREMENTS.md#training-on-a-github-actions-runner-measured-30-nov)): a 16 GB
 runner fits a 56-day window (7.4 GB resident), a 7 GB runner does not. How to switch it on and back:
-[DEPLOY](DEPLOY.md#training-on-github-actions-r3-nothing-is-deployed-by-the-repositorys-tests) and
+[DEPLOY](DEPLOY.md#training-on-github-actions-r3-deployed-1-dec-2026) and
 [RUNBOOK](RUNBOOK.md#training-job). The rest of this page is the original plan, kept for the
 reasoning; where it says "would", read "does".
 

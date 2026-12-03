@@ -207,7 +207,8 @@ and what now prevents a repeat. Newest last.
   limit was not far enough off to look like a problem and nothing watched memory); 02:20 the run
   hit the limit and was killed; the account cannot be given more than 3008 MB per function, so the
   limit could not be raised; the fix and guard below were built the same day and not deployed from
-  this change.
+  this change (they are in production: the running function's environment holds the DuckDB memory limit,
+  thread count and spill cap, read on 3 Dec).
 - **Root cause:** no DuckDB memory limit anywhere. DuckDB sizes itself from the host's RAM, not
   the function's cgroup, so each connection (dbt's, plus about 16 more in the transform package)
   was allowed about 80% of the host and four dbt threads built every table in memory. Two things
@@ -468,7 +469,7 @@ Format, one entry per drill, newest last:
   that reads gold returned 500, `InvalidInputException: The following options were not recognized:
   TimeZone`. Found by the API failure tests of Task F (a local server started with no `HOME` showed
   the same error), then confirmed on the image built from `main`'s code.
-- **Impact:** none in production: the API is not deployed. Had it been deployed as it stood from 27 Nov
+- **Impact:** none in production: the API was not deployed yet (it was deployed on 1 Dec, after this fix). Had it been deployed as it stood from 27 Nov
   (21:02Z, commit `3707ee5`), every endpoint but `/docs` would have answered 500. The `make api-smoke`
   pass recorded in DEPLOY on 27 Nov predates that commit, and the image smoke is not part of
   `make prepush`, so nothing re-ran it.
@@ -509,7 +510,7 @@ Format, one entry per drill, newest last:
   `ml/scripts/record_train_failure.py`, standard library and the runner's AWS CLI only, and it warns
   instead of failing when it has no credentials. The trust (`infra/main/train_actions.tf`) accepts
   exactly two subjects, both this repository's `main` branch: the classic one and the immutable one
-  (ids in `github_owner_id` and `github_repository_id`); `terraform apply` is still to be run.
+  (ids in `github_owner_id` and `github_repository_id`); `terraform apply` was run on 1 Dec and run 46704858038 (17:35Z) then succeeded (868,655 examples, `baselines_only`).
 - **Guard:** `tests/unit/test_train_workflow_clean_clone.py` runs the workflow's install and train
   commands (`--help`) in a clean clone, and the failure script with a fake AWS CLI;
   `test_train_actions.py` pins both subjects and rejects wildcard, other-branch and other-repository ones.
@@ -578,3 +579,22 @@ Format, one entry per drill, newest last:
   `accessibility_whole_window_outage_equals_the_evaluated_hours`,
   `accessibility_a_short_history_still_lowers_coverage`.
 
+## Release gate flagged an empty forecast in a no-service hour (3 Dec)
+
+- **Symptom:** the release exported at 3 Dec 07:27Z (`data_as_of` 06:50Z, 01:50 ET) had `release_would_block`
+  true: `service_hours:agg_forecast_next_hour: empty while the timetable has service (or it cannot be told)`.
+  The gate was in report mode, so the release published as usual; nothing was blocked.
+- **Root cause:** the first of two possibilities: the hour before `data_as_of` had late trips. The rule judged
+  the hours of `data_as_of` and the one before (service hours 01 and 00 of 2 Dec: 293 and 1,738 scheduled
+  trip-stops, so neither was quiet), but the forecast is for the slot 15 to 75 minutes after the latest
+  quarter hour, 02:00 to 03:00, where the timetable has none. The release's quality table had a row for
+  every hour, so the other possibility (a missing quality row falling into "cannot be told") did not
+  occur; it is covered anyway.
+- **Fix:** `617d83b`. The forecast table is judged on the hours of its own target slot, the Marey table on the
+  last complete hour; the timetable (`int_scheduled_stop_times`) is read directly and an hour it does not list
+  counts as no service; the message names the branch ("empty while the timetable has service" or "cannot be
+  told"). Committed 3 Dec, **not deployed** (the running image is `5461e76`, which has the earlier fix `9e7e8b2`
+  for the row-count band and the non-empty rule).
+- **Detection:** `ReleaseWouldBlock` in the run summary (report mode exists to find this before enforcing).
+- **Guard:** `tests/unit/test_release_gate.py`: the 3 Dec case at `data_as_of` 06:50Z and 07:00Z, a missing
+  quality row decided by the timetable, an unreadable timetable (never read as no service) and the Marey hour.

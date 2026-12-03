@@ -506,14 +506,21 @@ Switch-on, Phase 3.4 (incidents, summaries, alert vs reality; built and smoke-te
    the Incidents page appears in the app. A failure of the step is logged and never fails the run.
 5. Once a few weeks of incidents exist, do the alert hand check: `docs/MEASUREMENTS.md`.
 
-### Training on GitHub Actions (R3; nothing is deployed by the repository's tests)
+### Training on GitHub Actions (R3, deployed 1 Dec 2026)
+
+**Status, 3 Dec 2026:** deployed with `training_host = "github_actions"` on 1 Dec; the Lambda's weekly schedule
+(`headway-train-weekly`) is DISABLED; the repository variables `AWS_TRAIN_ROLE_ARN` and `RAW_BUCKET` were set at
+16:32Z. Run 46692358890 (16:32Z) failed on the OIDC trust and the `headway_ml` import; both were fixed
+([INCIDENTS](INCIDENTS.md#first-run-of-the-training-workflow-no-login-and-no-headway_ml-1-dec)) and run
+46704858038 (17:35Z, manual dispatch) succeeded: 868,655 examples, `baselines_only`, 13.5 s. The Monday
+06:00 UTC schedule first fires on 7 Dec. The text below is the procedure as written before the deploy.
 
 The Lambda cannot hold a real training window (about 1.8 million examples fit 3,008 MB; a 56-day
 window is about 5 million). The `train` workflow runs the same code on a hosted runner; the
 measurement, on synthetic data at the real volume, is in
 [MEASUREMENTS](MEASUREMENTS.md#training-on-a-github-actions-runner-measured-30-nov): a 16 GB runner
 (any public repository's `ubuntu-latest`, this one) fits it with 7.4 GB resident, a 7 GB runner is
-killed. Everything below is `plan only` until you run it.
+killed. Everything below was `plan only` until the 1 Dec deploy.
 
 **One flag:** `training_host = "lambda"` (default) or `"github_actions"` in `terraform.tfvars`. With
 `github_actions`, Terraform creates the GitHub OIDC provider (unless `github_oidc_provider_arn`
@@ -610,7 +617,7 @@ The official slow-zone list ships empty and is filled by hand
 ([RUNBOOK](RUNBOOK.md#capturing-the-official-slow-zone-snapshot-by-hand)); until then `/slow-zones` says
 "official list not captured yet".
 
-Phase 4.1 is built and tested but not deployed. `enable_r4 = true` adds the API Lambda (container,
+Phase 4.1 is deployed (1 Dec 2026: [R4 launch checklist](#r4-launch-checklist-api-site-smoke-checks-rollback)). `enable_r4 = true` adds the API Lambda (container,
 arm64), an HTTP API with throttling and an access log, an ECR repository `headway-api` and a 5xx
 alarm (ADR-023, `docs/API.md`). It needs no new secrets and no access to any bucket.
 `make deploy` creates the `headway-api` repository first (a targeted plan of only that repository
@@ -674,9 +681,11 @@ answers 200) and read the logged step times as for R2. Turning them off is `enab
 the next run builds and exports without them, and the API answers 404 for them as soon as the
 manifest no longer lists the tables (old objects are not deleted).
 
-## Public site on Vercel (not executed)
+## Public site on Vercel (deployed 1 Dec 2026)
 
-The site in `web/` is built and tested locally only. When the API is live (`enable_r4`):
+The site in `web/` has been deployed on Vercel since 1 Dec 2026 (https://headway-boston.vercel.app); the redesign
+went live on 2 Dec and the clarity pass later that day. The steps it was created with, which stand for a copy
+(with the API live, `enable_r4`):
 
 1. Create a Vercel project from this repository with root directory `web` (framework: Next.js, Node 26.x).
 2. Set `HEADWAY_API_URL` to `terraform output -raw api_url` (no trailing slash) and
@@ -1034,6 +1043,14 @@ diagnose afterwards.
 
 ## Switching to gold releases (ADR-027)
 
+**Status, 3 Dec 2026:** deployed, gate in **report mode** (`HEADWAY_RELEASE_GATE=report` on `headway-transform`, image
+`5461e76`). Every run since 1 Dec writes `gold/releases/<run_id>/` and moves the pointer whatever the gate says (50
+releases retained, the oldest 1 Dec 15:27Z; the last export to the old top-level layout was 14:27Z). Step 4 (a day
+in report mode) is being run: the one release flagged `release_would_block` after the first fixes was 3 Dec 07:27Z
+([INCIDENTS](INCIDENTS.md#release-gate-flagged-an-empty-forecast-in-a-no-service-hour-3-dec)). Fixes: `9e7e8b2`
+(deployed in `5461e76`) and `617d83b` (committed 3 Dec, **not deployed**). Enforce mode (step 5) is not switched on; the
+rollback drill (step 6) has not been run. The sequence below is the plan as written on 30 Nov.
+
 Gold moves from overwritten `gold/*.parquet` to immutable `gold/releases/<run_id>/` behind the
 pointer `gold/current.json`. Every reader falls back to the old layout while there is no pointer,
 so the order below needs no downtime and no reader flag.
@@ -1201,11 +1218,13 @@ cap a traffic spike (5xx alarm fires at 5 in 5 minutes).
 
 **R4 switched on, 2026-12-01:** the API is deployed (`make deploy ENABLE_R4=true`, image tag
 `68190bc`). `api_url` is `https://zwapm6y771.execute-api.us-east-1.amazonaws.com`. Post-deploy
-smoke (`scripts/smoke_api.sh --allow-not-available`): **38 passed, 0 failed**. The site is not
-deployed yet. The one manual step needed (a placeholder `api_image_uri` line, before the repository
+smoke (`scripts/smoke_api.sh --allow-not-available`): **38 passed, 0 failed**. The site was
+deployed on Vercel the same day; the redesign went live on 2 Dec and the clarity pass later that day
+([go-live check](GOLIVE_CHECK_2026-12-02.md), verdict GO). The API's reserved concurrency is 50 since
+the 1 Dec bursts (ADR-023; read on 3 Dec with `aws lambda get-function-concurrency`). The one manual step needed (a placeholder `api_image_uri` line, before the repository
 step) is removed: `scripts/ensure_ecr_repos.sh` supplies it.
 
-The API and the site are built and tested; neither is deployed. This is the order for the day, with
+*History: written before the 1 Dec deploy, kept as the order that was followed.* The API and the site were built and tested and not yet deployed. This is the order for the day, with
 what to run and what it must show. It replaces the shorter "Go-live order (R4)" above where they
 differ. **Measured so far** (local, 30 Nov; none of it on AWS): the API under 10 and 30 requests/s over
 a copy of production gold: no error, p99 under 100 ms ([MEASUREMENTS](MEASUREMENTS.md#api-load-and-cold-start-local-30-nov-2026));

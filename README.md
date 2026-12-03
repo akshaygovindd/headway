@@ -9,16 +9,16 @@ These are Headway's own calculations from MBTA's feeds, not official MBTA metric
 
 **What is verified, and what is not, is in [docs/STATUS.md](docs/STATUS.md)**: one row per capability
 with a single level (built and tested locally, tested on production data, deployed, running in
-production, validated over a window), the date it was last verified, and the evidence. Neither the
-site nor the API is deployed. The operational record is [docs/OPERATIONS.md](docs/OPERATIONS.md)
+production, validated over a window), the date it was last verified, and the evidence. The site and the
+API are deployed (1 Dec 2026), the redesign and the clarity pass are live (2 Dec). The operational record is [docs/OPERATIONS.md](docs/OPERATIONS.md)
 (generated from published data).
 
 ## Live
 
 | | Link |
 | --- | --- |
-| Site | _not deployed_ |
-| API | _not deployed_ |
+| Site | https://headway-boston.vercel.app |
+| API | https://zwapm6y771.execute-api.us-east-1.amazonaws.com ([interactive docs](https://zwapm6y771.execute-api.us-east-1.amazonaws.com/docs)) |
 | Streamlit app (Release 1 pages) | https://headway-mbta.streamlit.app |
 
 ## The engineering core
@@ -41,11 +41,10 @@ site nor the API is deployed. The operational record is [docs/OPERATIONS.md](doc
   [ADR-015](docs/ARCHITECTURE_DECISIONS.md#adr-015-immutable-history-of-daily-aggregates-versioned-per-metric-family)).
 - **Releases.** Gold is meant to be published as validated, immutable releases behind a pointer with
   a one-command rollback ([ADR-027](docs/ARCHITECTURE_DECISIONS.md#adr-027-gold-is-published-as-validated-immutable-releases-behind-a-pointer));
-  rehearsed on a copy of production, not deployed ([STATUS](docs/STATUS.md)).
+  deployed on 1 Dec with the gate in report mode: it records what it would block and still publishes; enforce mode is not on ([STATUS](docs/STATUS.md), [DATA_QUALITY](docs/DATA_QUALITY.md#release-gate-adr-027)).
 - **Incidents and drills.** Every incident has a root cause, fix and guard ([INCIDENTS](docs/INCIDENTS.md));
   six replay simulations and two live failure drills; an alarm and a runbook entry per failure.
-- **Serving.** Public gold Parquet (running), a read-only metric API and a Next.js site (built, not
-  deployed), and a Streamlit app.
+- **Serving.** Public gold Parquet (running), a read-only metric API and a Next.js site (both deployed 1 Dec), and a Streamlit app.
 
 ## Architecture
 
@@ -134,11 +133,10 @@ Reported per criterion; additional checks are separate and are not counted among
 | 1 | A1-A12 (`make acceptance`) | 11 PASS, 1 MANUAL (A8, the deploy walkthrough, recorded by hand), 0 FAIL; signed off 26 Nov | [DEPLOY](docs/DEPLOY.md#release-sign-offs) |
 | 2 | B1-B12 (`make acceptance-r2`) | 12 PASS, signed off 29 Nov. Additional checks X1-X5 are not criteria: X1 (transform success at least 99 %) was 98.6 % at sign-off | [DEPLOY](docs/DEPLOY.md#release-2-sign-off-record-29-nov) |
 | 3 | C1-C13 (`make acceptance-r3`) | not signed off; Release 3 was switched on in production on 30 Nov (9 added, 5 changed, 0 destroyed) | [DEPLOY](docs/DEPLOY.md#release-sign-offs) |
-| 4 | none defined | go-live checklist only; not deployed | [DEPLOY](docs/DEPLOY.md#release-4-switch-public-metric-api-off-by-default) |
+| 4 | none defined | go-live checklist only; the API and the site were deployed on 1 Dec (reserved concurrency 50), the redesign and clarity pass on 2 Dec | [DEPLOY](docs/DEPLOY.md#release-4-switch-public-metric-api-off-by-default) |
 
-Known open items on 30 Nov: the alert-versus-reality hand check is pending; the first weekly
-training run that can pass the forecast gate is Mon 14 Dec at the earliest and the training Lambda
-cannot hold that window ([DEPLOY](docs/DEPLOY.md#forecast-gate-when-it-can-open-and-the-22-nov-backfill)).
+Known open items on 3 Dec: the alert-versus-reality hand check is pending; the first weekly
+training run that can pass the forecast gate is Mon 14 Dec at the earliest, and training now runs on GitHub Actions ([DEPLOY](docs/DEPLOY.md#forecast-gate-when-it-can-open-and-the-22-nov-backfill)); transform success is 98.6 % over 30 days against 99 % (3 missed slots on 24-29 Nov, [STATUS](docs/STATUS.md), [pipeline page](https://headway-boston.vercel.app/pipeline)); arrival coverage is 76.7 % against 80 % ([MEASUREMENTS](docs/MEASUREMENTS.md)).
 The dbt test `capture_slo_matches_manifests` that failed from 29 Nov 21:23Z is fixed and deployed (image
 `bd75546`, live 30 Nov 20:35Z); the six runs since have `tests_failed` 0.
 
@@ -151,11 +149,12 @@ the rest is built and tested only. Status per item in [docs/STATUS.md](docs/STAT
 - **Next-hour delay forecast.** A line trains only after a data gate: per line, at least 21 service
   days with coverage of 70 % or more, of which at least 3 are Saturdays or Sundays (the days need not
   be consecutive; the model's margin over the baselines is reported, not a condition). No line has
-  passed it: 7 days of 21 are counted (Red 4), the gate can first be evaluated on Mon 14 Dec, and
+  passed it: 4 to 9 days of 21 are counted (Red 4, on 1 Dec), the gate can first be evaluated on Mon 14 Dec, and
   only the baselines are published ([DEPLOY](docs/DEPLOY.md#forecast-gate-when-it-can-open-and-the-22-nov-backfill)).
-- **Weekly training on GitHub Actions.** The training Lambda (deployed, never run) cannot hold the
-  window of 14 Dec or a real 56-day window; the workflow, its OIDC role and run record are built and
-  measured on synthetic data, not deployed.
+- **Weekly training on GitHub Actions.** The training Lambda (deployed, never run, its schedule
+  disabled) cannot hold the window of 14 Dec or a real 56-day window; the workflow and its OIDC role
+  are deployed (1 Dec) and run 46704858038 succeeded with baselines only; the Monday schedule first
+  fires on 7 Dec.
 - **Incident detection, alert matching, weather comparison.** Running in production, not validated;
   the alert hand check is pending.
 - **Alert classifier.** A pilot on 50 hand labels; nothing depends on it ([ALERT_CLASSIFIER](docs/ALERT_CLASSIFIER.md)).

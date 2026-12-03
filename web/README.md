@@ -3,7 +3,7 @@
 Next.js (App Router, TypeScript strict, Tailwind) site, design system v2, that renders the Release 4 metric API
 ([docs/API.md](../docs/API.md)). Server components fetch the API and revalidate every 300 s, the
 cache lifetime of the gold export. Not deployed yet; see the Vercel note in
-[docs/DEPLOY.md](../docs/DEPLOY.md#public-site-on-vercel-not-executed).
+[docs/DEPLOY.md](../docs/DEPLOY.md#public-site-on-vercel-deployed-1-dec-2026).
 
 ## Run it locally
 
