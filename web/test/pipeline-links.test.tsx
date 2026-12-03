@@ -77,3 +77,46 @@ describe("small things from the audit", () => {
     expect(d.open).toBe(false);
   });
 });
+
+describe("the transform-success miss", () => {
+  it("names the slots, links each incident at a heading that exists, and says when the budget recovers", async () => {
+    const { render: r } = await import("@testing-library/react");
+    const { TransformMiss, TRANSFORM_MISSES } = await import("@/components/pipeline/TransformMiss");
+    r(<TransformMiss missed={3} total={216} />);
+    const box = screen.getByTestId("transform-miss");
+    expect(box).toHaveTextContent("3 of 216 hourly slots");
+    expect(box).toHaveTextContent("passes 99% from about 7 Dec");
+    expect(box).toHaveTextContent("age out of the window on 24, 26 and 29 Dec");
+    const headings = [...readFileSync("../docs/INCIDENTS.md", "utf8").matchAll(/^#{1,4} (.*)$/gm)].map((m) => slug(m[1]!));
+    for (const m of TRANSFORM_MISSES) {
+      expect(headings).toContain(m.anchor);
+      expect(within(box).getByRole("link", { name: m.title })).toHaveAttribute("href", expect.stringContaining(`docs/INCIDENTS.md#${m.anchor}`));
+    }
+  });
+});
+
+describe("the transform-success note on the pipeline page", () => {
+  const slo = (met: boolean) => ({
+    slos: [{ slo_name: "transform_success", window: "last_30d", target_pct: 99, good_events: 213, total_events: 216, actual_pct: 98.61, met, error_budget_used: 1.39, days_covered: 10, counts_toward_slo: true }],
+  });
+  const withSlo = (met: boolean) => {
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (new URL(url).pathname.endsWith("/slo")) {
+        const base = await (await real(url)).json();
+        return new Response(JSON.stringify({ ...base, data: slo(met) }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return real(input);
+    }));
+  };
+  it("is on the page while the 30-day objective is missed and gone once it is met", async () => {
+    withSlo(false);
+    await open("/pipeline");
+    expect(screen.getByTestId("transform-miss")).toHaveTextContent("3 of 216 hourly slots");
+    cleanup();
+    withSlo(true);
+    await open("/pipeline");
+    expect(screen.queryByTestId("transform-miss")).toBeNull();
+  });
+});

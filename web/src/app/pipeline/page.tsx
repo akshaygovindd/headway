@@ -6,6 +6,7 @@ import { getApi } from "@/lib/api";
 import { sloTitle } from "@/lib/definitions";
 import { formatNumber } from "@/lib/map";
 import { OwnMetric } from "@/components/trust";
+import { TransformMiss } from "@/components/pipeline/TransformMiss";
 import { capturePct } from "@/lib/heartbeat";
 import { quarantineReasons } from "@/lib/health-days";
 import type { HealthData, HeartbeatData, SloData } from "@/lib/types";
@@ -23,6 +24,8 @@ export default async function PipelinePage() {
     getApi<HeartbeatData>("/pipeline/heartbeat?hours=24"),
   ]);
   // The same figure, from the same function, as the "Captures" number on the home page.
+  // The 30-day transform-success objective, when it is judged and missed: the note below says which slots and when it recovers.
+  const miss = slo.ok ? slo.body.data.slos.find((s) => s.slo_name === "transform_success" && s.window === "last_30d" && s.counts_toward_slo && !s.met) : undefined;
   const capture = heartbeat.ok ? capturePct(heartbeat.body.data.rows) : null;
   return (
     <>
@@ -66,6 +69,7 @@ export default async function PipelinePage() {
               Arrival coverage is the share of scheduled arrivals Headway could match to an observed train. It is the objective that is not met: the analysis found the shortfall is trips and stops the feeds never show, not how often Headway polls.{" "}
               <a href={docUrl(`docs/MEASUREMENTS.md#${COVERAGE_ANALYSIS_ANCHOR}`)}>Read the coverage analysis</a>.
             </p>
+            {miss ? <TransformMiss missed={miss.total_events - miss.good_events} total={miss.total_events} /> : null}
           </div>
         </Card>
         <Card title="Daily pipeline runs" definition="4-freshness">
