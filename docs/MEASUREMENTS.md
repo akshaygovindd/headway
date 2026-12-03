@@ -1226,3 +1226,107 @@ If the decision is to act now rather than after the fix, the order of preference
 (81.4 % met, with caveat 1), then 75 %, then keeping 80 % unchanged (which would be missed every weekday).
 Scripts: `.local/cov/an5.py` to `an7.py` (git-ignored scratch, run on the production copy and the LAMP files
 in `.local/validation/lamp/`).
+
+### Matching `ADDED-…` trips to the scheduled trips they replace: go/no-go analysis (2 Dec 2026)
+
+Step 0 of the design for joining class (c) trips in the reconstruction. **Read-only analysis; no model, test or
+schema changed.** Same production copy and LAMP files as above (ten days, heavy rail only: Green and Mattapan
+are out of scope for v1, see below). Scripts: `.local/cov/an8.py` to `an11.py` (git-ignored).
+
+**The key is already in our data.** The trip updates we capture carry `route_id`, `direction_id` and
+`start_time` for 6,756 `ADDED` trips (5,562 also have vehicle positions). LAMP's `start_time` for the same ids
+equals ours in 5,557 of 5,557 cases. No LAMP dependency is needed to match.
+
+**Tolerance.** Scheduled start times are whole minutes. Matching a vehicle-backed `ADDED` trip to a scheduled
+trip that has no reconstructed row (same date, line, direction), one to one:
+
+| Start-time tolerance | `ADDED` trips with a candidate | Unambiguous 1:1 to an unseen trip | 1:1 to a **seen** trip (not a replacement) | Ambiguous rows |
+| --- | --- | --- | --- | --- |
+| 0 s (exact) | 1,358 | **1,080** | 122 | 257 |
+| 60 s | 2,332 | 1,110 | 864 | 549 |
+| 120 s | 3,288 | 1,135 | 1,479 | 990 |
+| 300 s | 5,315 | 456 | 1,844 | 5,671 |
+
+Widening from 0 to 120 s adds 55 matches and about twelve times the collisions with trips we did see, so the
+tolerance is **exact**. The ±120 s rule used in the LAMP split above is acceptable for counting but not as a
+pipeline rule. All 1,080 exact pairs are heavy rail (Red 731, Orange 200, Blue 149). **Green** `ADDED` trips start
+at arbitrary seconds (19:27:29, 06:50:10): four exact candidates in ten days, over 2,000 candidates within
+300 s that are mostly trips we did see. **Mattapan** has no exact pairs. Both stay out of scope.
+
+**Precision against LAMP.** Ground truth for "this scheduled trip was replaced" does not exist; the proxy is that
+LAMP has **no record under the scheduled id**. A pair is a proxy error when LAMP timed stops for the scheduled
+trip itself, so both the scheduled and the `ADDED` trip ran. A second, weaker check compares LAMP's times for the
+`ADDED` trip with the scheduled stop times (median absolute difference at most 15 minutes; delays make this
+a plausibility check, not truth).
+
+| Line | Pairs | LAMP has no record of the scheduled trip | Precision (Wilson 95 %) | A within 15 min of S's schedule |
+| --- | --- | --- | --- | --- |
+| Red | 731 | 714 | 97.7 % (96.3-98.5) | 92.3 % |
+| Orange | 200 | 191 | 95.5 % (91.7-97.6) | 98.5 % |
+| Blue | 149 | 122 | **81.9 %** (74.9-87.2) | 62.5 % |
+| All | 1,080 | 1,027 | 95.1 % (93.6-96.2) | |
+
+The exact rule alone is **below the proposed 98 % bar overall and on every line**, and Blue is clearly not
+usable: nearly one pair in five is a scheduled trip that also ran.
+
+**The CANCELED guard.** The proposed guard is that the scheduled trip is marked canceled or absent in our
+captured trip updates. Findings:
+- Our captured `trip_updates` keep only the **stop-level** relationship (`gtfs_rt.py` reads
+  `stop_time_update.schedule_relationship` and drops `trip.schedule_relationship`): the only values in ten days
+  are `SCHEDULED` (21.0 M rows) and `SKIPPED` (562 k). There is no `CANCELED`. A canceled trip with no stop
+  updates produces no row, so "absent" is the only signature our curated data can show.
+- Raw check, so the curated drop is not hiding it: for all 53 LAMP-collision pairs and a random 150 of the
+  other 1,027 (seed 7), I read the raw GTFS-realtime trip-update capture nearest 5 minutes before the scheduled
+  start and decoded the **trip-level** relationship of the scheduled id. **No `CANCELED` in 203 pairs**: the
+  trip is `SCHEDULED` (62) or not in the feed (141). The MBTA subway feed does not signal these trips as
+  canceled; it just stops carrying them or never predicts them.
+
+| Guard (scheduled trip S) | Pairs kept | Precision (LAMP proxy) | Red | Orange | Blue |
+| --- | --- | --- | --- | --- | --- |
+| none (exact start, unambiguous) | 1,080 | 95.1 % | 97.7 % (731) | 95.5 % (200) | 81.9 % (149) |
+| S absent from all captured trip updates of its day | 33 | 97.0 % | 100 % (23) | 90.0 % (10) | none |
+| S absent, or at least half its stops `SKIPPED` | 430 | 97.2 % | 97.7 % (309) | 88.6 % (35) | 98.8 % (86) |
+| S absent from the raw feed 5 min before its start (estimated from the sample) | about 770 | about 95 % | 97.7 % | 95.3 % | 87.8 % |
+| S's predictions end by 5 min after A's first position | 689 | 96.7 % | 98.1 % (422) | 96.4 % (169) | 90.8 % (98) |
+| **S has no vehicle position of its own id in our captures** | **316** | **99.7 %** (98.2-99.9) | **100 %** (277; 98.6-100) | 97.3 % (37) | 100 % (2) |
+
+So the CANCELED idea does not work as a confirming signal: it never occurs, "absent" is both rare in the
+curated data (33 pairs) and not discriminating in the raw feed (71 % of non-collisions against 64 % of
+collisions), and "mostly SKIPPED" adds 3,000 pairs of nothing in precision. The one guard that clears the bar is
+**the scheduled id was never carried by any vehicle**: if a vehicle did report S's own id, S was at least
+partly running and the `ADDED` trip is more likely a second run than its replacement (764 of the 1,080 pairs
+have such positions, in 752 of them on a different vehicle from the `ADDED` trip's).
+
+**Recall and coverage with the guards.** Of LAMP's 1,159 heavy-rail class (c) trips (the ±120 s count), the
+exact rule pairs 1,014 (87 %): Red 703 of 821, Orange 191 of 197, Blue 120 of 141. Coverage upper bound (the
+matched stops at the usable rate of the seen trips on the same line and day, ten days, same basis as above):
+
+| Rule | Matched stops | Coverage now → upper bound, all lines | Red | Orange | Blue |
+| --- | --- | --- | --- | --- | --- |
+| exact start, unambiguous | 16,653 | 76.8 → **80.2 %** | 64.2 → 77.4 | 81.8 → 86.7 | 87.3 → 91.4 |
+| exact start + S never carried by a vehicle | 3,805 | 76.8 → **77.5 %** | 64.2 → 67.7 | 81.8 → 82.7 | 87.3 → 87.4 |
+
+Hold-out (no parameters were fitted; the guards are binary and were chosen after looking at the same ten
+days, so this is a consistency check, not a test): precision of the exact rule 94.9 % on 22-26 Nov (664 pairs)
+and 95.4 % on 27 Nov-1 Dec (416); of the never-carried guard 99.7 % (287 pairs) and 100 % (29), a split too
+unbalanced to say more.
+
+**Result: no-go for the rule as proposed; a narrow go is possible, but it does not move the target
+decision.**
+1. Exact start time, one to one, is the right tolerance, but on its own it is 95.1 % precise (Blue 81.9 %)
+   against a 98 % bar. Do not build it without a guard.
+2. CANCELED is not available and not informative; drop it from the design.
+3. "S never carried by a vehicle" reaches 99.7 % (Red 100 %), but keeps 29 % of the pairs and lifts ten-day
+   coverage by only about 0.7 points (Red +3.5, Orange +0.9, Blue +0.1). The headline gain of the exact rule
+   (up to 80.2 %) is mostly the 764 pairs this guard removes, which are the doubtful ones.
+4. The Blue pairs look like extra trains that share a scheduled start time rather than replacements (62.5 %
+   within 15 minutes of the schedule); Blue should be excluded even if the rule goes ahead.
+5. Open question that decides whether to go further: why 764 never-reconstructed scheduled trips have positions
+   under their own id on a different vehicle. If those are the real runs mislabeled in our `int_vehicle_stop_events`
+   (for example stale or reassigned positions), fixing that is a larger and cleaner gain than matching `ADDED` ids.
+   Answering it needs the observations themselves (read-only, same copy) and is not part of this step.
+
+Consequently the recommendation above (keep 80 % on the current denominator, conditional on the matching fix)
+should be read as **conditional on step 5**: with the safe rule the expected gain is about 0.7 points ten-day and
+the weekday figure stays near 75 %. Nothing is changed in the pipeline; the design and plan wait for the Release 3
+sign-off.
