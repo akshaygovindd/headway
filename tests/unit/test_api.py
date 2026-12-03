@@ -855,6 +855,8 @@ def test_meta_never_reports_fresh_for_an_empty_export_or_null_coverage(
     assert c.get("/v1/meta").json()["status"] == "unavailable"
     # rows, but no coverage figure can be read
     monkeypatch.setattr(
-        api_app, "_export_coverage", lambda q: {**real(q), "mean_coverage_pct": None, "min_coverage_pct": None}
+        api_app,
+        "_export_coverage",
+        lambda q: {**real(q), "mean_coverage_pct": None, "min_coverage_pct": None},
     )
     assert c.get("/v1/meta").json()["status"] == "withheld"

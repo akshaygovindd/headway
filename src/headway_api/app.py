@@ -72,17 +72,24 @@ def _export_coverage(q: queries.Query) -> dict[str, Any]:
     (the manifest's); the coverage figures are those of the line reliability table, null when it
     cannot be read. Neither is a row of this response, which has none."""
     counts = q.snap.manifest.get("row_counts") or {}
-    cov: dict[str, Any] = {"rows": sum(int(n) for n in counts.values()), "withheld_rows": 0, "rule": RULE,
+    cov: dict[str, Any] = {"rows": sum(int(n) for n in counts.values()), "withheld_rows": 0,
+                           "rule": RULE,
                            "mean_coverage_pct": None, "min_coverage_pct": None}  # fmt: skip
     if "agg_line_reliability_window" in counts:
         try:
             rows, _, _ = q.run(
-                lambda b: f"select coverage_pct from read_parquet('{q.path(b, 'agg_line_reliability_window')}')"
+                lambda b: (
+                    "select coverage_pct from read_parquet("
+                    f"'{q.path(b, 'agg_line_reliability_window')}')"
+                )
             )
         except Exception:  # noqa: BLE001 - an unreadable table is null coverage, not an error
             rows = []
         got = _coverage(rows)
-        cov["mean_coverage_pct"], cov["min_coverage_pct"] = got["mean_coverage_pct"], got["min_coverage_pct"]
+        cov["mean_coverage_pct"], cov["min_coverage_pct"] = (
+            got["mean_coverage_pct"],
+            got["min_coverage_pct"],
+        )
     return cov
 
 
@@ -95,8 +102,11 @@ def _envelope(q: queries.Query, res: Result, settings: Settings) -> Envelope:
         data=res.data,
         coverage=coverage,
         status=freshness.response_status(
-            fresh["age_minutes"], coverage["rows"], coverage["withheld_rows"],
-            needs_coverage=res.coverage is not None, mean_coverage=coverage["mean_coverage_pct"],
+            fresh["age_minutes"],
+            coverage["rows"],
+            coverage["withheld_rows"],
+            needs_coverage=res.coverage is not None,
+            mean_coverage=coverage["mean_coverage_pct"],
         ),
         freshness=fresh,
         provenance={
@@ -383,8 +393,14 @@ def create_app(settings: Settings | None = None, source: GoldSource | None = Non
                 "freshness_rule": freshness.rule(),
             }  # fmt: skip
             return Result(
-                data, [], [], "", "Export freshness and the rules every value follows", [],
-                coverage=_export_coverage(q), all_versions=True,
+                data,
+                [],
+                [],
+                "",
+                "Export freshness and the rules every value follows",
+                [],
+                coverage=_export_coverage(q),
+                all_versions=True,
             )
 
         return serve(request, call)

@@ -378,7 +378,10 @@ def _timetable_verdict(day: str, hour: int, timetable: Timetable) -> tuple[str, 
     try:
         stops, peak = timetable(day, hour)
     except Exception as exc:  # an unreadable timetable is "cannot be told", never "no service"
-        return "unknown", f"{day} {hour:02d}h: the timetable could not be read ({type(exc).__name__})"
+        return (
+            "unknown",
+            f"{day} {hour:02d}h: the timetable could not be read ({type(exc).__name__})",
+        )
     why = f"{day} {hour:02d}h: {stops} scheduled trip-stops (timetable)"
     return ("quiet" if _is_quiet(stops, peak) else "service"), why
 
@@ -394,7 +397,8 @@ def _check_hour_scoped(
 
     Forecast: every hour of its target slot must be quiet. Marey: the observed hour must be quiet.
     The timetable decides; when it is not available the release's quality table does, and an hour
-    missing from both fails with the message "cannot be told". The detail names the branch that fired.
+    missing from both fails with the message "cannot be told". The detail names the branch
+    that fired.
     """
     counts: Mapping[str, int] = manifest.get("row_counts") or {}
     out: list[Check] = []
@@ -407,7 +411,13 @@ def _check_hour_scoped(
             continue
         as_of = manifest.get("data_as_of")
         if not as_of:
-            out.append(Check(f"service_hours:{table}", False, "empty and data_as_of is missing: cannot be told"))
+            out.append(
+                Check(
+                    f"service_hours:{table}",
+                    False,
+                    "empty and data_as_of is missing: cannot be told",
+                )
+            )
             continue
         at = datetime.fromisoformat(str(as_of).replace("Z", "+00:00"))
         verdicts: list[tuple[str, str]] = []
@@ -424,11 +434,20 @@ def _check_hour_scoped(
                     f"and hour_local = {hour}",
                 )
                 if found:
-                    verdicts.append(("quiet", f"{day} {hour:02d}h: no_service in the quality table"))
+                    verdicts.append(
+                        ("quiet", f"{day} {hour:02d}h: no_service in the quality table")
+                    )
                 elif present:
-                    verdicts.append(("service", f"{day} {hour:02d}h: the quality table has service"))
+                    verdicts.append(
+                        ("service", f"{day} {hour:02d}h: the quality table has service")
+                    )
                 else:
-                    verdicts.append(("unknown", f"{day} {hour:02d}h: no quality row and no timetable: cannot be told"))
+                    verdicts.append(
+                        (
+                            "unknown",
+                            f"{day} {hour:02d}h: no quality row and no timetable: cannot be told",
+                        )
+                    )
             else:
                 verdicts.append(_timetable_verdict(day, hour, timetable))  # type: ignore[arg-type]
         with_service = [w for v, w in verdicts if v == "service"]
@@ -438,7 +457,9 @@ def _check_hour_scoped(
         elif unknown:
             detail = "empty and the service in the hour cannot be told: " + "; ".join(unknown)
         else:
-            detail = "empty and the timetable has no or minimal service in the hour: " + "; ".join(w for _, w in verdicts)
+            detail = "empty and the timetable has no or minimal service in the hour: " + "; ".join(
+                w for _, w in verdicts
+            )
         out.append(Check(f"service_hours:{table}", not with_service and not unknown, detail))
     return out
 
@@ -532,7 +553,8 @@ def timetable_of(db_path: str) -> Timetable:
         con = duckdb_limits.connect(db_path, read_only=True)
         try:
             row = con.execute(
-                "select (select count(*) from int_scheduled_stop_times where service_date = ? and hour_local = ?), "
+                "select (select count(*) from int_scheduled_stop_times "
+                "where service_date = ? and hour_local = ?), "
                 "coalesce((select max(c) from (select count(*) as c from int_scheduled_stop_times "
                 "where service_date = ? group by hour_local)), 0)",
                 [day, hour, day],

@@ -232,7 +232,8 @@ def _quality(root: Path, rows: list[tuple[str, int, str, int]]) -> validate.Sour
     root.mkdir(parents=True, exist_ok=True)
     values = ", ".join(f"('{d}', {h}, '{st}', {n})" for d, h, st, n in rows)
     duckdb.connect().execute(
-        f"copy (select * from (values {values}) t(service_date, hour_local, status, scheduled_trip_stops)) "
+        f"copy (select * from (values {values}) "
+        "t(service_date, hour_local, status, scheduled_trip_stops)) "
         f"to '{root}/{validate.SERVICE_TABLE}.parquet'"
     )
     return validate.source_of(str(root))
@@ -243,7 +244,10 @@ def _empty_hour_check(
 ) -> validate.Check:
     counts = {table: 0, **({validate.SERVICE_TABLE: 1} if quality else {})}
     checks = validate._check_hour_scoped(
-        {"row_counts": counts, "data_as_of": as_of}, source, validate.query_of(duckdb.connect()), timetable
+        {"row_counts": counts, "data_as_of": as_of},
+        source,
+        validate.query_of(duckdb.connect()),
+        timetable,
     )
     return next(c for c in checks if c.name == f"service_hours:{table}")
 
@@ -282,9 +286,13 @@ def test_a_missing_quality_row_is_decided_by_the_timetable(tmp_path: Path) -> No
     unknown = _empty_hour_check("agg_forecast_next_hour", "2026-12-03T07:00:00Z", src)
     assert not unknown.ok and "cannot be told" in unknown.detail
     empty_timetable = lambda day, hour: (0, 4000)  # noqa: E731
-    quiet = _empty_hour_check("agg_forecast_next_hour", "2026-12-03T07:00:00Z", src, empty_timetable)
+    quiet = _empty_hour_check(
+        "agg_forecast_next_hour", "2026-12-03T07:00:00Z", src, empty_timetable
+    )
     assert quiet.ok and "(timetable)" in quiet.detail
-    busy = _empty_hour_check("agg_forecast_next_hour", "2026-12-03T07:00:00Z", src, lambda d, h: (900, 4000))
+    busy = _empty_hour_check(
+        "agg_forecast_next_hour", "2026-12-03T07:00:00Z", src, lambda d, h: (900, 4000)
+    )
     assert not busy.ok and "has service" in busy.detail
 
 
@@ -292,5 +300,7 @@ def test_an_unreadable_timetable_is_not_no_service(tmp_path: Path) -> None:
     def broken(day: str, hour: int) -> tuple[int, int]:
         raise RuntimeError("no such table")
 
-    check = _empty_hour_check("agg_forecast_next_hour", "2026-12-03T07:00:00Z", _quality(tmp_path, LATE_NIGHT), broken)
+    check = _empty_hour_check(
+        "agg_forecast_next_hour", "2026-12-03T07:00:00Z", _quality(tmp_path, LATE_NIGHT), broken
+    )
     assert not check.ok and "cannot be told" in check.detail
