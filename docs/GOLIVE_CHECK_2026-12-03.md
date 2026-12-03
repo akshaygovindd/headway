@@ -1,6 +1,29 @@
 # Go-live check of the labels pass, 3 Dec 2026
 
-## VERDICT: NO-GO on one item (an accessibility failure on `/pipeline`); everything else passes
+## FINAL VERDICT: GO (re-check of 8eb41ee)
+
+The first check (5f80524) was NO-GO on one accessibility failure on `/pipeline`; 8eb41ee fixes it, and the
+re-check below finds nothing that blocks. The first check follows unchanged, as the record of what was found.
+
+### Re-check of the preview at 8eb41ee (read-only; nothing pushed or deployed)
+
+Same preview, `origin/redesign` = 8eb41ee, Playwright (Chromium) and axe-core (wcag2a/aa, wcag21a/aa,
+best-practice), `.local/golive3/re.mjs`.
+
+| Check | Result |
+|---|---|
+| `/pipeline`, axe | **Clean at 375 and 1440 px** (was `link-in-text-block` x3 at both) |
+| Transform-miss note | Its three incident links compute `text-decoration-line: underline` at both widths |
+| Home heartbeat | "No gap in fresh data in the last 24 hours" at both widths (was "0 min at 17:00 ET") |
+| Three other routes (`/lines/Blue`, `/slow-zones`, `/how-we-measure`) and the home page | 0 console errors or warnings, axe clean, at both widths |
+
+Unchanged: the numbers check (52 of 52 against the API) and the labels-pass items stand from the first check;
+the changes in 8eb41ee are an underline rule, a fixture and one sentence. The 404 page's own "404" console line
+and the preview being identified by content rather than a printed SHA remain the only notes.
+
+---
+
+**Verdict on the 5f80524 preview: NO-GO, one blocker. Superseded by the GO above.**
 
 Checked: the Vercel preview `https://headway-boston-git-redesign-akshaygovindds-projects.vercel.app`
 (`origin/redesign` = 5f80524; the preview's HTML carries the new strings, "rebuilds its numbers hourly",
@@ -38,8 +61,8 @@ objective missed to the axe e2e. After it, repeat `/pipeline` only; the result w
 | `/methodology` | 308 to `/how-we-measure` (`location: /how-we-measure`); a browser lands on it at both widths |
 | Home | Headline "Boston subway service, measured from public feeds."; pill "8 of 8 lines above the 50% display threshold"; "How Headway works" says the numbers are rebuilt hourly |
 
-## Not blocking
+## Not blocking (first check)
 
-- The heartbeat's "0 min" line (above): reads oddly, harms nothing.
+- The heartbeat's "0 min" line: fixed in 8eb41ee.
 - The 404 page logs the browser's "Failed to load resource: 404" at both widths; that is the 404 itself.
 - The preview is identified by its content and the branch head, not by a printed SHA (the site does not print one).
