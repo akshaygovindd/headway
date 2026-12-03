@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * "N of 8 lines with a reportable figure", a disclosure that says what counts and names each line left
+ * "N of 8 lines above the 50% display threshold", a disclosure that says what counts and names each line left
  * out with its reason. A native <details> (works without script); the script adds Escape, which closes
  * the panel and returns focus to the pill.
  */
@@ -33,13 +33,16 @@ export function LinesPill({ count, total, left }: { count: number; total: number
       }}
     >
       <summary className="tap inline-flex cursor-pointer items-center gap-2 rounded-full bg-tint px-3 text-sm font-medium">
-        {count} of {total} lines have a figure
+        {count} of {total} lines above the 50% display threshold
         <span className="text-xs font-normal text-muted">{left.length ? "Why not all?" : "All shown"}</span>
         <span aria-hidden="true" className="text-muted">▾</span>
       </summary>
       <div className="absolute z-10 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg bg-card p-4 text-sm shadow-lg ring-1 ring-black/10" data-testid="measured-detail">
         <p className="font-medium">
-          A line has a figure when its main number (spacing for Red, Orange and Blue; on-time for Green and Mattapan) rests on at least 50% of its scheduled trips. Below that we show \u201cNot enough data\u201d instead.
+          A line is counted when its main number (spacing for Red, Orange and Blue; on-time for Green and Mattapan) rests on at least 50% of its scheduled trips. Below that we show \u201cNot enough data\u201d instead.
+        </p>
+        <p className="mt-2 text-muted" data-testid="measured-threshold-note">
+          This is the display threshold, not the 80% arrival-coverage objective: a line can be shown and still be below 80%. <a href="/pipeline">The objective and its status</a>.
         </p>
         {left.length ? (
           <ul className="mt-2 grid gap-1">

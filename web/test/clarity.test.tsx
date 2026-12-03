@@ -43,7 +43,7 @@ describe("home page, plain words", () => {
 
   it("the pill says it plainly and the header says Updated", async () => {
     await open("/");
-    expect(screen.getByTestId("measured-pill")).toHaveTextContent("7 of 8 lines have a figure");
+    expect(screen.getByTestId("measured-pill")).toHaveTextContent("7 of 8 lines above the 50% display threshold");
     expect(screen.getByTestId("measured-pill")).toHaveTextContent("Why not all?");
     expect(screen.getByTestId("data-pill")).toHaveTextContent(/^(Updated .+|Exported .+|Update time unknown)/);
   });

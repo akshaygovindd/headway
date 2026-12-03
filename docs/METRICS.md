@@ -714,10 +714,10 @@ the number of distinct checks whose worst status is `fail` (N) or `warn` (M), no
 - **Prediction error** below the 20 s timing floor of the reconstruction is shown as "~20 s", and the
   popover of that figure says "Below our ±20 s timing precision; the measured median was N s" with the
   API's own median (display rounding to one decimal only).
-- **"N of 8 lines have a figure"** (home, was "with a reportable figure") counts the lines whose primary figure is shown
+- **"N of 8 lines above the 50% display threshold"** (home; earlier "N of 8 lines have a figure", and before that "with a reportable figure") counts the lines whose primary figure is shown
   (heavy rail: share of gaps evenly spaced, `agg_headway_window`; light rail: on-time share,
   `agg_actual_deviation_window`), by the same 50 % rule as the line cards; its popover names each line
-  left out and why. It deliberately differs from the `/v1/lines` summary (`withheld_last_24h`,
+  left out and why, and says it is the display threshold, not the 80 % arrival-coverage objective. It deliberately differs from the `/v1/lines` summary (`withheld_last_24h`,
   `coverage_pct_last_24h`), which carries the coverage of the reliability table
   (`agg_line_reliability_window`, predicted deviation). Those two tables have different denominators:
   on 2 Dec Red read 68.1 % there and 42.9 % (headways) and 46.8 % (on time) in the tables behind its

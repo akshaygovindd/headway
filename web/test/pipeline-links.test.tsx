@@ -58,6 +58,15 @@ describe("small things from the audit", () => {
     expect(new Set(defs.map((a) => a.getAttribute("aria-label"))).size).toBe(defs.length); // names are unique
   });
 
+  it("the lines pill says it counts the 50% display threshold, not the 80% coverage objective", () => {
+    render(<LinesPill count={7} total={8} left={[]} />);
+    const pill = screen.getByTestId("measured-pill");
+    expect(pill).toHaveTextContent("7 of 8 lines above the 50% display threshold");
+    const note = screen.getByTestId("measured-threshold-note");
+    expect(note).toHaveTextContent("not the 80% arrival-coverage objective");
+    expect(note.querySelector("a")).toHaveAttribute("href", "/pipeline");
+  });
+
   it("the lines pill closes on a click elsewhere", () => {
     render(<div><LinesPill count={7} total={8} left={["Red Line: spacing figure withheld, 43% coverage, below 50%"]} /><p data-testid="elsewhere">x</p></div>);
     const d = screen.getByTestId("measured-pill") as HTMLDetailsElement;

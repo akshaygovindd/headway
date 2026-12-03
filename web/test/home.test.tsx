@@ -24,7 +24,7 @@ describe("home page", () => {
     expect(screen.getByTestId("subhead")).toHaveTextContent("Every figure shows how much data it rests on. Below 50%, we withhold it.");
     // Seven lines have a figure the coverage rule lets us show; Red is withheld.
     const pill = screen.getByTestId("measured-pill");
-    expect(pill).toHaveTextContent("7 of 8 lines have a figure");
+    expect(pill).toHaveTextContent("7 of 8 lines above the 50% display threshold");
     // It names the line left out and why, in the words of the card.
     expect(within(pill).getByTestId("measured-detail")).toHaveTextContent("Red Line: spacing figure withheld, 35% coverage, below 50%");
     expect(within(pill).getByTestId("measured-detail").querySelectorAll("li")).toHaveLength(1);
