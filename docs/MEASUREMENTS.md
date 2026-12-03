@@ -1295,7 +1295,9 @@ curated data (33 pairs) and not discriminating in the raw feed (71 % of non-coll
 collisions), and "mostly SKIPPED" adds 3,000 pairs of nothing in precision. The one guard that clears the bar is
 **the scheduled id was never carried by any vehicle**: if a vehicle did report S's own id, S was at least
 partly running and the `ADDED` trip is more likely a second run than its replacement (764 of the 1,080 pairs
-have such positions, in 752 of them on a different vehicle from the `ADDED` trip's).
+have such positions, in 752 of them on a different vehicle from the `ADDED` trip's). **Corrected on 3 Dec: those
+counts looked for the id on any day, and subway trip ids repeat across service days; on the pair's own day it is
+39 pairs, and the guard has to be read per day ([below](#own-id-vehicle-positions-of-the-replaced-scheduled-trips-where-each-one-disappears-3-dec-2026)).**
 
 **Recall and coverage with the guards.** Of LAMP's 1,159 heavy-rail class (c) trips (the ±120 s count), the
 exact rule pairs 1,014 (87 %): Red 703 of 821, Orange 191 of 197, Blue 120 of 141. Coverage upper bound (the
@@ -1326,7 +1328,107 @@ decision.**
    (for example stale or reassigned positions), fixing that is a larger and cleaner gain than matching `ADDED` ids.
    Answering it needs the observations themselves (read-only, same copy) and is not part of this step.
 
-Consequently the recommendation above (keep 80 % on the current denominator, conditional on the matching fix)
+**(Superseded by the 3 Dec investigation below: with the guard read per service day the safe rule keeps 1,041 of the 1,080 pairs at 98.7 % and the ten-day upper bound is 80.0 %.)** Consequently the recommendation above (keep 80 % on the current denominator, conditional on the matching fix)
 should be read as **conditional on step 5**: with the safe rule the expected gain is about 0.7 points ten-day and
 the weekday figure stays near 75 %. Nothing is changed in the pipeline; the design and plan wait for the Release 3
 sign-off.
+
+### Own-id vehicle positions of the replaced scheduled trips: where each one disappears (3 Dec 2026)
+
+Read-only, on the same 1 Dec copy of production (`int_vehicle_stop_events`, `fct_reconstructed_arrivals`,
+`stg_vehicle_positions`) and the LAMP files for 22 Nov to 1 Dec. Question: of the 1,080 exact-start `ADDED`
+pairs (scheduled trip S never reconstructed, `ADDED` trip A), 764 were said to have vehicle positions under S's own
+id. Why is S not reconstructed from them?
+
+**The 764 was a measurement error, mine.** The earlier query counted vehicle positions whose `trip_id` equals S's id
+on any day. MBTA subway trip ids repeat across service days (the same weekday id returns on 1 to 5 other days of the
+ten), so most of those positions belong to other days' runs of the same id. Counted on the pair's own service date
+(the day derived from `event_ts` as dbt does it, ET with the 3 a.m. cutoff) the figure is **39 of 1,080**.
+
+**Trace of the 1,080 frozen pairs** (service date, S, A, line, start time, vehicles in
+`.local/cov/an12_reason.parquet`, git-ignored; the stages are the models' own: raw positions, then
+`not is_stale_position` and `event_ts` present, then de-duplication on (vehicle, trip, event time), then
+`int_vehicle_stop_events` with its `exclusion_reason`, then run segmentation, then `fct_reconstructed_arrivals`'
+stop matching). The first stage at which S has nothing left, with a reason code:
+
+| Code | First stage where S disappears | Reason | Pairs | Red | Orange | Blue |
+| --- | --- | --- | --- | --- | --- | --- |
+| R0 | raw positions | no position under S's id on any of the ten days | 316 | 277 | 37 | 2 |
+| R1 | raw positions | S's id appears only on other service days (1 to 5 of them); none on its own day | 725 | 440 | 159 | 126 |
+| R2 | stale filter | positions exist on the day, all flagged `is_stale_position` (a parked vehicle repeating S's id) | 10 | 7 | 3 | 0 |
+| R5 | stop matching | 1 to 4 usable observations survive de-duplication and `int_vehicle_stop_events` (`exclusion_reason` null, one segment) but the observed stretch is one point (0 m): no scheduled stop lies inside it, so no arrival row is produced | 29 | 7 | 1 | 21 |
+
+R3 (lost between staging and `int_vehicle_stop_events`) and R4 (an `exclusion_reason`: `added_trip`,
+`unscheduled_trip`, `no_shape`, `off_shape`) occur for **none** of the pairs. No pair is lost by the model's
+exclusion rules: each is absent from the raw feed, filtered as stale, or too short to span a stop.
+
+**The 752 "different vehicle" cases.** Reproduced on the frozen pairs, 731 of the 764 have no vehicle in common
+with A (the earlier 752 is not reproducible from the frozen set; I use 731). By code: R1 695 of 725, R2 7 of 10,
+R5 29 of 29. For R1 the comparison is meaningless, because S's positions are from other days' runs. The 39 same-day
+cases are the only real ones:
+- **R5, 29 pairs (21 Blue):** a different vehicle reports S's id for one to four positions at or near the origin
+  and then the id disappears, while another vehicle runs as A. This reads as a train assigned S while waiting
+  at the terminal and replaced before departure (reassignment), not as a second run of S.
+- **R2, 10 pairs (7 Red):** one stale position (a single timestamp 01:05 to 02:01 the night after the service day,
+  hours after S's start, repeated by 2 to 132 captures) of a parked vehicle that still carries S's id, while A runs.
+  A stale position, not a second run.
+- Two real runs of the same id, an id collision with another vehicle and a vehicle running S under A's id are not
+  distinguishable from our positions alone; none of the 39 shows two sequences running along the shape under S's id.
+
+**Against LAMP, all 39 are collisions:** LAMP has timed stops for S's id in all 39 (29 + 10), so S did run in
+LAMP's record although our positions show almost nothing. The 53 collisions of Step 0 are these 39, 13 pairs
+where S's id is on other days only (R1) and 1 with no positions at all.
+
+**Five concrete cases** (times ET, from `stg_vehicle_positions`):
+1. Red, 23 Nov, S 77871258 (start 05:18), A `ADDED-1585100879`: A ran on R-548CBDCB from 05:19:26 to 06:08:46 (50
+   positions, stop sequence 10 to 220). S's id has one stale position (STOPPED_AT at sequence 1, event time 01:36:47 the next night,
+   hours after S's start) on R-548CD4B3, repeated by 33 captures (R2). LAMP has S.
+2. Blue, 22 Nov, S 78878136 (start 00:24), A `ADDED-1585100576`: A ran on B-548CCCC2 from 00:12:57 to 00:42:51 (32
+   positions). S's id has two positions on B-548CCCA4 at 00:21:12 at sequence 1 (R5, span 0 m). LAMP has S.
+3. Red, 26 Nov, S 77929130 (start 08:25), A `ADDED-1585108376`: S's id has one position on R-548CDD4F at 08:21:19
+   (sequence 50, IN_TRANSIT_TO); A ran on R-548CE031 from 08:23:12 to 09:04:40 (43 positions) (R5).
+4. Red, 23 Nov, S 77871055 (start 08:47), A `ADDED-1585101783`: S's id has no position on 23 Nov; it appears on
+   24 Nov (39 positions, R-548CD5BD, 08:46:59-09:25:06) and on 1 Dec (14, R-548CF608, 09:02:17-09:06:35). A ran
+   on R-548CB895 from 08:42:05 to 09:30:09 (R1: the id of another day, not a second run).
+5. Orange, 25 Nov, S 77798456 (start 15:12), A `ADDED-1585107286`: S's id has one position on O-548CD5C9 at 15:15:14;
+   A ran on O-548CD098 from 15:20:09 to 15:55:14 (R5).
+
+**Is there a safe pipeline fix for the own-id positions? No.** Nothing is recoverable: 1,041 pairs have no position
+under S's id on the day (R0, R1), 10 only stale ones, and the 29 R5 trips have a single point each, which cannot
+place an arrival (reconstruction needs a stretch with a stop inside it). Lowering the span rule would invent arrivals
+from one position. Own-id handling in `int_vehicle_stop_events` is not where the 11 % goes.
+
+**What the investigation does change: the guard of Step 0 was date-blind.** "S was never carried by a vehicle"
+should be "S has no position under its own id on its service date". Same ten days, the same LAMP proxy
+(precision = LAMP has no timed stops under S's id):
+
+| Guard | Pairs | Precision, all | Red | Orange | Blue |
+| --- | --- | --- | --- | --- | --- |
+| none | 1,080 | 95.1 % | 97.7 % (731) | 95.5 % (200) | 81.9 % (149) |
+| S has no own-id position on any day (Step 0) | 316 | 99.7 % | 100 % (277) | 97.3 % (37) | 100 % (2) |
+| **S has no own-id position on its service date** | **1,041** | **98.7 %** (Wilson 97.8-99.2) | **99.6 %** (717; 98.8-99.9) | 97.4 % (196; 94.2-98.9) | 95.3 % (128; 90.2-97.8) |
+
+The pairs added by reading the guard per day are the 725 R1 pairs: 712 of 725 (98.2 %) are precise. Hold-out
+(consistency only; the guard is a bug fix of the Step 0 definition, but it was still found after looking at
+the same ten days): 98.1 % on 22-26 Nov (630 of 642) and 99.5 % on 27 Nov-1 Dec (397 of 399).
+
+Coverage upper bound (ten days, matched stops at the usable rate of seen trips on the same line and day; an
+upper bound, not a forecast):
+
+| Scope with the per-day guard | Matched stops | Coverage now → upper bound, all lines | Red | Orange | Blue |
+| --- | --- | --- | --- | --- | --- |
+| Red only | 10,671 | 76.8 → **78.9 %** | 64.2 → 77.1 | unchanged | unchanged |
+| Red and Orange | 14,591 | 76.8 → **79.7 %** | 64.2 → 77.1 | 81.8 → 86.6 | unchanged |
+| Red, Orange and Blue | 16,103 | 76.8 → **80.0 %** | 64.2 → 77.1 | 81.8 → 86.6 | 87.3 → 90.8 |
+
+**Decision.**
+- **Own-id positions in the pipeline: drop.** There is nothing to fix there; document it (this section).
+- **Joining `ADDED` trips with the per-day guard: fix, scoped by line.** Red clears the 98 % bar (99.6 %) and
+  carries most of the gain (64.2 → 77.1 on the line, 76.8 → 78.9 % overall). Orange (97.4 %) and Blue (95.3 %) do
+  not clear it on their own; take them only if the bar is relaxed to the all-lines 98.7 %. Green and Mattapan
+  stay out of scope.
+- The recommendation above ("keep 80 % on the current denominator, fix the matching first") stands, and its
+  premise is now met for Red: with Red only the ten-day bound is 78.9 %, so 80 % is reachable only with all three
+  lines, and the weekday figure stays below it.
+- Design and plan (`/Users/akshay/.claude/plans/giggly-painting-wand.md`) still need the guard replaced by
+  the per-day one and the 98 % bar applied per line before any build; no model, test or schema change was made.
