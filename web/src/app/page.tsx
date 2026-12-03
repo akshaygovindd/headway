@@ -125,7 +125,7 @@ export default async function Home() {
         <details className="mt-6 max-w-3xl text-base" data-testid="how-it-works">
           <summary className="tap cursor-pointer font-semibold">How Headway works</summary>
           <p className="mt-2 text-muted">
-            Headway reads the MBTA&apos;s public real-time feeds every minute and compares where trains actually were with the schedule and with the MBTA&apos;s own predictions. Every number shows how much of the service it could observe, and a number backed by under half of it is withheld rather than guessed. Hours when Headway&apos;s own collection was down are marked and never counted against the trains.{" "}
+            Headway reads the MBTA&apos;s public real-time feeds every minute, rebuilds its numbers hourly (so this page is hours-fresh, not live), and compares where trains actually were with the schedule and with the MBTA&apos;s own predictions. Every number shows how much of the service it could observe, and a number backed by under half of it is withheld rather than guessed. Hours when Headway&apos;s own collection was down are marked and never counted against the trains.{" "}
             <Link href="/how-we-measure">Read the methodology</Link>.
           </p>
         </details>

@@ -44,6 +44,12 @@ describe("home page", () => {
     expect(b.compareDocumentPosition(screen.getByTestId("how-it-works")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("says how often it refreshes, and names the longest gap in fresh data on the heartbeat", async () => {
+    await home();
+    expect(screen.getByTestId("how-it-works")).toHaveTextContent("rebuilds its numbers hourly");
+    expect(screen.getByTestId("longest-gap")).toHaveTextContent(/^Longest gap in fresh data: .+ ET/);
+  });
+
   it("lists the lines in fixed order with Red withheld and the others as measured", async () => {
     await home();
     const cards = within(screen.getByRole("list", { name: "Lines" })).getAllByRole("listitem");
@@ -202,6 +208,10 @@ describe("accuracy plot labels", () => {
     expect(within(section).getByTestId("accuracy-axis")).toHaveTextContent("Median absolute error (s)");
     const legend = within(section).getByRole("list", { name: "Legend" });
     expect(legend).toHaveTextContent("Dot: median absolute error, 0–5 min ahead");
+    // The chart leads with the 10-20 minute horizon, where lines differ (0-5 is mostly the timing floor).
+    expect(legend.textContent!.indexOf("10–20 min ahead")).toBeLessThan(legend.textContent!.indexOf("0–5 min ahead"));
+    const first = screen.getAllByRole("list", { name: "Prediction accuracy by line" })[0]!.querySelector("li")!.textContent!;
+    expect(first.indexOf("10–20 min")).toBeLessThan(first.indexOf("0–5 min"));
     expect(legend).toHaveTextContent("Ring: median absolute error, 10–20 min ahead");
     expect(section).toHaveTextContent(/not a confidence interval/);
   });

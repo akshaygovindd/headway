@@ -1,4 +1,4 @@
-import { annotateMarey, layoutMarey, type MareyLayout, type PathStop } from "@/lib/marey";
+import { annotateMarey, layoutMarey, placeMarkers, type MareyLayout, type PathStop } from "@/lib/marey";
 import { hhmmET } from "@/lib/time";
 import type { MareyRow } from "@/lib/types";
 
@@ -93,13 +93,18 @@ function Svg({ uid, rows, hourStart, orientation, minutes, label, annotations, p
         <path d={p.solid} stroke="#10141A" strokeWidth={2} data-kind="observed" />
         <path d={p.dashed} stroke="#10141A" strokeWidth={2} strokeDasharray="6 4" data-kind="estimated" />
       </g>
-      {annotations.map((a, i) => {
-        const pos = l.position(a.at, a.stop_id);
-        if (!pos) return null;
+      {placeMarkers(
+        annotations.flatMap((a, i) => {
+          const pos = l.position(a.at, a.stop_id);
+          // The number is the note's place in this chart's own list (1..n), whether or not its marker is in view.
+          return pos ? [{ a, num: i + 1, x: pos.x, y: pos.y }] : [];
+        }),
+      ).map((m) => {
+        const x = m.x + m.dx;
         return (
-          <g key={`${a.kind}-${a.stop_id}`} data-kind={a.kind}>
-            <circle cx={pos.x} cy={pos.y} r={9} fill={a.kind === "bunching" ? "#C93A8B" : "#fff"} stroke="#C93A8B" strokeWidth={2} />
-            <text x={pos.x} y={pos.y + 4} textAnchor="middle" fill={a.kind === "bunching" ? "#fff" : "#C93A8B"} fontWeight={700}>{i + 1}</text>
+          <g key={`${m.a.kind}-${m.a.stop_id}`} data-kind={m.a.kind} data-n={m.num}>
+            <circle cx={x} cy={m.y} r={9} fill={m.a.kind === "bunching" ? "#C93A8B" : "#fff"} stroke="#C93A8B" strokeWidth={2} />
+            <text x={x} y={m.y + 4} textAnchor="middle" fill={m.a.kind === "bunching" ? "#fff" : "#C93A8B"} fontWeight={700}>{m.num}</text>
           </g>
         );
       })}

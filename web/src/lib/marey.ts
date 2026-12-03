@@ -61,6 +61,27 @@ export function annotateMarey(rows: MareyRow[], perKind = 2): MareyAnnotation[] 
   return [...top("bunching"), ...top("long_wait")].map((a) => ({ kind: a.kind, stop_id: a.stop_id, stop_name: a.stop_name, at: a.at, gap_s: a.gap_s, expected_s: a.expected_s }));
 }
 
+/**
+ * Markers nudged apart where two would sit on top of each other (two notes at
+ * the same station and minute). Each marker keeps its own number (the note's place in its chart's list); only its position moves, by whole
+ * marker diameters along the time axis, alternating either side.
+ */
+export function placeMarkers<T extends { x: number; y: number }>(markers: T[], radius = 9): (T & { dx: number; dy: number })[] {
+  const placed: (T & { dx: number; dy: number })[] = [];
+  const gap = radius * 2 + 2;
+  markers.forEach((m) => {
+    let dx = 0;
+    let step = 0;
+    const clash = (x: number) => placed.some((p) => Math.hypot(p.x + p.dx - x, p.y + p.dy - m.y) < gap);
+    while (clash(m.x + dx) && step < 12) {
+      step += 1;
+      dx = (step % 2 ? 1 : -1) * Math.ceil(step / 2) * gap;
+    }
+    placed.push({ ...m, dx, dy: 0 });
+  });
+  return placed;
+}
+
 export type PathStop = { id: string; name: string };
 export type Branch = { label: string | null; stops: PathStop[]; exclusive: Set<string> };
 

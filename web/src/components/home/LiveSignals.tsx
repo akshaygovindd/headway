@@ -2,7 +2,7 @@ import Link from "next/link";
 import { OwnMetric } from "@/components/trust";
 import { STATE_PATTERN } from "@/components/home/NetworkDiagram";
 import type { ChecksSummary } from "@/lib/checks";
-import { heartbeatBars, type HeartbeatBar } from "@/lib/heartbeat";
+import { heartbeatBars, longestGapText, type HeartbeatBar } from "@/lib/heartbeat";
 import { HEALTH_RAMP, STATE_LABEL, type SegmentState } from "@/lib/health";
 import { hourLabel, hourET } from "@/lib/time";
 
@@ -72,6 +72,7 @@ export function LiveSignals({
                 <span>Bar height: share of one-minute captures that ran</span>
                 <span className="flex items-center gap-1"><span aria-hidden="true" className="hatch-outage inline-block h-2.5 w-4" /> Hatched: our data gap, not evaluated</span>
               </p>
+              {longestGapText(heartbeat) ? <p className="mt-0.5 text-xs text-muted" data-testid="longest-gap">{longestGapText(heartbeat)}</p> : null}
             </>
           ) : (
             <p className="text-sm text-muted">Capture heartbeat not published.</p>

@@ -1,5 +1,6 @@
 // Capture heartbeat: Headway's own data collection (the checks count is in checks.ts).
 
+import { hourET, hourLabel, SERVICE_HOURS } from "./time";
 import type { HeartbeatRow } from "./types";
 
 export type HeartbeatBar = { hour_start: string; completeness: number; outage: boolean; missed: number };
@@ -23,4 +24,24 @@ export function capturePct(rows: HeartbeatRow[]): number | null {
 
 export function outageHours(rows: HeartbeatRow[]): number {
   return rows.filter((r) => r.data_outage).length;
+}
+
+/**
+ * The longest stretch without fresh feed data in the window, and whether it fell in the hours with no scheduled
+ * service (01:00 to 05:00 ET, when the MBTA publishes no moving vehicles, so a long gap is expected, not a fault).
+ */
+export function longestGap(rows: HeartbeatRow[]): { minutes: number; hour: string; overnight: boolean } | null {
+  let best: HeartbeatRow | null = null;
+  for (const r of rows) if (r.feed_gap_min != null && (best == null || r.feed_gap_min > (best.feed_gap_min as number))) best = r;
+  if (!best || best.feed_gap_min == null) return null;
+  const h = hourET(best.hour_start);
+  return { minutes: best.feed_gap_min, hour: hourLabel(h), overnight: !SERVICE_HOURS.includes(h) };
+}
+
+/** "Longest gap in fresh data: 58 min at 03:00 ET (overnight, no scheduled service)". */
+export function longestGapText(rows: HeartbeatRow[]): string | null {
+  const g = longestGap(rows);
+  if (!g) return null;
+  const mins = g.minutes >= 120 ? `${Math.round(g.minutes / 60)} h` : `${Math.round(g.minutes)} min`;
+  return `Longest gap in fresh data: ${mins} at ${g.hour} ET${g.overnight ? " (overnight, no scheduled service)" : ""}`;
 }

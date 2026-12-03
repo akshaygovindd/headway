@@ -76,3 +76,22 @@ describe("shuttle stretches and branches", () => {
     expect([...c].sort()).toEqual(["a", "b", "c", "d"]);
   });
 });
+
+import { placeMarkers } from "@/lib/marey";
+
+describe("placeMarkers", () => {
+  it("moves a marker off another at the same spot, keeping every number and leaving distant ones alone", () => {
+    const out = placeMarkers([{ x: 100, y: 50, num: 1 }, { x: 100, y: 50, num: 2 }, { x: 300, y: 50, num: 3 }]);
+    expect(out.map((m) => m.num)).toEqual([1, 2, 3]);
+    expect(out[0]!.dx).toBe(0);
+    expect(Math.abs(out[1]!.dx)).toBeGreaterThanOrEqual(18);
+    expect(out[2]!.dx).toBe(0);
+    for (let i = 0; i < out.length; i++)
+      for (let j = i + 1; j < out.length; j++)
+        expect(Math.hypot(out[i]!.x + out[i]!.dx - out[j]!.x - out[j]!.dx, out[i]!.y - out[j]!.y)).toBeGreaterThanOrEqual(18);
+  });
+  it("separates three on one spot", () => {
+    const out = placeMarkers([1, 2, 3].map((n) => ({ x: 10, y: 10, num: n })));
+    expect(new Set(out.map((m) => m.dx)).size).toBe(3);
+  });
+});

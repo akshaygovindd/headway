@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capturePct, heartbeatBars, outageHours } from "@/lib/heartbeat";
+import { capturePct, heartbeatBars, longestGapText, outageHours } from "@/lib/heartbeat";
 import { hhmmET, hourET, SERVICE_HOURS } from "@/lib/time";
 
 const hb = (hour_start: string, missed: number, outage = false) => ({ hour_start, expected_runs: 60, missed_runs: missed, feed_gap_min: missed, data_outage: outage });
@@ -11,6 +11,21 @@ describe("heartbeat", () => {
     expect(capturePct([])).toBeNull();
     expect(outageHours(rows)).toBe(1);
     expect(heartbeatBars(rows).map((b) => [b.completeness, b.outage])).toEqual([[1, false], [0.5, true]]);
+  });
+});
+
+describe("the longest gap in fresh data", () => {
+  // 08:00Z in November is 03:00 ET (no scheduled service); 17:00Z is 12:00 ET.
+  it("says overnight, no scheduled service, when the gap fell in the hours with no service", () => {
+    const rows = [hb("2026-11-24T08:00:00Z", 0), { ...hb("2026-11-24T09:00:00Z", 0), feed_gap_min: 58 }];
+    expect(longestGapText(rows)).toBe("Longest gap in fresh data: 58 min at 04:00 ET (overnight, no scheduled service)");
+  });
+  it("does not say it for a gap during service hours", () => {
+    const rows = [{ ...hb("2026-11-24T17:00:00Z", 0), feed_gap_min: 7 }, hb("2026-11-24T18:00:00Z", 0)];
+    expect(longestGapText(rows)).toBe("Longest gap in fresh data: 7 min at 12:00 ET");
+  });
+  it("is absent without data", () => {
+    expect(longestGapText([])).toBeNull();
   });
 });
 

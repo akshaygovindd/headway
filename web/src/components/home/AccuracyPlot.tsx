@@ -9,8 +9,8 @@ const W = 240;
 const PAD = 8;
 
 /**
- * Prediction accuracy per line: the median absolute error of the MBTA's countdown 0-5 minutes
- * ahead (dot) and 10-20 minutes ahead (ring), joined by a connector. The statistic is named on the
+ * Prediction accuracy per line: the median absolute error of the MBTA's countdown 10-20 minutes
+ * ahead (ring, listed first: the horizon where lines differ) and 0-5 minutes ahead (dot, mostly at the timing floor), joined by a connector. The statistic is named on the
  * plot's axis and in the legend. The connector only joins the two horizons: it is not a range, and
  * nothing here is a confidence interval. Withheld lines are hatched. The drawing is decorative; the
  * numbers beside it carry the values.
@@ -53,16 +53,16 @@ export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
                 </svg>
               )}
               <span className="flex flex-wrap items-center gap-x-4 text-sm">
-                <span className="flex items-center gap-1">0&ndash;5 min <Metric long cell={r.near} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 0-5 min ahead` }} /></span>
                 <span className="flex items-center gap-1">10&ndash;20 min <Metric long cell={r.far} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 10-20 min ahead` }} /></span>
+                <span className="flex items-center gap-1">0&ndash;5 min <Metric long cell={r.near} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 0-5 min ahead` }} /></span>
               </span>
             </li>
           );
         })}
       </ul>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Legend">
-        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#3346B8" /></svg> Dot: median absolute error, 0&ndash;5 min ahead</li>
         <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#fff" stroke="#3346B8" strokeWidth="2.5" /></svg> Ring: median absolute error, 10&ndash;20 min ahead</li>
+        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#3346B8" /></svg> Dot: median absolute error, 0&ndash;5 min ahead</li>
         <li className="flex items-center gap-1.5"><span aria-hidden="true" className="hatch-withheld inline-block h-3 w-5" /> Not enough data</li>
       </ul>
       <p className="mt-2 text-sm text-muted">

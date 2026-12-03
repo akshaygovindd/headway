@@ -15,3 +15,12 @@ describe("page titles", () => {
     expect(metadata.robots).toEqual({ index: false });
   });
 });
+
+import config from "../next.config";
+
+describe("/methodology", () => {
+  it("redirects permanently to /how-we-measure", async () => {
+    const rules = await config.redirects!();
+    expect(rules).toContainEqual({ source: "/methodology", destination: "/how-we-measure", permanent: true });
+  });
+});

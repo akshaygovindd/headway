@@ -67,6 +67,13 @@ describe("line page", () => {
     expect(marey.querySelector('[data-kind="observed"]')).not.toBeNull();
     expect(marey.querySelector('[data-kind="estimated"]')).not.toBeNull();
     expect(marey.querySelector('[data-kind="timetable"]')).not.toBeNull();
+    // Markers are numbered per chart: its own notes list runs 1..n, and every marker drawn carries one of those numbers.
+    for (const chart of screen.getAllByTestId("marey")) {
+      const notes = chart.querySelectorAll('[data-testid="marey-notes"] > li').length;
+      const drawn = [...chart.querySelectorAll("[data-n]")].map((g) => Number(g.getAttribute("data-n")));
+      for (const n of drawn) expect(n).toBeGreaterThanOrEqual(1);
+      for (const n of drawn) expect(n).toBeLessThanOrEqual(notes);
+    }
     expect(within(marey).getByRole("link", { name: /Open full chart/ })).toHaveAttribute("href", expect.stringMatching(/^#marey-full-/));
     // Annotations appear only when the last hour had bunching or a long wait (marey.test.ts covers the rules).
     const notes = screen.queryByTestId("marey-notes");
