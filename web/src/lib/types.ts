@@ -279,11 +279,11 @@ export type HeartbeatData = { hours: number; rows: HeartbeatRow[] };
 /** Where the numbers come from: the run and commit that exported them (null before those fields). */
 export type MetaProvenance = {
   release_id?: string | null;
-  run_id: string | null;
-  git_sha: string | null;
-  exported_at: string | null;
-  data_as_of: string | null;
-  metric_versions: Record<string, number>;
+  run_id?: string | null;
+  git_sha?: string | null;
+  exported_at?: string | null;
+  data_as_of?: string | null;
+  metric_versions?: Record<string, number>;
 };
 
 export type FreshnessRule = {
