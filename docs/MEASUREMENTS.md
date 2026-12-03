@@ -1514,4 +1514,4 @@ so that hour would no longer read zero; the size is bounded by the usable rate o
 **Decision (proposed, not built):** *fix, scoped*, in two steps: (1) the join with the strict guard (cancelled scheduled trip, no own-id position that day, exact start,
 one to one) for Red, Orange and Blue; the 98 % bar is met on every line, and the looser per-day guard is not needed for v1; (2) separately, decide whether
 `OTHER_EFFECT` alerts that say "Delays" should count as disruption (a classification change, not a metric change). No model, test or schema change has been made. The
-2 Dec to 3 Dec acceptance item X4 stays open until you accept this cause.
+Accepted 3 Dec: X4 treats the 3 Dec alarm as explained; the 8 Blue trips stay unexplained.

@@ -60,17 +60,23 @@ HANDCHECK_KINDS = ("matched incident", "unmatched incident", "unmatched alert")
 FEATURES = ("rolling_median_30m", "rolling_median_60m", "headway_share", "alert", "skipped_share")
 # Alarm transitions since the R3 switch-on that are understood (same shape as acceptance_r2):
 # an alarm with no entry here is unexplained until a commit adds its cause.
-KNOWN_CAUSES: dict[str, list[r2.Cause]] = {}
-# Alarm transitions with a recorded investigation but no established cause: they do NOT clear X4,
-# the detail only points at the record. Move an entry to KNOWN_CAUSES once the cause is shown.
-UNDER_INVESTIGATION: dict[str, tuple[datetime, datetime, str]] = {
-    "headway-arrival-coverage-low": (
-        datetime(2026, 12, 3, 18, 0, tzinfo=UTC),
-        datetime(2026, 12, 4, 0, 0, tzinfo=UTC),
-        "3 Dec 13:29 ET, midday Blue and Orange: under investigation (INCIDENTS.md, "
-        "'Arrival coverage alarm on 2 and 3 Dec')",
-    )
+KNOWN_CAUSES: dict[str, list[r2.Cause]] = {
+    "headway-arrival-coverage-low": [
+        (
+            datetime(2026, 12, 3, 18, 0, tzinfo=UTC),
+            datetime(2026, 12, 4, 0, 0, tzinfo=UTC),
+            "3 Dec 13:29 ET midday Blue and Orange dip, MBTA disruption: Blue alert 1048782 "
+            "(disabled train at Airport, 10:20-13:22 ET), Orange alert 1048772 (signal problem, "
+            "09:55-14:58 ET), both OTHER_EFFECT so not flagged as disruption; Blue trips cancelled "
+            "in the feed (20 of 56) with ADDED replacements excluded by design, own-id trips "
+            "85-94 min after the timetable dropped by the one-hour cut; capture healthy; 8 Blue "
+            "trips remain unexplained (INCIDENTS.md, 'Arrival coverage alarm on 2 and 3 Dec')",
+        )
+    ]
 }
+# Transitions with a recorded investigation but no accepted cause do NOT clear X4; the detail only
+# points at the record. Move an entry to KNOWN_CAUSES once the cause is accepted.
+UNDER_INVESTIGATION: dict[str, tuple[datetime, datetime, str]] = {}
 WRITES = r"boto3|s3://|\b(insert|update|delete|drop|create|copy)\s+(into|table|from)\b"
 RANDOM_SPLIT = re.compile(
     r"train_test_split|ShuffleSplit|\bKFold\b|StratifiedKFold|shuffle\s*=\s*True|"

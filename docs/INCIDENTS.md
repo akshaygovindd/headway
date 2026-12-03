@@ -601,8 +601,11 @@ Format, one entry per drill, newest last:
 
 ## Arrival coverage alarm on 2 and 3 Dec: a midday Blue and Orange dip (3 Dec)
 
-**Status: under investigation.** The acceptance check X4 stays open for this alarm (`UNDER_INVESTIGATION` in
-`scripts/acceptance_r3.py`, not `KNOWN_CAUSES`) until the cause is accepted. The analysis is in
+**Status: explained (accepted 3 Dec).** Cause: MBTA service disruption on Blue and Orange (a disabled train at
+Airport, an Orange signal problem, Blue trips cancelled in the feed with `ADDED` replacements, and late trips beyond
+the one-hour window), seen through two of our rules working as designed. The acceptance check X4 treats the alarm as
+explained (`KNOWN_CAUSES` in `scripts/acceptance_r3.py`). **8 Blue trips on 3 Dec stay unexplained** (no positions, no
+cancellation, no replacement). The analysis is in
 [MEASUREMENTS](MEASUREMENTS.md#the-blue-midday-gap-1-3-dec-where-the-scheduled-trips-disappear-3-dec-2026).
 
 - **Symptom:** `headway-arrival-coverage-low` (`ArrivalCoveragePct` under 70 for 3 hours) went to ALARM on
@@ -632,8 +635,8 @@ Format, one entry per drill, newest last:
 - **Tuesday's explanation does not hold as written.** MEASUREMENTS said Blue "ran 25-40 minutes late" and the 11:00 hour
   was not reconstructed. The lateness at 09:00 and 10:00 ET was real (median +1,490 and +2,330 s), but the zero at
   11:00 comes from cancelled trips and their `ADDED` replacements, not from lateness (corrected there).
-- **Open:** whether to call it explained. It is real MBTA disruption seen through two of our rules (the `ADDED` exclusion
-  and the one-hour implausibility cut), plus a disruption flag that misses `OTHER_EFFECT` delay alerts; 8 Blue
-  trips on 3 Dec have neither positions nor a cancellation and are unexplained. Whether a fix is safe and worth building
-  is in MEASUREMENTS.
+- **Accepted as explained:** real MBTA disruption seen through two of our rules (the `ADDED` exclusion and the one-hour
+  implausibility cut), plus a disruption flag that misses `OTHER_EFFECT` delay alerts. 8 Blue trips on 3 Dec have neither
+  positions nor a cancellation and remain unexplained. The proposed fix (the `ADDED` join with the cancellation guard) is
+  in MEASUREMENTS and is not built.
 - **Detection:** the alarm worked as designed.

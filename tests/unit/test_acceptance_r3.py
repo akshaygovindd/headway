@@ -179,11 +179,26 @@ def test_x3_still_fails_when_the_current_release_is_old(monkeypatch: pytest.Monk
     assert r3.x_r3_tables(now)[0] == "FAIL"
 
 
-def test_the_3_dec_coverage_alarm_stays_open_while_under_investigation() -> None:
+def test_the_3_dec_coverage_alarm_is_explained_but_another_day_is_not() -> None:
     on = datetime(2026, 12, 3, 18, 29, 59, tzinfo=UTC)
-    assert r3.KNOWN_CAUSES == {}
+    cw = FakeCloudWatch("OK", [_alarm("headway-arrival-coverage-low", on)])
+    state, detail = r3.x_alarms(cw, T0, on)
+    assert state == "PASS", detail
+    assert "8 Blue trips remain unexplained" in detail
+    later = datetime(2026, 12, 5, 18, 29, tzinfo=UTC)
+    cw = FakeCloudWatch("OK", [_alarm("headway-arrival-coverage-low", later)])
+    assert r3.x_alarms(cw, T0, later)[0] == "FAIL"
+
+
+def test_an_alarm_under_investigation_does_not_clear_x4(monkeypatch: pytest.MonkeyPatch) -> None:
+    on = datetime(2026, 12, 3, 18, 29, 59, tzinfo=UTC)
+    monkeypatch.setattr(r3, "KNOWN_CAUSES", {})
+    monkeypatch.setitem(
+        r3.UNDER_INVESTIGATION,
+        "headway-arrival-coverage-low",
+        (T0, datetime(2026, 12, 4, tzinfo=UTC), "under investigation"),
+    )
     cw = FakeCloudWatch("OK", [_alarm("headway-arrival-coverage-low", on)])
     state, detail = r3.x_alarms(cw, T0, on)
     assert state == "FAIL"
-    assert "UNEXPLAINED" in detail
     assert "under investigation" in detail
