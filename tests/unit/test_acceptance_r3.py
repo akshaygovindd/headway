@@ -104,9 +104,9 @@ class FakeCloudWatch:
         return P()
 
 
-def _alarm(name: str) -> dict[str, Any]:
+def _alarm(name: str, at: datetime = T0) -> dict[str, Any]:
     data = json.dumps({"newState": {"stateValue": "ALARM"}})
-    return {"AlarmName": name, "Timestamp": T0, "HistoryData": data}
+    return {"AlarmName": name, "Timestamp": at, "HistoryData": data}
 
 
 def test_train_alarm_must_be_quiet() -> None:
@@ -179,11 +179,11 @@ def test_x3_still_fails_when_the_current_release_is_old(monkeypatch: pytest.Monk
     assert r3.x_r3_tables(now)[0] == "FAIL"
 
 
-def test_the_3_dec_coverage_alarm_is_explained_but_another_day_is_not() -> None:
+def test_the_3_dec_coverage_alarm_stays_open_while_under_investigation() -> None:
     on = datetime(2026, 12, 3, 18, 29, 59, tzinfo=UTC)
-    state, detail = r3.r2.judge_alarms([("headway-arrival-coverage-low", on)], r3.KNOWN_CAUSES)
-    assert state == "PASS", detail
-    later = datetime(2026, 12, 5, 18, 29, tzinfo=UTC)
-    assert (
-        r3.r2.judge_alarms([("headway-arrival-coverage-low", later)], r3.KNOWN_CAUSES)[0] == "FAIL"
-    )
+    assert r3.KNOWN_CAUSES == {}
+    cw = FakeCloudWatch("OK", [_alarm("headway-arrival-coverage-low", on)])
+    state, detail = r3.x_alarms(cw, T0, on)
+    assert state == "FAIL"
+    assert "UNEXPLAINED" in detail
+    assert "under investigation" in detail

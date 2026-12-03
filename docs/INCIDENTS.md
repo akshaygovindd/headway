@@ -601,29 +601,39 @@ Format, one entry per drill, newest last:
 
 ## Arrival coverage alarm on 2 and 3 Dec: a midday Blue and Orange dip (3 Dec)
 
+**Status: under investigation.** The acceptance check X4 stays open for this alarm (`UNDER_INVESTIGATION` in
+`scripts/acceptance_r3.py`, not `KNOWN_CAUSES`) until the cause is accepted. The analysis is in
+[MEASUREMENTS](MEASUREMENTS.md#the-blue-midday-gap-1-3-dec-where-the-scheduled-trips-disappear-3-dec-2026).
+
 - **Symptom:** `headway-arrival-coverage-low` (`ArrivalCoveragePct` under 70 for 3 hours) went to ALARM on
   2 Dec at 13:29 ET and back to OK at 15:29 ET, then to ALARM on 3 Dec at **13:29:59 ET (18:29:59Z, not
   13:29Z)** and was still in ALARM at 14:00 ET. The hourly values were 64.3, 62.9 and 60.8 for 11:00, 12:00 and
-  13:00 ET on 3 Dec (54.8 for 14:00), against 56.4 to 83.5 the day before.
-- **Which lines and hours (3 Dec, `agg_actual_deviation_hourly`):** the dip is **Blue** and **Orange**. Blue had
-  **no usable arrival at 10:00, 11:00 and 12:00 ET** (0 of 237, 222 and 219 scheduled trip stops), 54 % at 13:00
-  and 40 % at 09:00; Blue's morning peak was normal (97 to 99 %). Orange fell to 42, 30 and 42 % at 11:00 to
-  13:00 ET (80 % at 10:00). Red, Mattapan and Green stayed between 40 and 85 % (Red 40 % at 10:00, 57 to 73 %
-  after); Green-D 53 to 59 %.
-- **Capture health was fine:** `agg_capture_heartbeat_hourly` has 60 of 60 expected runs, 0 missed and a 0 minute
-  feed gap in every hour from 09:00 to 13:00 ET, and no hour is flagged `data_outage`. So the feed was being
-  captured; the arrivals were not reconstructed.
-- **MBTA alerts at the time:** none that explains it. Every Blue, Orange and Red alert in those hours is an
-  accessibility issue, an unknown or other effect (elevators, a station); none is a service disruption and none
-  excluded a trip stop (`n_stop_excluded` is 0). Only Green-C and Green-E carried a service disruption.
-  `agg_active_alerts` holds no delay data, so delays on the day are not visible there.
-- **Not a new regression of the transform:** the same Blue gap occurred at 11:00 ET on 1 Dec (0 of 222) and on
-  2 Dec (45 %), and Orange dips in the same hours every day (52 and 76 % at 11:00). It is the midday thinning
-  that the 77 % arrival coverage SLO already reports as not met, deeper today.
-- **Cause: not established.** Capture, alerts and the outage flags are ruled out; what the vehicle positions
-  looked like for Blue at 10:00 to 12:00 ET (a feed that carried no Blue positions, or positions that
-  reconstruction rejected) has not been read. Next step: read `int_vehicle_stop_events` for Blue on 3 Dec for
-  those hours on a production copy. Until then the alarm is recorded as real thin coverage, not as a fault of
-  a deploy: the first transform run on image `f88ea53` was the 18:20Z one, after the alarm's three bad hours
-  had passed (16:00 to 18:00Z).
+  13:00 ET on 3 Dec (54.8 for 14:00).
+- **Which lines and hours:** Blue and Orange. **Blue** had no usable arrival at 10:00, 11:00 and 12:00 ET on 3 Dec
+  (0 of 237, 222 and 219 scheduled trip stops); on 1 Dec only 11:00 was zero (59, 0 and 62 % at 10:00 to 12:00 ET)
+  and on 2 Dec 11:00 read 45 % (91, 45 and 95 %). So "zero 10:00 to 12:00 on 1, 2 and 3 Dec" holds for 3 Dec only.
+  **Orange** read 42, 30 and 42 % at 11:00 to 13:00 ET on 3 Dec.
+- **Capture health was fine:** 60 of 60 expected runs, 0 missed, 0 minute feed gap in every hour from 09:00 to
+  13:00 ET, no hour flagged `data_outage`.
+- **What the feed shows (first findings, 3 Dec):** the MBTA published a service problem on both lines that our
+  disruption flag did not see. Blue alert 1048782, "Delays of about 10 minutes due to a disabled train at
+  Airport", active 10:20 to 13:22 ET; Orange alert 1048772, "Delays of about 15 minutes due to a signal problem
+  between Wellington and Assembly", active 09:55 to 14:58 ET. Both carry `effect = OTHER_EFFECT`, not a delay or
+  detour effect, so `is_service_disruption` was false and the hours counted. In the trip updates, 20 of 56 scheduled
+  Blue trips starting 10:00 to 13:00 ET had every stop SKIPPED and no vehicle (cancelled), and the Blue trips
+  that ran under their own id read a median 85 to 94 minutes after the timetable, which the hourly table drops as
+  "implausible" (over 3,600 s: 298 arrivals at 10:00 and 11:00). On Orange 19 of 59 trips starting 11:00 to 14:00 ET ran
+  under an `ADDED-…` id with the scheduled trip's exact start time and 9 were cancelled.
+- **Not new, and not a deploy:** 1 Dec 11:00 ET had the same Blue zero: all 33 scheduled Blue trips starting 10:09
+  to 12:22 ET were cancelled in the feed (every stop SKIPPED, no own-id position); 22 of them were run by an `ADDED-…`
+  trip with the same start time, which the pipeline excludes by design (`added_trip`), and 11 were not run at all.
+  The timetable is identical on 24 Nov and 1 Dec (same trip and stop counts every hour), so there was no service change.
+  The first transform run on image `f88ea53` was the 18:20Z one, after the alarm's three bad hours.
+- **Tuesday's explanation does not hold as written.** MEASUREMENTS said Blue "ran 25-40 minutes late" and the 11:00 hour
+  was not reconstructed. The lateness at 09:00 and 10:00 ET was real (median +1,490 and +2,330 s), but the zero at
+  11:00 comes from cancelled trips and their `ADDED` replacements, not from lateness (corrected there).
+- **Open:** whether to call it explained. It is real MBTA disruption seen through two of our rules (the `ADDED` exclusion
+  and the one-hour implausibility cut), plus a disruption flag that misses `OTHER_EFFECT` delay alerts; 8 Blue
+  trips on 3 Dec have neither positions nor a cancellation and are unexplained. Whether a fix is safe and worth building
+  is in MEASUREMENTS.
 - **Detection:** the alarm worked as designed.

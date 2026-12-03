@@ -1005,12 +1005,13 @@ By hour the shortfall is flat: every hour from 06:00 to 23:00 loses 4.2-6.1 % of
 coverage is 72.9-79.9 % from 07:00 to 23:00 (lowest 11:00-12:00, 72.9 and 73.6 %). The start of service is low
 (04:00 27.6 %, 05:00 66.8 %) but small: 3 % of the shortfall in total.
 
-**The 1 Dec midday dip (the alarm).** 10:00-12:00 ET read 64, 56 and 70 %. Blue ran 25-40 minutes
-late (median deviation +1,543 s at 09:00 and +2,330 s at 10:00) and the 11:00 hour's scheduled trips
-were not reconstructed (0 of 222; 8 vehicles in the feed, against 12 at 08:00), and Red read 44, 41
-and 61 %. No line-scope alert flagged them (`service_disruption` false), so the hours count. That is a
-real service problem reaching the metric, not a capture fault (capture completeness 100 %, no data
-outage in the hours).
+**The 1 Dec midday dip (the alarm).** 10:00-12:00 ET read 64, 56 and 70 %. Blue ran late at 09:00 and 10:00
+(median +1,490 and +2,330 s) and the 11:00 hour's scheduled trips were not reconstructed (0 of 222). *Corrected
+3 Dec:* the 11:00 zero is not lateness. All 33 scheduled Blue trips starting 10:09 to 12:22 ET were cancelled in
+the feed and 22 of them ran under `ADDED-…` ids that the pipeline excludes (see
+[the Blue midday gap](#the-blue-midday-gap-1-3-dec-where-the-scheduled-trips-disappear-3-dec-2026)). Red read
+44, 41 and 61 %. No line-scope alert flagged them (`service_disruption` false), so the hours count. Capture was
+healthy (completeness 100 %, no data outage in the hours).
 
 ### Did the poll spacing guard lower coverage?
 
@@ -1432,3 +1433,85 @@ upper bound, not a forecast):
   lines, and the weekday figure stays below it.
 - Design and plan (`/Users/akshay/.claude/plans/giggly-painting-wand.md`) still need the guard replaced by
   the per-day one and the 98 % bar applied per line before any build; no model, test or schema change was made.
+
+## The Blue midday gap (1-3 Dec): where the scheduled trips disappear (3 Dec 2026)
+
+Question: is the recurring Blue midday gap (and the Orange dip) our pipeline or the MBTA, and does Tuesday's
+"Blue ran 25-40 minutes late" hold? Read-only. 1 Dec comes from the ten-day production copy (`prod_cov_qc`, rebuilt
+through 1 Dec 19:39Z); 2 and 3 Dec from the curated vehicle-position, trip-update and alert Parquet in the raw bucket
+(14:00 to 18:59Z, read-only), classified against the Tuesday timetable (Blue trip ids are the same on every weekday and
+the hourly stop counts are identical on 24 Nov and 1 Dec: no service change on 1 Dec). Scripts `.local/cov/bl*.py`.
+
+**What the gold table says** (`agg_actual_deviation_hourly`, Blue, arrivals / scheduled trip stops):
+
+| ET hour | 1 Dec | 2 Dec | 3 Dec |
+| --- | --- | --- | --- |
+| 09:00 | 266 / 309 | 300 / 309 | 124 / 309 |
+| 10:00 | 141 / 237 | 215 / 237 | **0** / 237 |
+| 11:00 | **0** / 222 | 100 / 222 | **0** / 222 |
+| 12:00 | 135 / 219 | 208 / 219 | **0** / 219 |
+| 13:00 | 227 / 231 | 228 / 231 | 124 / 231 |
+
+So the gap is not "zero 10:00 to 12:00 on all three days": 1 Dec has one zero hour, 2 Dec none (11:00 is 45 %), 3 Dec three.
+Orange on 3 Dec: 80, 42, 30 and 42 % at 10:00 to 13:00. Capture was complete in every one of these hours (60 of 60 runs, no gap).
+
+**Day 1 Dec, Blue 10:00 to 12:59 ET: where each scheduled trip disappears.** 63 scheduled trips; 30 reconstructed under their own id.
+The other 33 have **no vehicle position under their own id on the service date** and **every one of their trip-update
+rows is SKIPPED** (the feed's cancellation: 228 or 240 rows each, all stops). First stage: **raw positions**, reason
+"cancelled by the MBTA", not a pipeline stage. Of the 33:
+
+| Outcome | Trips |
+| --- | --- |
+| A `ADDED-…` trip with the same direction and the exact same start time ran the route (observations present, 714 stop events at 11:00 and 12:00, excluded as `added_trip` in `int_vehicle_stop_events`) | **22** |
+| No replacement with that start time (11:43 to 12:22 ET starts) | 11 |
+
+At 11:00 ET 1,002 of 1,440 Blue positions (70 %) carried an `ADDED-…` id, at 12:00 531 (37 %); 41 `ADDED` Blue trips for the day, 17 of
+them running 11:05 to 12:45 ET, each one vehicle for about 30 minutes (85 to 112 positions, one vehicle). For the 22, the stage where the
+trip disappears from our metrics is therefore `int_vehicle_stop_events` (exclusion `added_trip`, by design) and the cause is the MBTA
+cancelling the scheduled trip and running its replacement under a new id.
+
+**Examples (1 Dec, ET).** Scheduled 78879156 (10:33, direction 0): 228 trip-update rows all SKIPPED, 0 positions; `ADDED-1585121832` started
+10:33:00 in the same direction, positions 11:08:17 to 11:40:12 on one vehicle. Scheduled 78879133 (10:38, direction 1) and
+`ADDED-1585121850` (10:38:00; positions 11:12:39 to 11:40:22). Scheduled 78879165 (11:04, direction 1) and `ADDED-1585121922`
+(11:04:00; 11:48:47 to 12:16:20). Unreplaced: 78879151 (11:43, direction 1), 78879101 (11:45, direction 0): cancelled, no run.
+
+**Day 3 Dec (the alarm).** MBTA alerts were active: Blue 1048782 "Delays of about 10 minutes due to a disabled train at Airport"
+(10:20 to 13:22 ET) and Orange 1048772 "Delays of about 15 minutes due to a signal problem between Wellington and Assembly"
+(09:55 to 14:58 ET), both `OTHER_EFFECT`, so neither is a service disruption in `int_disrupted_line_hours`. Blue trips starting 10:00 to 13:00 ET (56):
+
+| Class | Trips |
+| --- | --- |
+| Cancelled (all stops SKIPPED, no positions) | 20 |
+| Own id with positions | 26 (plus 1 that also has a same-start `ADDED`) |
+| No own positions; `ADDED` with the same start | 1 |
+| No own positions, no cancellation, no replacement | 8 (unexplained) |
+
+The 26 trips that ran under their own id arrived a **median 5,090 s (10:00 starts) and 5,633 s (11:00 starts) after the timetable** (p90
+5,478 and 5,919 s), 14 of 14 and 11 of 11 over 3,600 s. The hourly table calls a deviation over an hour "more likely a wrong trip match than a
+late train" and leaves it out: 54 + 87 + 60 + 97 arrivals at 10:00 and 11:00. Whether these trains were 85 minutes late or carried the ids of
+earlier, cancelled trips cannot be told from the feed; either way the alert's "10 minutes" understates it. Orange 3 Dec (trips starting 11:00 to 13:59):
+28 own id (median +1,948 s at 11:00 and +1,085 s at 12:00, back to +86 s at 13:00), **19 replaced by an `ADDED` trip with the exact start**, 9 cancelled,
+3 predictions only. Orange on 2 Dec was normal (57 own, 2 replaced).
+
+**Is it our pipeline or the MBTA?** The cause is the MBTA (cancelled trips, replacement `ADDED` runs, large delays). What turns it into a coverage hole
+is two of our rules working as designed: `ADDED-…` observations are excluded (`added_trip`), and deviations over an hour are not counted. Neither is a
+fault; the dip is real thin coverage of a disrupted service, and it is also why the day-level number looks worse than the service was.
+
+**Does Tuesday's explanation hold?** Half. "Blue ran 25-40 minutes late" is right for 09:00 and 10:00 ET on 1 Dec (the gold medians are +1,490 and
++2,330 s). "So the 11:00 hour was not reconstructed" is wrong: 11:00 is zero because its scheduled trips were cancelled and 12 of the 18 unseen
+trips starting that hour had an `ADDED` replacement that we exclude. Corrected in the text above.
+
+**Is there a safe fix?** Yes, and it is the `ADDED` join already planned, with a stronger guard that these days supply for free. Requiring that the scheduled
+trip's trip updates are **all SKIPPED** (the cancellation) on top of "no own-id position on its service date" and the exact start time, the ten-day
+precision against LAMP is **386 of 386 (100 %)**: Blue 85 of 85, Orange 22 of 22, Red 279 of 279; the 14 LAMP collisions that remained under the
+per-day guard alone (Blue 6, Orange 5, Red 3) all have scheduled trips that were not cancelled, so the cancellation signal removes every one. The cost is
+recall: 386 of the 1,041 per-day-guarded pairs qualify, so the ten-day coverage upper bound is **77.7 %** (from 76.8 %: Blue 87.3 to 89.6, Orange
+81.8 to 82.4, Red 64.2 to 67.7) against 80.0 % for the per-day guard alone. Same caveats as before: an upper bound, chosen after looking at the same ten
+days (no separate hold-out for the SKIPPED guard), Green and Mattapan out of scope. On 1 Dec Blue 11:00 it would recover 12 of the 18 unseen trips starting in the hour (the exact-start replacement exists) and 22 of the 33 over 10:00 to 12:59,
+so that hour would no longer read zero; the size is bounded by the usable rate of seen trips that day. It does not touch
+3 Dec's delayed own-id trips (the hour cut) or the 11 cancelled trips without a run.
+
+**Decision (proposed, not built):** *fix, scoped*, in two steps: (1) the join with the strict guard (cancelled scheduled trip, no own-id position that day, exact start,
+one to one) for Red, Orange and Blue; the 98 % bar is met on every line, and the looser per-day guard is not needed for v1; (2) separately, decide whether
+`OTHER_EFFECT` alerts that say "Delays" should count as disruption (a classification change, not a metric change). No model, test or schema change has been made. The
+2 Dec to 3 Dec acceptance item X4 stays open until you accept this cause.

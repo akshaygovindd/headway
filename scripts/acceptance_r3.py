@@ -60,17 +60,16 @@ HANDCHECK_KINDS = ("matched incident", "unmatched incident", "unmatched alert")
 FEATURES = ("rolling_median_30m", "rolling_median_60m", "headway_share", "alert", "skipped_share")
 # Alarm transitions since the R3 switch-on that are understood (same shape as acceptance_r2):
 # an alarm with no entry here is unexplained until a commit adds its cause.
-KNOWN_CAUSES: dict[str, list[r2.Cause]] = {
-    "headway-arrival-coverage-low": [
-        (
-            datetime(2026, 12, 3, 18, 0, tzinfo=UTC),
-            datetime(2026, 12, 4, 0, 0, tzinfo=UTC),
-            "midday thin coverage 3 Dec, 11:00-13:00 ET: Blue had no usable arrival 10:00-12:00 ET "
-            "and Orange 30-42 %; capture healthy (60/60 runs), no service-disruption alert on "
-            "either line; root cause not established (INCIDENTS.md: Arrival coverage alarm on "
-            "2 and 3 Dec)",
-        )
-    ]
+KNOWN_CAUSES: dict[str, list[r2.Cause]] = {}
+# Alarm transitions with a recorded investigation but no established cause: they do NOT clear X4,
+# the detail only points at the record. Move an entry to KNOWN_CAUSES once the cause is shown.
+UNDER_INVESTIGATION: dict[str, tuple[datetime, datetime, str]] = {
+    "headway-arrival-coverage-low": (
+        datetime(2026, 12, 3, 18, 0, tzinfo=UTC),
+        datetime(2026, 12, 4, 0, 0, tzinfo=UTC),
+        "3 Dec 13:29 ET, midday Blue and Orange: under investigation (INCIDENTS.md, "
+        "'Arrival coverage alarm on 2 and 3 Dec')",
+    )
 }
 WRITES = r"boto3|s3://|\b(insert|update|delete|drop|create|copy)\s+(into|table|from)\b"
 RANDOM_SPLIT = re.compile(
@@ -532,7 +531,17 @@ def x_alarms(cw: Any, since: datetime, now: datetime) -> Result:
             items += [i for i in page["AlarmHistoryItems"] if i["AlarmName"].startswith("headway")]
     except Exception as exc:
         return "MANUAL", f"cannot read alarm history: {type(exc).__name__}"
-    return r2.judge_alarms(r2.alarm_transitions(items), KNOWN_CAUSES)
+    transitions = r2.alarm_transitions(items)
+    state, detail = r2.judge_alarms(transitions, KNOWN_CAUSES)
+    notes = sorted(
+        {
+            note
+            for name, when in transitions
+            if (inv := UNDER_INVESTIGATION.get(name)) and inv[0] <= when < inv[1]
+            for note in [inv[2]]
+        }
+    )
+    return state, detail + (f" [{'; '.join(notes)}]" if notes else "")
 
 
 # --- main ----------------------------------------------------------------------------------
