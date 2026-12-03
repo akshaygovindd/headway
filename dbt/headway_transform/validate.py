@@ -338,23 +338,63 @@ def _check_data(manifest: Mapping[str, Any], source: Source, query: Query) -> li
     return out
 
 
-def _service_hours(as_of: datetime) -> list[tuple[str, int]]:
-    """(service_date, hour_local) of the hour of ``as_of`` and the one before, as dbt reads them."""
-    out = []
-    for back in (0, 1):
-        local = (as_of - timedelta(hours=back)).astimezone(TIMEZONE)
-        day = (local - timedelta(hours=SERVICE_DAY_CUTOFF_HOUR)).date()
-        out.append((day.isoformat(), local.hour))
-    return out
+# no_service thresholds: dbt vars no_service_min_trip_stops / no_service_min_peak_share.
+NO_SERVICE_MIN_TRIP_STOPS = 20
+NO_SERVICE_MIN_PEAK_SHARE = 0.03
+
+# (service_date, hour_local) -> (scheduled trip-stops in the hour, the service date's busiest hour)
+# straight from the timetable (int_scheduled_stop_times); an hour the timetable lacks is (0, peak).
+Timetable = Callable[[str, int], tuple[int, int]]
 
 
-def _check_hour_scoped(manifest: Mapping[str, Any], source: Source, query: Query) -> list[Check]:
-    """An hour-scoped table may be empty only in an hour the timetable has (almost) no service.
+def _local_hour(ts: datetime) -> tuple[str, int]:
+    """(service_date, hour_local) of an instant, as dbt reads them."""
+    local = ts.astimezone(TIMEZONE)
+    return (local - timedelta(hours=SERVICE_DAY_CUTOFF_HOUR)).date().isoformat(), local.hour
 
-    The hours judged are those of ``data_as_of`` and the hour before (the Marey table is the last
-    complete hour); empty is allowed when either is ``no_service`` in this release's own
-    ``agg_quality_checks_hourly``, the same rule as the quality checks. If that cannot be told,
-    empty fails.
+
+def _judged_hours(table: str, as_of: datetime) -> list[tuple[str, int]]:
+    """The hours whose service decides whether ``table`` may be empty.
+
+    The forecast table is built for the slot [t + 15 min, t + 75 min), t the quarter hour at or
+    before ``as_of`` (int_forecast_serving_grid), so it is judged on the hours of that slot, not on
+    the hour before ``as_of``. The Marey table holds the latest complete hour: the hour before the
+    one ``as_of`` is in (int_window_hours).
+    """
+    if table == "agg_forecast_next_hour":
+        t = as_of.replace(minute=as_of.minute // 15 * 15, second=0, microsecond=0)
+        ends = (t + timedelta(minutes=15), t + timedelta(minutes=75) - timedelta(seconds=1))
+        return list(dict.fromkeys(_local_hour(e) for e in ends))
+    return [_local_hour(as_of - timedelta(hours=1))]
+
+
+def _is_quiet(stops: int, peak: int) -> bool:
+    """The rule of agg_quality_checks_hourly: few trip-stops, or a small share of the day's peak."""
+    return stops < NO_SERVICE_MIN_TRIP_STOPS or stops < NO_SERVICE_MIN_PEAK_SHARE * peak
+
+
+def _timetable_verdict(day: str, hour: int, timetable: Timetable) -> tuple[str, str]:
+    """('quiet' | 'service' | 'unknown', why) for one service hour, from the timetable itself."""
+    try:
+        stops, peak = timetable(day, hour)
+    except Exception as exc:  # an unreadable timetable is "cannot be told", never "no service"
+        return "unknown", f"{day} {hour:02d}h: the timetable could not be read ({type(exc).__name__})"
+    why = f"{day} {hour:02d}h: {stops} scheduled trip-stops (timetable)"
+    return ("quiet" if _is_quiet(stops, peak) else "service"), why
+
+
+def _check_hour_scoped(
+    manifest: Mapping[str, Any],
+    source: Source,
+    query: Query,
+    timetable: Timetable | None = None,
+) -> list[Check]:
+    """An hour-scoped table may be empty only in the hours it is built for when the timetable has
+    (almost) no service there.
+
+    Forecast: every hour of its target slot must be quiet. Marey: the observed hour must be quiet.
+    The timetable decides; when it is not available the release's quality table does, and an hour
+    missing from both fails with the message "cannot be told". The detail names the branch that fired.
     """
     counts: Mapping[str, int] = manifest.get("row_counts") or {}
     out: list[Check] = []
@@ -366,26 +406,40 @@ def _check_hour_scoped(manifest: Mapping[str, Any], source: Source, query: Query
             out.append(Check(f"service_hours:{table}", True, f"{n} rows"))
             continue
         as_of = manifest.get("data_as_of")
-        quiet: list[tuple[str, int]] = []
-        if as_of and SERVICE_TABLE in counts:
-            at = datetime.fromisoformat(str(as_of).replace("Z", "+00:00"))
-            for day, hour in _service_hours(at):
+        if not as_of:
+            out.append(Check(f"service_hours:{table}", False, "empty and data_as_of is missing: cannot be told"))
+            continue
+        at = datetime.fromisoformat(str(as_of).replace("Z", "+00:00"))
+        verdicts: list[tuple[str, str]] = []
+        for day, hour in _judged_hours(table, at):
+            if timetable is None:
                 found = _one(
                     query,
                     f"select count(*) from {source(SERVICE_TABLE)} where service_date = '{day}' "
                     f"and hour_local = {hour} and status = 'no_service'",
                 )
+                present = _one(
+                    query,
+                    f"select count(*) from {source(SERVICE_TABLE)} where service_date = '{day}' "
+                    f"and hour_local = {hour}",
+                )
                 if found:
-                    quiet.append((day, hour))
-        out.append(
-            Check(
-                f"service_hours:{table}",
-                bool(quiet),
-                "empty and the timetable has no or minimal service in the hour"
-                if quiet
-                else "empty while the timetable has service (or it cannot be told)",
-            )
-        )
+                    verdicts.append(("quiet", f"{day} {hour:02d}h: no_service in the quality table"))
+                elif present:
+                    verdicts.append(("service", f"{day} {hour:02d}h: the quality table has service"))
+                else:
+                    verdicts.append(("unknown", f"{day} {hour:02d}h: no quality row and no timetable: cannot be told"))
+            else:
+                verdicts.append(_timetable_verdict(day, hour, timetable))  # type: ignore[arg-type]
+        with_service = [w for v, w in verdicts if v == "service"]
+        unknown = [w for v, w in verdicts if v == "unknown"]
+        if with_service:
+            detail = "empty while the timetable has service: " + "; ".join(with_service)
+        elif unknown:
+            detail = "empty and the service in the hour cannot be told: " + "; ".join(unknown)
+        else:
+            detail = "empty and the timetable has no or minimal service in the hour: " + "; ".join(w for _, w in verdicts)
+        out.append(Check(f"service_hours:{table}", not with_service and not unknown, detail))
     return out
 
 
@@ -429,12 +483,13 @@ def validate(
     query: Query,
     now: datetime | None = None,
     row_ratios: Mapping[str, tuple[float, float]] = ROW_RATIOS,
+    timetable: Timetable | None = None,
 ) -> list[Check]:
     """All gate checks for a staged release; ``previous`` is the live release's manifest."""
     checks = _check_tables(manifest, previous, expected, row_ratios)
     checks.append(_check_freshness(manifest, now or datetime.now(UTC)))
     checks += _check_data(manifest, source, query)
-    checks += _check_hour_scoped(manifest, source, query)
+    checks += _check_hour_scoped(manifest, source, query, timetable)
     checks += _check_key_metrics(manifest, previous, source, previous_source, query)
     return checks
 
@@ -467,6 +522,26 @@ def connect(endpoint: str | None = None) -> Any:
     else:
         con.execute("create secret (type s3, provider credential_chain)")
     return con
+
+
+def timetable_of(db_path: str) -> Timetable:
+    """Scheduled trip-stops per service hour, read from the transform database's timetable."""
+    from headway_transform import duckdb_limits
+
+    def lookup(day: str, hour: int) -> tuple[int, int]:
+        con = duckdb_limits.connect(db_path, read_only=True)
+        try:
+            row = con.execute(
+                "select (select count(*) from int_scheduled_stop_times where service_date = ? and hour_local = ?), "
+                "coalesce((select max(c) from (select count(*) as c from int_scheduled_stop_times "
+                "where service_date = ? group by hour_local)), 0)",
+                [day, hour, day],
+            ).fetchone()
+        finally:
+            con.close()
+        return (int(row[0]), int(row[1]))
+
+    return lookup
 
 
 def query_of(con: Any) -> Query:

@@ -178,7 +178,7 @@ def _hour_release(
 ) -> tuple[dict[str, Any], validate.Source, datetime]:
     root.mkdir(parents=True, exist_ok=True)
     as_of = datetime(2026, 12, 1, hour_utc, 5, tzinfo=UTC)
-    local = [(as_of - timedelta(hours=b)).astimezone(validate.TIMEZONE) for b in (0, 1)]
+    local = [(as_of - timedelta(hours=b)).astimezone(validate.TIMEZONE) for b in (-2, -1, 0, 1)]
     status = "ok" if service else "no_service"
     quality = " union all ".join(
         f"select '{(h - timedelta(hours=3)).date()}' as service_date, {h.hour} as hour_local, "
@@ -226,3 +226,71 @@ def test_an_hour_scoped_table_empty_during_peak_service_still_blocks(tmp_path: P
     for table in validate.HOUR_SCOPED:
         failed = _hour_gate(tmp_path / table, table, [(900, 20, True), (0, 21, True)])[0]
         assert f"service_hours:{table}" in failed
+
+
+def _quality(root: Path, rows: list[tuple[str, int, str, int]]) -> validate.Source:
+    root.mkdir(parents=True, exist_ok=True)
+    values = ", ".join(f"('{d}', {h}, '{st}', {n})" for d, h, st, n in rows)
+    duckdb.connect().execute(
+        f"copy (select * from (values {values}) t(service_date, hour_local, status, scheduled_trip_stops)) "
+        f"to '{root}/{validate.SERVICE_TABLE}.parquet'"
+    )
+    return validate.source_of(str(root))
+
+
+def _empty_hour_check(
+    table: str, as_of: str, source: validate.Source, timetable: Any = None, quality: bool = True
+) -> validate.Check:
+    counts = {table: 0, **({validate.SERVICE_TABLE: 1} if quality else {})}
+    checks = validate._check_hour_scoped(
+        {"row_counts": counts, "data_as_of": as_of}, source, validate.query_of(duckdb.connect()), timetable
+    )
+    return next(c for c in checks if c.name == f"service_hours:{table}")
+
+
+# The release of 3 Dec 07:27Z (data_as_of 06:50Z, 01:50 ET) had an empty forecast and was flagged
+# release_would_block: the old rule judged the two hours before data_as_of (00h with 1,738 and 01h
+# with 293 scheduled trip-stops, both with late trips) although the forecast is for 02:00-03:00,
+# where the timetable has none. Rows of 2 Dec service day, as the release's quality table had them.
+LATE_NIGHT = [
+    ("2026-12-02", 0, "ok", 1738), ("2026-12-02", 1, "ok", 293), ("2026-12-02", 2, "no_service", 0),
+    ("2026-12-02", 3, "no_service", 0), ("2026-12-03", 3, "no_service", 0),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("as_of", ["2026-12-03T06:50:00Z", "2026-12-03T07:00:00Z"])
+def test_empty_forecast_after_late_trips_is_judged_on_its_own_target_hour(
+    tmp_path: Path, as_of: str
+) -> None:
+    check = _empty_hour_check("agg_forecast_next_hour", as_of, _quality(tmp_path, LATE_NIGHT))
+    assert check.ok, check.detail
+    assert "no or minimal service" in check.detail
+
+
+def test_empty_marey_hour_is_judged_on_the_observed_hour(tmp_path: Path) -> None:
+    src = _quality(tmp_path, LATE_NIGHT)
+    # data_as_of 06:50Z: the last complete hour is 00h, which had 1,738 trip-stops: empty blocks.
+    bad = _empty_hour_check("agg_marey_last_hour", "2026-12-03T06:50:00Z", src)
+    assert not bad.ok and "has service" in bad.detail
+    # data_as_of 07:50Z: the last complete hour is 01h... still with service; 02h is quiet.
+    ok = _empty_hour_check("agg_marey_last_hour", "2026-12-03T08:10:00Z", src)
+    assert ok.ok, ok.detail
+
+
+def test_a_missing_quality_row_is_decided_by_the_timetable(tmp_path: Path) -> None:
+    src = _quality(tmp_path, [("2026-12-02", 0, "ok", 1738)])  # no rows for 01h-03h
+    unknown = _empty_hour_check("agg_forecast_next_hour", "2026-12-03T07:00:00Z", src)
+    assert not unknown.ok and "cannot be told" in unknown.detail
+    empty_timetable = lambda day, hour: (0, 4000)  # noqa: E731
+    quiet = _empty_hour_check("agg_forecast_next_hour", "2026-12-03T07:00:00Z", src, empty_timetable)
+    assert quiet.ok and "(timetable)" in quiet.detail
+    busy = _empty_hour_check("agg_forecast_next_hour", "2026-12-03T07:00:00Z", src, lambda d, h: (900, 4000))
+    assert not busy.ok and "has service" in busy.detail
+
+
+def test_an_unreadable_timetable_is_not_no_service(tmp_path: Path) -> None:
+    def broken(day: str, hour: int) -> tuple[int, int]:
+        raise RuntimeError("no such table")
+
+    check = _empty_hour_check("agg_forecast_next_hour", "2026-12-03T07:00:00Z", _quality(tmp_path, LATE_NIGHT), broken)
+    assert not check.ok and "cannot be told" in check.detail

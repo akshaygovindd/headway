@@ -991,6 +991,7 @@ def _release_gate(
                 previous_source=validate.source_of(f"s3://{bucket}/{before}") if previous else None,
                 query=validate.query_of(con),
                 now=_now(),
+                timetable=validate.timetable_of(os.environ.get("HEADWAY_DUCKDB_PATH", "/tmp/headway.duckdb")),  # noqa: S108
             )
         finally:
             con.close()
