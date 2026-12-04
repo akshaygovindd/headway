@@ -545,3 +545,24 @@ dialog.metric-sheet::backdrop {
     min-height: 44px;
   }
 }
+
+/* A note's number in the list under a Marey chart: the same ring as its marker on the chart. */
+.note-num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 2.5px solid var(--bunched-stroke);
+  background: #fff;
+  color: var(--bunched-stroke);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.note-num[data-kind="long_wait"] {
+  border-width: 2px;
+  border-style: dashed;
+}

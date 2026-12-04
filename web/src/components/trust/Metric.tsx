@@ -29,11 +29,14 @@ export function Metric({
   size = "md",
   block = false,
   long = false,
+  bare = false,
 }: {
   cell: Cell;
   unit: Unit;
   info?: MetricInfo;
   size?: "md" | "lg" | "xl";
+  /** A shown value without its own coverage line: the coverage is printed once, elsewhere (key numbers). A withheld value still says why. */
+  bare?: boolean;
   /** A withheld value fills its container with the hatch block. */
   block?: boolean;
   /** Coverage in words even at the small size (the default small size is for tables and says "cov."). */
@@ -74,7 +77,7 @@ export function Metric({
       >
         {formatValue(s.value, unit)}
       </button>
-      <CoverageBadge coverage={s.coverage} short={short} kind={kind} />
+      {bare ? null : <CoverageBadge coverage={s.coverage} short={short} kind={kind} />}
     </span>
   );
 }

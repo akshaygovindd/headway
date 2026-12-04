@@ -1,3 +1,4 @@
+import { BUNCHED_STROKE } from "@/lib/health";
 import { annotateMarey, layoutMarey, placeMarkers, type MareyLayout, type PathStop } from "@/lib/marey";
 import { hhmmET } from "@/lib/time";
 import type { MareyRow } from "@/lib/types";
@@ -103,8 +104,9 @@ function Svg({ uid, rows, hourStart, orientation, minutes, label, annotations, p
         const x = m.x + m.dx;
         return (
           <g key={`${m.a.kind}-${m.a.stop_id}`} data-kind={m.a.kind} data-n={m.num}>
-            <circle cx={x} cy={m.y} r={9} fill={m.a.kind === "bunching" ? "#C93A8B" : "#fff"} stroke="#C93A8B" strokeWidth={2} />
-            <text x={x} y={m.y + 4} textAnchor="middle" fill={m.a.kind === "bunching" ? "#fff" : "#C93A8B"} fontWeight={700}>{m.num}</text>
+            {/* A ring in the dark bunched stroke, never white text on the fill: solid for bunching, dashed for a long wait. */}
+            <circle cx={x} cy={m.y} r={9} fill="#fff" stroke={BUNCHED_STROKE} strokeWidth={m.a.kind === "bunching" ? 2.5 : 2} strokeDasharray={m.a.kind === "bunching" ? undefined : "3 2"} />
+            <text x={x} y={m.y + 4} textAnchor="middle" fill={BUNCHED_STROKE} fontWeight={700}>{m.num}</text>
           </g>
         );
       })}
@@ -135,6 +137,12 @@ export function MareyChart({ rows, hourStart, toward, path, covered, scored = tr
   const label = `Marey chart, trains toward ${toward}, ${hhmmET(hourStart)} to ${hhmmET(new Date(t0 + 3600000).toISOString())} ET. ${new Set(rows.map((r) => r.trip_id)).size} trains.`;
   return (
     <figure data-testid="marey">
+      <p className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted" data-testid="marey-legend">
+        <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" /></svg> Solid: train seen at the station</span>
+        <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" strokeDasharray="6 4" /></svg> Dashed: position estimated between two stations where it was seen</span>
+        <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#A8B0BC" strokeDasharray="2 4" /></svg> Dotted: where the timetable says it should be</span>
+        {annotations.length ? <span><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" className="inline"><circle cx="11" cy="11" r="8" fill="#fff" stroke={BUNCHED_STROKE} strokeWidth="2.5" /></svg> Solid ring: bunching &middot; <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" className="inline"><circle cx="11" cy="11" r="8" fill="#fff" stroke={BUNCHED_STROKE} strokeWidth="2" strokeDasharray="3 2" /></svg> dashed ring: long wait</span> : null}
+      </p>
       <div id={`marey-full-${uid}`} className="marey-desktop overflow-x-auto" tabIndex={0} role="region" aria-label={`Marey chart toward ${toward}, last hour, scrollable`} data-testid="marey-desktop">
         <Svg uid={uid} rows={rows} hourStart={t0} orientation="across" minutes={60} label={label} annotations={annotations} path={path} covered={covered} />
         <p className="mt-1 text-xs sm:hidden"><a href={`#marey-${uid}`}>Back to the last 30 minutes</a></p>
@@ -143,19 +151,15 @@ export function MareyChart({ rows, hourStart, toward, path, covered, scored = tr
         <Svg uid={uid} rows={rows} hourStart={t0} orientation="down" minutes={30} label={`${label} Last 30 minutes.`} annotations={annotations} path={path} covered={covered} />
         <p className="mt-2 text-sm"><a href={`#marey-full-${uid}`} className="inline-block py-2">Open full chart (last hour)</a></p>
       </div>
-      <figcaption className="mt-3 grid gap-1 text-sm text-muted">
-        <span className="flex flex-wrap gap-x-5 gap-y-1">
-          <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" /></svg> Solid: train seen at the station</span>
-          <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" strokeDasharray="6 4" /></svg> Dashed: position estimated between two stations where it was seen</span>
-          <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#A8B0BC" strokeDasharray="2 4" /></svg> Dotted: where the timetable says it should be</span>
-        </span>
+      <figcaption className="mt-3 text-sm text-muted">
         {!scored ? (
           <span data-testid="marey-unscored">Observations only, not scored: too few of this line&rsquo;s trains were captured to judge bunching or long waits.</span>
         ) : annotations.length ? (
-          <ol className="mt-1 list-decimal pl-5 text-fg" aria-label="Annotations" data-testid="marey-notes">
-            {annotations.map((a) => (
-              <li key={`${a.kind}-${a.stop_id}`}>
-                {a.kind === "bunching" ? "Bunching" : "Long wait"} at {a.stop_name}, {hhmmET(a.at)}: {mins(a.gap_s)} between trains (usually {mins(a.expected_s)}).
+          <ol className="grid gap-1.5 text-fg" aria-label="Annotations" data-testid="marey-notes">
+            {annotations.map((a, i) => (
+              <li key={`${a.kind}-${a.stop_id}`} className="flex items-start gap-2">
+                <span aria-hidden="true" className="note-num" data-kind={a.kind}>{i + 1}</span>
+                <span>{a.kind === "bunching" ? "Bunching" : "Long wait"} at {a.stop_name}, {hhmmET(a.at)}: {mins(a.gap_s)} between trains (usually {mins(a.expected_s)}).</span>
               </li>
             ))}
           </ol>

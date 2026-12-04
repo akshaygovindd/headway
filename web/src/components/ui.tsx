@@ -63,15 +63,38 @@ export function ErrorState({ failure, what }: { failure: ApiFailure; what?: stri
   );
 }
 
+/** Grey placeholder blocks shaped like the page that is loading; the pulse stops under reduced motion (globals.css). */
+const GREY = "animate-pulse rounded-md bg-[#e3e6eb]";
+
 export function Skeleton({ rows = 3 }: { rows?: number }) {
   return (
-    <div role="status" aria-live="polite" aria-busy="true">
+    <div role="status" aria-live="polite" aria-busy="true" data-testid="skeleton">
       <span className="sr-only">Loading</span>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={`${GREY} h-9 w-2/3 max-w-xl`} />
+      <div className={`${GREY} mt-3 h-4 w-1/2 max-w-md`} />
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: rows * 2 }, (_, i) => (
-          <div key={i} className="h-28 animate-pulse rounded-lg border border-line bg-card" />
+          <div key={i} className={`${GREY} h-40 rounded-xl`} />
         ))}
       </div>
+    </div>
+  );
+}
+
+/** The line page while it loads: the banner, the primary figure with its smaller tiles, then the chart. */
+export function LineSkeleton() {
+  return (
+    <div role="status" aria-live="polite" aria-busy="true" data-testid="skeleton" className="grid gap-8">
+      <span className="sr-only">Loading</span>
+      <div className={`${GREY} h-28 rounded-xl`} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`${GREY} h-40 rounded-xl sm:col-span-2 lg:col-span-4`} />
+        <div className={`${GREY} h-24 rounded-xl`} />
+        <div className={`${GREY} h-24 rounded-xl`} />
+        <div className={`${GREY} h-24 rounded-xl`} />
+        <div className={`${GREY} h-24 rounded-xl`} />
+      </div>
+      <div className={`${GREY} h-72 rounded-xl`} />
     </div>
   );
 }

@@ -340,6 +340,20 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
     ));
   };
 
+  // One-line summaries for the closed sections, counted from what was loaded for them.
+  const nSeg = seg24.segs.length;
+  const nEven = seg24.segs.filter((x) => x.state === "even").length;
+  const nWithheldSeg = seg24.segs.filter((x) => x.state === "withheld").length;
+  const stripSummary = nSeg ? `${plural(nSeg, "stretch", "stretches")}: ${nEven} evenly spaced, ${nWithheldSeg} with not enough data (last 24 hours).` : "Stretch-by-stretch spacing is not in the current export.";
+  const nHours = spacing.ok ? spacing.body.data.hours.length : 0;
+  const hoursSummary = nHours ? `${plural(nHours, "hour", "hours")} of service day ${spacing.ok ? spacing.body.data.service_date : ""}, both directions.` : "No hourly spacing rows for this service day.";
+  const tripRows = trip24.ok ? trip24.body.data.rows : [];
+  const tripSummary = tripRows.length ? `${plural(tripRows.length, "time band", "time bands")}, planned against actual running time (last 24 hours).` : "No scheduled trips in this window.";
+  const accBuckets = acc.ok ? (acc.body.data.prediction_accuracy?.rows.length ?? 0) : 0;
+  const predSummary = `Reliability against the timetable, and the MBTA's prediction accuracy at ${plural(accBuckets, "horizon", "horizons")}.`;
+  const cdRows = cd.ok ? countdownRowsFor(cd.body.data.countdown_accuracy?.rows ?? [], line, stopIds).length : 0;
+  const countdownSummary = cdRows ? `${plural(cdRows, "station and countdown row", "station and countdown rows")} for this line.` : "No countdown rows for this line.";
+
   return (
     <div className="win-root grid gap-10 sm:gap-16">
       <header className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]" style={{ borderBottom: `6px solid ${style?.fill ?? "#10141A"}` }} data-testid="banner">
@@ -428,13 +442,13 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
       </section>
 
       <div className="grid gap-4" data-testid="more-detail">
-        <Disclosure id="strip" title="Station by station">
+        <Disclosure id="strip" title="Station by station" summary={stripSummary}>
           <div className="win-24">{strips("last 24 hours", seg24)}</div>
           <div className="win-7">{strips("last 7 days", seg7)}</div>
           <RampLegend />
         </Disclosure>
 
-        <Disclosure id="hours" title="Spacing by hour">
+        <Disclosure id="hours" title="Spacing by hour" summary={hoursSummary}>
           {spacing.ok ? (
             spacing.body.data.hours.length ? (
               <>
@@ -449,7 +463,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
           )}
         </Disclosure>
 
-        <Disclosure cov id="trip" title="Trip time against the plan">
+        <Disclosure cov id="trip" title="Trip time against the plan" summary={tripSummary}>
           {[
             ["win-24", "last_24h", "last 24 hours", trip24],
             ["win-7", "last_7d", "last 7 days", trip7],
@@ -472,15 +486,15 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
           <p className="mt-2 text-sm text-muted">Median and 90th percentile are actual running time minus the planned running time of the same trips (positive is slower). An adapted approximation, not an official measure.</p>
         </Disclosure>
 
-        <Disclosure cov id="predictions" title="Predictions">
+        <Disclosure cov id="predictions" title="Predictions" summary={predSummary}>
           <div className="grid gap-4">{[reliabilityCard, accuracyCard]}</div>
         </Disclosure>
 
-        <Disclosure cov id="countdown" title="Countdown table">
+        <Disclosure cov id="countdown" title="Countdown table" summary={countdownSummary}>
           {countdownCard}
         </Disclosure>
 
-        <Disclosure cov id="budget" title="How much time should I budget?">
+        <Disclosure cov id="budget" open title="How much time should I budget?" summary="Pick two stations: the usual trip time and how long to leave to be on time 95% of the time.">
           {budget.ok ? (
             <>
               <p className="mb-3 text-sm text-muted">Pick two stations to see the usual travel time and how long to leave to arrive on time 95% of the time, from real trips on this line.</p>
@@ -500,11 +514,14 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
 }
 
 /** A collapsed section: the heading is the summary, so the page opens on the numbers and the chart. */
-function Disclosure({ id, title, children, cov = false }: { id: string; title: string; children: ReactNode; cov?: boolean }) {
+function Disclosure({ id, title, summary, children, cov = false, open = false }: { id: string; title: string; /** One line on what is inside, shown while closed. */ summary: string; children: ReactNode; cov?: boolean; open?: boolean }) {
   return (
-    <details className="group rounded-xl bg-tint" data-testid={`detail-${id}`}>
+    <details className="group rounded-xl bg-tint" data-testid={`detail-${id}`} open={open || undefined}>
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 p-6 [&::-webkit-details-marker]:hidden">
-        <h2 id={`${id}-h`} className="text-lg">{title}</h2>
+        <span className="min-w-0">
+          <h2 id={`${id}-h`} className="text-lg">{title}</h2>
+          <span className="mt-0.5 block text-sm font-normal text-muted" data-testid="detail-summary">{summary}</span>
+        </span>
         <span aria-hidden="true" className="text-xl leading-none transition-transform group-open:rotate-45">+</span>
       </summary>
       <div className="px-6 pb-6">

@@ -252,3 +252,55 @@ describe("clarity pass: Marey title, other direction, downloads", () => {
     expect(within(d).queryByRole("button", { name: "Metadata" })).toBeNull();
   });
 });
+
+describe("line page, visual pass", () => {
+  it("puts a verdict sentence under the primary figure, built from published numbers", async () => {
+    await open("/lines/Blue");
+    const first = screen.getAllByTestId("key-numbers")[0]!;
+    const sentence = within(first).getByTestId("verdict-sentence");
+    expect(sentence).toHaveTextContent(`${Math.round(headwayRow("Blue").pct_within_band)}% were evenly spaced`);
+    expect(first.querySelector('[data-primary="true"]')).toContainElement(sentence);
+  });
+
+  it("says a withheld line has no verdict, with the reason", async () => {
+    await open("/lines/Red (withheld, shuttle)");
+    expect(within(screen.getAllByTestId("key-numbers")[0]!).getByTestId("verdict-sentence")).toHaveTextContent(/Not enough data to say how this line did/);
+  });
+
+  it("shows coverage once per family: the primary figure has it, the small tiles are bare", async () => {
+    await open("/lines/Orange");
+    const block = screen.getAllByTestId("key-numbers-block")[0]!;
+    const tiles = [...block.querySelectorAll('[data-testid="key-numbers"] > div')];
+    // only the primary tile carries a coverage badge
+    expect(tiles.map((t) => t.querySelectorAll('[data-testid="coverage-badge"]').length)).toEqual([1, 0, 0, 0, 0]);
+    // the other families' coverage is printed once, under the tiles
+    expect(within(block.querySelector('[data-testid="other-coverage"]') as HTMLElement).getAllByTestId("coverage-badge").length).toBe(2);
+  });
+
+  it("opens 'How much time should I budget?' by default and gives every section a one-line summary", async () => {
+    await open("/lines/Orange");
+    expect(screen.getByTestId("detail-budget")).toHaveAttribute("open");
+    for (const id of ["strip", "hours", "trip", "predictions", "countdown", "budget"]) {
+      const d = screen.getByTestId(`detail-${id}`);
+      if (id !== "budget") expect(d).not.toHaveAttribute("open");
+      expect(within(d).getByTestId("detail-summary").textContent!.length).toBeGreaterThan(10);
+    }
+  });
+
+  it("puts the Marey legend above the chart and the numbered list below it, markers as rings (no white text on the fill)", async () => {
+    await open("/lines/Blue");
+    const fig = screen.getAllByTestId("marey")[0]!;
+    const legend = within(fig).getByTestId("marey-legend");
+    const chart = within(fig).getByTestId("marey-desktop");
+    expect(legend.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const notes = within(fig).queryByTestId("marey-notes");
+    if (notes) {
+      expect(chart.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const nums = [...notes.querySelectorAll(".note-num")].map((n) => n.textContent);
+      expect(nums).toEqual(nums.map((_, i) => String(i + 1)));
+    }
+    for (const c of fig.querySelectorAll("[data-n] circle")) expect(c.getAttribute("fill")).toBe("#fff");
+    for (const t of fig.querySelectorAll("[data-n] text")) expect(t.getAttribute("fill")).not.toBe("#fff");
+  });
+});
+
