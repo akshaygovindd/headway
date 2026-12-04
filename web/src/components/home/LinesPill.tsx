@@ -32,13 +32,15 @@ export function LinesPill({ count, total, left }: { count: number; total: number
         }
       }}
     >
-      <summary className="tap inline-flex cursor-pointer items-center gap-2 rounded-full bg-tint px-3 text-sm font-medium">
-        {count} of {total} lines above the 50% display threshold
+      <summary className="tap mt-0.5 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-accent">
+        <span className="num text-xl font-semibold text-fg">{count} of {total}</span>
+        <span>shown</span>
         <span className="text-xs font-normal text-muted">{left.length ? "Why not all?" : "All shown"}</span>
         <span aria-hidden="true" className="text-muted">▾</span>
       </summary>
-      <div className="absolute z-10 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg bg-card p-4 text-sm shadow-lg ring-1 ring-black/10" data-testid="measured-detail">
-        <p className="font-medium">
+      <div className="absolute z-10 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg bg-card p-4 text-sm shadow-lg ring-1 ring-black/10 sm:right-0" data-testid="measured-detail">
+        <p className="font-semibold">{count} of {total} lines above the 50% display threshold</p>
+        <p className="mt-2 font-medium">
           A line is counted when its main number (spacing for Red, Orange and Blue; on-time for Green and Mattapan) rests on at least 50% of its scheduled trips. Below that we show \u201cNot enough data\u201d instead.
         </p>
         <p className="mt-2 text-muted" data-testid="measured-threshold-note">

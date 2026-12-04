@@ -420,3 +420,48 @@ dialog.metric-sheet::backdrop {
     display: none;
   }
 }
+
+/* Type tokens: numbers are Inter tabular; small uppercase labels are 11 px. */
+.num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.label-caps {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Home verdict strip: 88 px tall from sm, stacked on a phone. */
+.verdict-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-height: 88px;
+  border-radius: 0.75rem;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.verdict-cell {
+  padding: 0.75rem 1rem;
+  min-width: 0;
+}
+.verdict-cell + .verdict-cell {
+  border-left: 1px solid var(--hairline);
+}
+@media (min-width: 641px) {
+  .verdict-strip {
+    height: 88px;
+  }
+}
+@media (max-width: 640px) {
+  .verdict-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .verdict-cell + .verdict-cell {
+    border-left: 0;
+    border-top: 1px solid var(--hairline);
+  }
+}

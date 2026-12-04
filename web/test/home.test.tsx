@@ -31,6 +31,17 @@ describe("home page", () => {
     expect(screen.getByRole("link", { name: "How we measure →" })).toHaveAttribute("href", "/how-we-measure");
   });
 
+  it("has a verdict strip under the subhead: best, lowest, median coverage and lines shown", async () => {
+    await home();
+    const strip = screen.getByTestId("verdict-strip");
+    expect(screen.getByTestId("subhead").compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByTestId("verdict-best")).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/lines\//));
+    expect(within(screen.getByTestId("verdict-worst")).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/lines\//));
+    expect(screen.getByTestId("verdict-coverage")).toHaveTextContent(/Median coverage\d+%/);
+    expect(screen.getByTestId("verdict-shown")).toHaveTextContent("7 of 8");
+    expect(within(strip).getByTestId("measured-pill")).toBeTruthy();
+  });
+
   it("shows a small builder line, after the hero and before the explanation, and GitHub only once, in the header", async () => {
     await home();
     const b = screen.getByTestId("builder");

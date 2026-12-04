@@ -7,6 +7,7 @@ import { LinesPill } from "@/components/home/LinesPill";
 import { LiveSignals } from "@/components/home/LiveSignals";
 import { NetworkInteractive } from "@/components/home/NetworkInteractive";
 import { RampLegend, stretchLabel } from "@/components/home/NetworkDiagram";
+import { VerdictStrip } from "@/components/home/VerdictStrip";
 import { StateKey } from "@/components/home/StateKey";
 import { ErrorState } from "@/components/ui";
 import { checksSummary } from "@/lib/checks";
@@ -19,6 +20,7 @@ import type { SegmentState } from "@/lib/health";
 import { homeData, openIncidentsByLine, segmentsOf, thresholds } from "@/lib/site-data";
 import { hhmmET } from "@/lib/time";
 import { reportableLines } from "@/lib/reportable";
+import { verdictOf } from "@/lib/verdict";
 
 export const revalidate = 300;
 export const metadata = pageMeta(
@@ -57,6 +59,7 @@ export default async function Home() {
   const cards = d.perLine.map((p) => ({ stat: p.stat, chips: chips(p) }));
   // Lines with a reportable figure: the site's own rule for showing a figure (the line cards use it too).
   const reportable = reportableLines(d.perLine.map((p) => ({ line: p.line, kind: p.stat.kind, cell: p.stat.cell })));
+  const verdict = verdictOf(d.perLine.map((p) => ({ line: p.line, kind: p.stat.kind, cell: p.stat.cell, label: p.stat.label })));
   // The 7-day figure of a stretch only when the API published the 7-day rows for the line.
   const netLines: NetLine[] = d.perLine.map((p) => {
     const w = week[LINES.indexOf(p.line as (typeof LINES)[number])];
@@ -95,8 +98,14 @@ export default async function Home() {
         <p className="mt-3 max-w-[45rem] text-base leading-7 text-muted sm:text-lg sm:leading-7" data-testid="subhead">
           Every figure shows how much data it rests on. Below 50%, we withhold it.
         </p>
+        {verdict ? (
+          <VerdictStrip verdict={verdict}>
+            <LinesPill count={reportable.count} total={reportable.total} left={reportable.left.map((l) => l.text)} />
+          </VerdictStrip>
+        ) : (
+          <div className="mt-3"><LinesPill count={reportable.count} total={reportable.total} left={reportable.left.map((l) => l.text)} /></div>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <LinesPill count={reportable.count} total={reportable.total} left={reportable.left.map((l) => l.text)} />
           <Link href="/how-we-measure" className="tap text-sm font-medium">How we measure →</Link>
           <span className="text-xs text-muted lg:ml-auto" data-testid="builder">Built by Akshay Govind · data engineering &amp; analytics engineering</span>
         </div>
