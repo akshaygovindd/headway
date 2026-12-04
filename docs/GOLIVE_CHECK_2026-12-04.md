@@ -1,6 +1,65 @@
 # Go-live check of the visual pass, 4 Dec 2026
 
-## FINAL VERDICT: GO
+## FINAL VERDICT on 188fa24 (second check, evening of 4 Dec): GO
+
+Nothing blocks. All 40 route loads are clean, the heavy/light split, the "5 of 8 lines shown" pill, the Green outlines
+and the one-sentence banner behave as specified, and **83 of 83 numbers match the API**. Three things to know, none of
+them a blocker: the verdict strip cuts the name "Mattapan Trolley" ("Mattapan T…") at 1280, 1440 and 1920 px and on a
+phone (F1, a one-line fix, worth doing before it is looked at on a laptop); the Red banner line reads
+"Andrew to North Quincy (6)" for a set of stretches that includes the Ashmont branch (F2); and the home page scrolls
+sideways at 700 to 800 px, which the live site does too and 188fa24 did not cause (F3).
+
+Checked: the Vercel preview `https://headway-boston-git-redesign-akshaygovindds-projects.vercel.app`
+(`origin/redesign` = 188fa24 = local `main`; identified by content, since the preview prints no SHA: its HTML has the
+`banner-sentence` and `banner-details` elements and "lines shown"), against the live API
+`https://zwapm6y771.execute-api.us-east-1.amazonaws.com` (export 17:28 ET, 22:28:23Z; the page says "Exported 17:28 ET",
+the same export). Playwright (Chromium) at 375 and 1440 px, axe-core (wcag2a/aa, wcag21a/aa, best-practice).
+Read-only: nothing changed, deployed or pushed; no AWS calls. Scripts, JSON and screenshots are in `.local/golive5/`
+(git-ignored).
+
+**One correction to the request:** there is no `/v1/disruptions` route (it answers 404). The list is per line,
+`/v1/lines/{line}/disruptions`, and that is what the outlines were checked against.
+
+| Check | Result |
+|---|---|
+| Every route | 20 routes (`/`, 8 lines, two budget pages, `/slow-zones`, `/accessibility`, `/incidents`, `/forecast`, `/pipeline`, `/how-we-measure`, `/about`, `/data`, a 404) x 375 and 1440 = **40 loads**. All 200 (the 404 is 404); one h1 on each; **no horizontal scroll**; no "Data unavailable" text. **0 console errors, warnings or hydration messages on 38 of 40**; the other two are the 404 route's own "Failed to load resource: 404" line. **axe: 40 of 40 clean**. The home page also loaded with no console output in the interaction runs below |
+| Verdict strip, heavy and light | Four cells, **88 px** tall at 1440 (269 px stacked at 375). **Heavy rail · evenly spaced**: Best Orange Line 83% (81% observed), Lowest Red Line 67% (61% observed). **Light rail · on time**: Best Mattapan Trolley 44% (81% observed), Lowest Green Line E 42% (54% observed). Third cell "Median share of planned trips observed" 77%. Heavy holds only Red, Orange and Blue and light only Green and Mattapan; each pair is in its own measure and never mixed. Recomputed from `/headways`, `/reliability` and `/accuracy` of the 5 lines at or above 50% coverage: same lines, values, coverage and links; median of 54.3, 61.2, 76.6, 80.9, 81.1 = 76.6 = 77% |
+| "N of 8 lines shown" pill | Reads **"5 of 8 lines shown  Why not all? ▾"** (text confirmed in the DOM, one line at both widths). Enter opens the panel ("5 of 8 lines above the 50% display threshold", the rule, the note that this is the display threshold and not the 80% objective, and the three withheld lines: Green Line B 42%, C 41%, D 35% coverage, matching the API); the panel is inside the viewport (left 944 to right 1264 at 1440; 32 to 352 at 375); **Escape closes it and focus returns to the pill** at both widths |
+| Green outlines against the alert list | Alert 1045514 (active, Dec 4 to 7, `REDUCED_SERVICE`) lists **24, 16, 28 and 36 segment keys** on Green B, C, D, E = **12, 8, 14 and 18 per direction**. The page outlines **12, 8, 14 and 18** stretches, **the same stretches by station name on all four** (none missing, none extra), at 375 as well as 1440; **one dashed outline box per line**. The API's own `disrupted` flag marks only 2, 2, 4, 2 of those rows (the 10 more on B, 6 on C, 10 on D and 16 on E are what 188fa24 adds), and every flagged row is inside the alert's list. Red (alert 1049073, `DETOUR`, JFK/UMass to Ashmont) lists 14 keys = 6 distinct stretches by name; the page outlines those 6 and no stretch on Orange, Blue or Mattapan |
+| One-sentence banner and Details | Two banners (Red; Green), each a single sentence at 16 px (the page's body size): "Service disruption on Red Line: 6 stretches are outlined below." and "Service disruption on Green Line B, C, D and E: 52 stretches are outlined below." (52 = 12 + 8 + 14 + 18, summed over the four branches, so the shared trunk counts once per branch). Closed, each shows only the sentence and a "Details" link; Enter opens it (also at 375): the alert's text word for word as the API publishes it, a line per branch ("Green Line B: Government Center to Packard's Corner (12)", C Hawes Street (8), D Science Park/West End to Beaconsfield (14), E Heath Street (18)) and a one-line note on where the outlines come from. No horizontal scroll with Details open at either width |
+| Numbers against the API | **83 of 83 match**: 16 line-card figures and coverage badges at 1440 and again at 375 (32), 16 accuracy coverage cells and 16 values or "Not enough data" for the withheld ones (the ~20 s limit shown as "~20 s"), 16 verdict-strip values (line, value, observed, link for four rows), the median, the pill count and its list of withheld lines (19 in all for the strip and pill). Examples: Red 67% / 61% of gaps, Orange 83% / 81%, Blue 75% / 77%, Green Line E 42% / 54% of arrivals, Mattapan 44% / 81%; accuracy Orange 10 to 20 min "28 s", Red "56 s", Mattapan "86 s"; Green Line B, C, D withheld at 42, 41 and 35% |
+
+## Findings (none blocks)
+
+**F1. The verdict strip cuts "Mattapan Trolley".** The name is truncated with an ellipsis in the light-rail Best row:
+"Mattapan T…" at 1280, 1440 and 1920 px, "Mattapan Tr…" at 375 (and, narrower, "Orange Line", "Red Line" and
+"Green Line E" at 320, 768 and 1024). Nothing is wrong in the data and the link works, but it is the headline element and
+every other name on the page is whole. The row gives the name `min-w-0 truncate` while the word, the value and the
+"observed" text are `shrink-0`; letting the name wrap or dropping "observed" to "obs." at narrow cell widths, or
+giving the light-rail cell more of the row (it is 329 px of 1,120, the same as the heavy cell), fixes it.
+
+**F2. The Red detail line reads "Andrew to North Quincy (6)".** The six outlined stretches are Andrew to JFK/UMass, the
+four stretches of the Ashmont branch to Ashmont, and JFK/UMass to North Quincy, as the alert's own list says; the
+label takes the first and last station of the run in the row's order, so it names neither Ashmont (where the alert is)
+nor describes a single contiguous stretch. The alert text two lines above (JFK/UMass and Ashmont) is right. Also, the
+API's list includes the two stretches next to the named ones (Andrew to JFK/UMass, JFK/UMass to North Quincy), and Green B's
+list runs one stretch past the "Babcock St" in the alert text (to Packard's Corner); the page follows the API, which is
+what it says it does. Worth listing each branch's run on its own line for Red, or saying "6 stretches" without ends.
+
+**F3. Sideways scroll at 700 to 800 px (not caused by this commit).** The home page's accuracy grid keeps its four fixed
+columns between the phone and desktop layouts: the page is 92 px wider than the window at 700 px and 24 px at 768 px
+(0 at 600 and at 820 and above). The live site, `headway-boston.vercel.app`, does the same at the same widths, and the
+first check of this visual pass (bf51940) only looked at 375 and 1440. Tablet portrait is the case.
+
+Also seen, not findings: the status pill reads "Updated 23 min ago FRESH"; the disruption banners are body size and
+the line cards' secondary text is 11 px as before; the 404 route's own console line is unchanged.
+
+Not checked: Details and the pill with a screen reader (only keyboard and axe); the banner when no alert is active
+(unit-tested in `test/home-disruption.test.tsx`, not seen live because two are active); a cold load of the preview.
+
+---
+
+## Earlier check of bf51940 (same day, morning): GO
 
 Nothing blocks. Every route is clean at both widths, the nine visual items are on the preview as built (one is
 about 25% taller than its target, below), the "Headway" wordmark is Overpass, and 49 of 49 numbers checked match the
