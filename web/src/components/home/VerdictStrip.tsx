@@ -6,7 +6,7 @@ import type { RailVerdict, Verdict, VerdictFigure } from "@/lib/verdict";
 function Row({ word, f, testid }: { word: string; f: VerdictFigure; testid: string }) {
   return (
     <p className="verdict-row" data-testid={testid}>
-      <span className="caps w-12 text-muted">{word}</span>
+      <span className="caps w-14 whitespace-nowrap text-muted" data-testid="verdict-label">{word}</span>
       <Link href={`/lines/${f.line}`} className="font-semibold text-fg no-underline hover:underline">{lineName(f.line)}</Link>
       <span className="num font-semibold" data-testid="verdict-value">{formatValue(f.value, "pct0")}</span>
       <span className="text-xs text-muted">{formatValue(f.coverage, "pct0")} observed</span>
@@ -18,7 +18,7 @@ function Row({ word, f, testid }: { word: string; f: VerdictFigure; testid: stri
 function Rail({ title, measure, v, testid }: { title: string; measure: string; v: RailVerdict | null; testid: string }) {
   return (
     <div className="verdict-cell" data-testid={testid}>
-      <p className="label-caps">{title} <span className="font-normal normal-case tracking-normal">· {measure}</span></p>
+      <p className="label-caps whitespace-nowrap" data-testid="verdict-heading">{title} <span className="font-normal normal-case tracking-normal">· {measure}</span></p>
       <div className="verdict-rows">
         {v ? (
           <>
@@ -50,7 +50,7 @@ export function VerdictStrip({ verdict, children }: { verdict: Verdict; children
         </div>
       </div>
       <div className="verdict-cell" data-testid="verdict-shown">
-        <p className="label-caps">Lines</p>
+        <p className="label-caps whitespace-nowrap" data-testid="verdict-heading">Lines</p>
         <div className="verdict-rows">{children}</div>
       </div>
     </section>

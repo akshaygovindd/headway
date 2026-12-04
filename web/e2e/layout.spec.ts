@@ -47,6 +47,30 @@ for (const width of [320, 375, 414, 700, 768, 800, 1024, 1100, 1280, 1440, 1920]
       expect(m.doc, `document ${m.doc} > viewport ${m.win}`).toBeLessThanOrEqual(m.win);
       if (width >= 1100) expect(m.stripH).toBe(88);
     });
+    test("verdict labels (BEST, LOWEST, the headings) stay on one line, inside the strip", async ({ page }) => {
+      await page.goto("/", { waitUntil: "networkidle" });
+      const m = await page.evaluate(() => {
+        const lines = (e: Element) => {
+          const r = document.createRange();
+          r.selectNodeContents(e);
+          return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+        };
+        const els = [...document.querySelectorAll('[data-testid="verdict-label"], [data-testid="verdict-heading"]')];
+        const strip = document.querySelector(".verdict-strip")!.getBoundingClientRect();
+        return {
+          n: els.length,
+          words: els.map((e) => (e as HTMLElement).innerText.replace(/\s+/g, " ").trim()),
+          wrapped: els.filter((e) => lines(e) > 1).map((e) => (e as HTMLElement).innerText),
+          cut: els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => (e as HTMLElement).innerText),
+          outside: els.filter((e) => e.getBoundingClientRect().bottom > strip.bottom + 1 || e.getBoundingClientRect().right > strip.right + 1).map((e) => (e as HTMLElement).innerText),
+        };
+      });
+      expect(m.n, "labels and headings found").toBeGreaterThanOrEqual(6);
+      expect(m.words).toEqual(expect.arrayContaining(["BEST", "LOWEST"].map((w) => expect.stringMatching(new RegExp(`^${w}$`, "i")))));
+      expect(m.wrapped, "labels on more than one line").toEqual([]);
+      expect(m.cut, "labels wider than their box").toEqual([]);
+      expect(m.outside, "labels outside the strip").toEqual([]);
+    });
     test("the accuracy grid fits the page", async ({ page }) => {
       await page.goto("/", { waitUntil: "networkidle" });
       const m = await page.evaluate(() => {

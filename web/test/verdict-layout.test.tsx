@@ -23,6 +23,16 @@ describe("verdict strip: a line's name is never cut", () => {
     }
     expect(rows[2]!.textContent).toContain("Mattapan Trolley");
   });
+  it("the row labels and headings cannot break: no-wrap, and the label column is wide enough for LOWEST", () => {
+    render(<VerdictStrip verdict={verdict}>pill</VerdictStrip>);
+    const labels = screen.getAllByTestId("verdict-label");
+    expect(labels.map((l) => l.textContent?.toLowerCase())).toEqual(["best", "lowest", "best", "lowest"]);
+    for (const l of labels) {
+      expect(l.className).toContain("whitespace-nowrap");
+      expect(l.className).toMatch(/\bw-14\b/);
+    }
+    for (const h of screen.getAllByTestId("verdict-heading")) expect(h.className).toContain("whitespace-nowrap");
+  });
   it("the CSS lets a row wrap and has no ellipsis on the strip", () => {
     const css = readFileSync("src/app/globals.css", "utf8");
     const strip = css.slice(css.indexOf("/* Home verdict strip"), css.indexOf("/* A note's number"));
