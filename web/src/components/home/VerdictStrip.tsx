@@ -24,13 +24,13 @@ function Figure({ title, f, testid }: { title: string; f: VerdictFigure; testid:
  */
 export function VerdictStrip({ verdict, children }: { verdict: Verdict; children: React.ReactNode }) {
   return (
-    <section aria-label="Today at a glance" data-testid="verdict-strip" className="verdict-strip mt-5">
+    <section aria-label="Today at a glance" data-testid="verdict-strip" className="verdict-strip mt-4">
       <Figure title="Best line" f={verdict.best} testid="verdict-best" />
       <Figure title="Lowest line" f={verdict.worst} testid="verdict-worst" />
       <div className="verdict-cell" data-testid="verdict-coverage">
         <p className="label-caps">Median coverage</p>
         <p className="num mt-1 text-xl font-semibold">{formatValue(verdict.medianCoverage, "pct0")}</p>
-        <p className="mt-0.5 text-xs text-muted">of what the timetable plans, across shown lines</p>
+        <p className="mt-0.5 text-xs text-muted">of planned trips, shown lines</p>
       </div>
       <div className="verdict-cell" data-testid="verdict-shown">
         <p className="label-caps">Lines shown</p>

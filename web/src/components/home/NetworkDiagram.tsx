@@ -52,7 +52,7 @@ export function RampLegend({ className = "mt-4" }: { className?: string }) {
   ];
   return (
     <div className={className}>
-    <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm" aria-label="Legend">
+    <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3" aria-label="Legend">
       {items.map((x) => (
         <li key={x.state} className="flex items-center gap-1.5">
           <span aria-hidden="true" className={`inline-block h-3 w-6 rounded-[2px] ${STATE_PATTERN[x.state]}`} style={{ backgroundColor: segmentFill(x.state) }} />
@@ -75,13 +75,13 @@ export function RampLegend({ className = "mt-4" }: { className?: string }) {
 export function DisruptionBanner({ groups }: { groups: BannerGroup[] }) {
   if (!groups.length) return null;
   return (
-    <div className="mb-4 grid gap-2" data-testid="disruption-banner" role="note" aria-label="Service disruptions">
+    <div className="mb-3 grid gap-2" data-testid="disruption-banner" role="note" aria-label="Service disruptions">
       {groups.map((g) => (
         <p key={g.text} className="band-disruption flex items-start gap-2 rounded-lg px-3 py-2 text-sm font-medium" data-testid="stretch-label">
           <span className="mt-0.5 shrink-0"><BusIcon /></span>
           <span className="min-w-0">
             {g.text}
-            <span className="block text-xs font-normal">Affected stretches are outlined below: {g.lines.join(", ")}.</span>
+            <span className="block text-xs font-normal max-sm:hidden">Affected stretches are outlined below: {g.lines.join(", ")}.</span>
           </span>
         </p>
       ))}

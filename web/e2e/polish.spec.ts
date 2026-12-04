@@ -146,5 +146,6 @@ test("on a phone the headline, the plain line and the legend come before the fir
   const plain = (await page.getByTestId("network-plain").boundingBox())!;
   const first = (await page.getByTestId("network-row").first().boundingBox())!;
   expect(plain.y).toBeLessThan(first.y);
-  expect(first.y).toBeLessThan(1000);
+  // 1000 before the verdict strip (four compact rows) and the one-line disruption banner were added above the chart; the mock's stale-data notice is in this number too
+  expect(first.y).toBeLessThan(1200);
 });

@@ -97,7 +97,7 @@ export default async function Home() {
   );
 
   return (
-    <div className="grid gap-12 max-sm:gap-8">
+    <div className="grid gap-10 max-sm:gap-6">
       <section aria-labelledby="hero-h">
         <h1 id="hero-h" data-testid="hero" className="text-[2rem] font-bold leading-9 sm:text-[2.75rem] sm:leading-[3rem]">
           Boston subway service, measured from public feeds.
@@ -112,8 +112,8 @@ export default async function Home() {
         ) : (
           <div className="mt-3"><LinesPill count={reportable.count} total={reportable.total} left={reportable.left.map((l) => l.text)} /></div>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Link href="/how-we-measure" className="tap text-sm font-medium">How we measure →</Link>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-0">
+          <Link href="/how-we-measure" className="link-block text-sm font-medium max-sm:min-h-11">How we measure →</Link>
           <span className="text-xs text-muted lg:ml-auto" data-testid="builder">Built by Akshay Govind · data engineering &amp; analytics engineering</span>
         </div>
       </section>
@@ -123,8 +123,8 @@ export default async function Home() {
         <p className="mt-1 text-sm text-muted" data-testid="network-plain">
           Evenly spaced means trains arrive about when the timetable says, with similar gaps between them. Last 24 hours. Each bar is one stretch between two stations, in route order. Bars are equal width — not distance or time.
         </p>
-        <div className="mt-4 rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]">
-          <RampLegend className="mb-4" />
+        <div className="mt-3 rounded-xl bg-card p-5 shadow-[0_0_0_1px_var(--hairline)] max-sm:p-4">
+          <RampLegend className="mb-3" />
           <DisruptionBanner groups={bannerGroups(netLines)} />
           <NetworkInteractive lines={netLines} dataTime={time} />
           <SourceLine source="Headway API /v1/lines/{line}/segments" window={sourceWindow("last_24h", asOf)} />

@@ -68,8 +68,8 @@ export function LineCards({ cards }: { cards: { stat: LineStat; chips: CardChips
               <div className="max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 max-sm:self-center"><Figure stat={stat} /></div>
               {secondary && sec?.kind === "value" ? (
                 <p className="flex items-baseline justify-between gap-3 border-t border-hairline pt-2 text-sm max-sm:col-span-2" data-testid="card-secondary">
-                  <span className="text-muted">{secondary.label}</span>
-                  <span className="num font-semibold">{formatValue(sec.value, "s20")}</span>
+                  <span className="min-w-0 text-muted">{secondary.label}</span>
+                  <span className="num whitespace-nowrap font-semibold">{formatValue(sec.value, "s20")}</span>
                 </p>
               ) : null}
             </div>

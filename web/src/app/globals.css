@@ -467,8 +467,22 @@ dialog.metric-sheet::backdrop {
   }
 }
 @media (max-width: 640px) {
+  /* stacked, each cell one compact row: the label on the left, the figure and its note on the right */
   .verdict-strip {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .verdict-cell {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+    padding: 0.5rem 1rem;
+  }
+  .verdict-cell > .label-caps {
+    grid-row: span 2;
+  }
+  .verdict-cell > p:not(.label-caps) {
+    margin-top: 0;
   }
   .verdict-cell + .verdict-cell {
     border-left: 0;

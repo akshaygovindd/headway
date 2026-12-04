@@ -96,7 +96,7 @@ describe("home page", () => {
       if (fig) expect(fig.getAttribute("style") ?? "").not.toMatch(/color/);
       expect(card.querySelector(".line-card-bar")).not.toBeNull();
       const sec = within(card).queryByTestId("card-secondary");
-      if (sec) expect(sec).toHaveTextContent(/Countdown error, 10–20 min\s*\d+ s|~20 s/);
+      if (sec) expect(sec).toHaveTextContent(/Countdown error, 10–20 min\s*(\d+ s|~20 s)/);
     }
     // Red's accuracy is withheld, so it has no secondary row at all (no empty row)
     expect(within(screen.getAllByTestId("line-card")[0]!).queryByTestId("card-secondary")).toBeNull();
