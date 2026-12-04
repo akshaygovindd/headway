@@ -1,5 +1,6 @@
 import { LineBadge } from "@/components/LineBadge";
 import { Metric } from "@/components/trust";
+import { HEALTH_RAMP } from "@/lib/health";
 import { lineName } from "@/lib/lines";
 import { shown, TIMING_FLOOR_S, type Cell } from "@/lib/map";
 
@@ -47,9 +48,9 @@ export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
               ) : (
                 <svg viewBox={`0 0 ${W} 24`} width={W} height={24} aria-hidden="true" className="max-w-full">
                   <line x1={PAD} x2={W - PAD} y1={12} y2={12} stroke="#D5D9E0" strokeWidth={2} />
-                  {a.kind === "value" && b.kind === "value" ? <line x1={x(a.value)} x2={x(b.value)} y1={12} y2={12} stroke="#3346B8" strokeWidth={3} /> : null}
-                  {a.kind === "value" ? <circle cx={x(a.value)} cy={12} r={6} fill="#3346B8" /> : null}
-                  {b.kind === "value" ? <circle cx={x(b.value)} cy={12} r={6} fill="#fff" stroke="#3346B8" strokeWidth={3} /> : null}
+                  {a.kind === "value" && b.kind === "value" ? <line x1={x(a.value)} x2={x(b.value)} y1={12} y2={12} stroke={HEALTH_RAMP.even} strokeWidth={3} /> : null}
+                  {a.kind === "value" ? <circle cx={x(a.value)} cy={12} r={6} fill={HEALTH_RAMP.even} /> : null}
+                  {b.kind === "value" ? <circle cx={x(b.value)} cy={12} r={6} fill="#fff" stroke={HEALTH_RAMP.even} strokeWidth={3} /> : null}
                 </svg>
               )}
               <span className="flex flex-wrap items-center gap-x-4 text-sm">
@@ -61,8 +62,8 @@ export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
         })}
       </ul>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Legend">
-        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#fff" stroke="#3346B8" strokeWidth="2.5" /></svg> Ring: median absolute error, 10&ndash;20 min ahead</li>
-        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#3346B8" /></svg> Dot: median absolute error, 0&ndash;5 min ahead</li>
+        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#fff" stroke={HEALTH_RAMP.even} strokeWidth="2.5" /></svg> Ring: median absolute error, 10&ndash;20 min ahead</li>
+        <li className="flex items-center gap-1.5"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill={HEALTH_RAMP.even} /></svg> Dot: median absolute error, 0&ndash;5 min ahead</li>
         <li className="flex items-center gap-1.5"><span aria-hidden="true" className="hatch-withheld inline-block h-3 w-5" /> Not enough data</li>
       </ul>
       <p className="mt-2 text-sm text-muted">

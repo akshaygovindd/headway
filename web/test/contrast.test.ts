@@ -5,7 +5,7 @@
 // or the "every token is classified" test fails, so colours cannot be added without a contrast check.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { HEALTH_RAMP } from "@/lib/health";
+import { BUNCHED_STROKE, HEALTH_RAMP, ON_DARKEST } from "@/lib/health";
 import { LINE_STYLE } from "@/lib/lines";
 
 const css = readFileSync(`${process.cwd()}/src/app/globals.css`, "utf8");
@@ -61,6 +61,8 @@ const PAIRS: Pair[] = [
   { use: "partial coverage word (CoverageBadge)", fg: "#92400e", bg: ["var(--card)", "var(--bg)"] },
   { use: "withheld hatch text (Withheld)", fg: "#3a4350", bg: ["#e7eaef", "#f8f9fb"] },
   { use: "outage hatch text (OutageLabel)", fg: "#1f2630", bg: ["#9aa3af", "#cdd2da"] },
+  { use: "white text on the darkest spacing state (even)", fg: ON_DARKEST.toLowerCase(), bg: ["var(--even)"] },
+  { use: "bunched stroke used as text on white (Marey markers)", fg: "var(--bunched-stroke)", bg: ["var(--card)"] },
   { use: "Marey axis labels", fg: "#566070", bg: ["var(--card)"] },
   { use: "trust strip text", fg: "#f4f5f7", bg: ["var(--dark)"] },
   { use: "trust strip labels and legend", fg: "#aab3c2", bg: ["var(--dark)"] },
@@ -126,7 +128,7 @@ describe("site colour pairs", () => {
   it("classifies every token in :root, so a new colour cannot skip the check", () => {
     const textTokens = new Set(PAIRS.flatMap((p) => [p.fg, ...p.bg]).flatMap((v) => (/^var\((--[a-z-]+)\)$/.exec(v) ? [/--[a-z-]+/.exec(v)![0]] : [])));
     // Fills, borders and chart colours that never carry text; the ramp is checked as a graphic below.
-    const nonText = new Set(["--border", "--hairline", "--even", "--some", "--bunched", "--bunched-stroke"]);
+    const nonText = new Set(["--border", "--hairline", "--some", "--bunched"]);
     const unclassified = Object.keys(TOKENS).filter((t) => !textTokens.has(t) && !nonText.has(t));
     expect(unclassified, `tokens with no contrast pair: ${unclassified.join(", ")}`).toEqual([]);
   });
@@ -135,7 +137,27 @@ describe("site colour pairs", () => {
     const low = Object.entries(HEALTH_RAMP).filter(([, c]) => contrast(c, "#ffffff") < 3);
     expect(low, `ramp colours under 3:1 on white: ${low.map(([k, c]) => `${k} ${c} = ${contrast(c, "#ffffff").toFixed(2)}`).join(", ")}`).toEqual([]);
     expect(HEALTH_RAMP.even.toLowerCase()).toBe(TOKENS["--even"]);
+    expect(BUNCHED_STROKE.toLowerCase()).toBe(TOKENS["--bunched-stroke"]);
     expect(HEALTH_RAMP.some_bunching.toLowerCase()).toBe(TOKENS["--some"]);
     expect(HEALTH_RAMP.bunched_gaps.toLowerCase()).toBe(TOKENS["--bunched"]);
+  });
+
+  it("separates the states by lightness too: even is the darkest, some bunching clearly lighter, bunched carries a darker stroke", () => {
+    const L = (hex: string) => {
+      const y = luminance(hex);
+      return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+    };
+    const { even, some_bunching: some, bunched_gaps: bunched } = HEALTH_RAMP;
+    expect(luminance(even)).toBeLessThan(luminance(bunched));
+    expect(luminance(bunched)).toBeLessThan(luminance(some));
+    expect(L(some) - L(even)).toBeGreaterThanOrEqual(15);
+    expect(L(some) - L(bunched)).toBeGreaterThanOrEqual(10);
+    expect(L(bunched) - L(BUNCHED_STROKE)).toBeGreaterThanOrEqual(10); // the stroke is what tells bunched from even in grey
+  });
+
+  it("allows white text on the darkest state only: the other two fills never carry text", () => {
+    const { even, some_bunching: some } = HEALTH_RAMP;
+    expect(contrast(ON_DARKEST, even)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ON_DARKEST, some)).toBeLessThan(4.5); // white is not usable on the lighter violet, so nothing writes on it
   });
 });

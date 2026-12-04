@@ -24,11 +24,18 @@ export function segmentState(row: {
   return row.health ?? healthBucket(row.pct_within_band) ?? "withheld";
 }
 
+/**
+ * The states differ in lightness as well as hue: even is the darkest, some bunching a clearly
+ * lighter violet, bunched a magenta that also carries a darker stroke. White text may sit on the
+ * darkest state only (`ON_DARKEST`); the other two never carry text.
+ */
 export const HEALTH_RAMP: Record<Health, string> = {
-  even: "#3346B8",
-  some_bunching: "#8F6BD6",
-  bunched_gaps: "#C93A8B",
+  even: "#2F4BD7",
+  some_bunching: "#9A7BEA",
+  bunched_gaps: "#C2276B",
 };
+export const BUNCHED_STROKE = "#8A1A4E";
+export const ON_DARKEST = "#FFFFFF";
 
 /** Text legend shown beside every use of the ramp: colour never carries the meaning alone. */
 export const HEALTH_LEGEND: { state: Health; label: string }[] = [
