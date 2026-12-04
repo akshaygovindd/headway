@@ -130,3 +130,38 @@ Scripts and raw results are in `.local/golive4/` (git-ignored).
 Not observed live: the withheld card ("—" with the badge), because every line is shown right now (unit-tested); the
 skeleton as a rendered frame (it ships and streams, but a warm preview never shows it); and a hover tooltip at 375
 (none, by design, on touch).
+
+---
+
+## Quick check of cc49f7d (the F1 to F3 fixes), late 4 Dec: NO-GO, one regression
+
+**Verdict on cc49f7d: NO-GO.** The three fixes work, but the F1 change introduced a visible defect in the same strip: the word
+**"LOWEST" wraps to "LOWES" over "T"** in both rail cells, at every width from 320 to 1920 px (R1 below). It is a one-line fix
+(the word column is a fixed 48 px, `w-12`, and "LOWEST" is wider; the old `shrink-0` hid it by never letting it wrap). After
+that fix the check needs only the home page repeated; everything else here passed.
+
+Checked: the Vercel preview `https://headway-boston-git-redesign-akshaygovindds-projects.vercel.app` (`origin/redesign` = HEAD =
+cc49f7d; its HTML carries the new `lg:grid-cols-[11rem…]` accuracy grid), against the live API (export 18:28 ET, 23:28Z).
+Playwright (Chromium), axe-core. Read-only: nothing deployed or pushed. Raw results: `.local/golive5/` (git-ignored).
+
+| Check | Result |
+|---|---|
+| Verdict-strip names | At **375, 768, 1024, 1100, 1280 and 1440 px**: **no name is cut or wrapped** ("Orange Line", "Red Line", "Mattapan Trolley", "Green Line E" whole; no ellipsis, no row or cell overflow, every cell inside the strip). Layout as designed: 4 cells at 88 px from 1100 px (88 at 1100, 1280, 1440), 2 x 2 at 768 and 1024 (177 px), stacked at 375 (317 px) |
+| Horizontal scroll | **0** on the home page at 375, 768, 1024, 1100, 1280 and 1440 px. The accuracy grid is the four-column grid at 1024 and above (`176 240 240 240` at 1024, `176 240 304 304` at 1440; nothing past the window) and the stacked layout at 375 and 768; none of its elements passes the window edge |
+| Disruption details per branch | Red: "Red Line, trunk: Andrew to JFK/UMass (1)", "Red Line, Ashmont branch: JFK/UMass to Ashmont (4)", "Red Line, Braintree branch: JFK/UMass to North Quincy (1)" (sentence still "6 stretches"; 1 + 4 + 1). Green: one line per branch, "Government Center to Packard's Corner (12)", Hawes Street (8), Beaconsfield (14), Heath Street (18); sentence "52 stretches". Outlines unchanged: 12, 8, 14, 18 on Green B, C, D, E and 6 on Red, equal to the alert lists in `/v1/lines/{line}/disruptions` stretch by stretch (names compared), at 375 and 1440; nothing outlined on Orange, Blue or Mattapan |
+| Every route | 20 routes x 375 and 1440 = **40 loads**: all 200 (404 for the 404 page); one h1 each; no horizontal scroll; no "Data unavailable" text; **0 console errors, warnings or hydration messages on 38 of 40** (the other two are the 404 route's own "Failed to load resource: 404" line); **axe 40 of 40 clean** |
+| Numbers against the API | **83 of 83 match** (line cards and coverage at both widths, accuracy cells, the heavy and light best and lowest with value, observed share and link, the median 72% = middle of 51.6, 59.0, 71.7, 79.3, 80.9, and the "5 of 8 lines shown" pill with its three withheld lines). Examples: Orange 83% / 81% of gaps, Red 66% / 59%, Mattapan 40% / 79%, Green Line E 40% / 52% of arrivals |
+
+**R1 (blocker). "LOWEST" breaks into "LOWES" and "T".** In every verdict row labelled Lowest, the label column (`caps w-12`,
+48 px, at the strip's 11 px caps) is too narrow, so the last letter wraps: the Lowest rows are 38 px tall instead of 24 and
+at 1100 to 1920 px the "T" sits on the strip's bottom edge, which is fixed at 88 px (at 375 the Lowest rows are 36 px and at 320 px
+52 px). "BEST" is fine. Seen in the screenshots `h2-1440.png` and `h2-768.png`; measured on every width (the label's height is 32 px
+for two lines against 16 px for one). Cause: the fix for F1 removed `shrink-0` from the label and the row now wraps
+(`flex-wrap`), so the fixed-width label wraps its own text; before it, the label overflowed its box instead of breaking. Fix:
+give the label `whitespace-nowrap` and a width that fits "LOWEST" (about 3.5rem), or `min-w-[3.5rem]` without a fixed width, and add to
+`e2e/layout.spec.ts` that every `.verdict-row` label is one line (height under 20 px) and the strip's content stays inside it. The
+new layout test did not catch it because it checked the names, not the label.
+
+Not new and not blocking: the API lists **two active Red alerts** (1049079 "Update: a shuttle train will operate…" and 1049073
+"Shuttle buses are replacing service…") with the same 14 segments; the banner quotes one of them (the first), which is fine
+while they cover the same stretches.
