@@ -566,3 +566,27 @@ dialog.metric-sheet::backdrop {
   border-width: 2px;
   border-style: dashed;
 }
+
+/* Status pills: a word and a mark, tinted. */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status-met {
+  background: #e3f1e8;
+  color: #14532d;
+}
+.status-not_met {
+  background: #fbe4e4;
+  color: #7f1d1d;
+}
+.status-too_few_days {
+  background: #e3e6eb;
+  color: #3a4350;
+}

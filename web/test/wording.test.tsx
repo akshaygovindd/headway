@@ -84,7 +84,7 @@ describe("/pipeline", () => {
   it("lists every SLO, in title case, and its capture figure is the home strip figure", async () => {
     await open("/pipeline");
     const table = screen.getByRole("table", { name: "Service level objectives" });
-    const names = new Set(within(table).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0]!.textContent));
+    const names = new Set(within(table).getAllByRole("row").slice(1).map((r) => within(r).getByTestId("slo-name").textContent));
     const slos = fixture("/v1/slo").data.slos as { slo_name: string }[];
     expect([...names].sort()).toEqual([...new Set(slos.map((s) => sloTitle(s.slo_name)))].sort());
     expect(names.size).toBeGreaterThan(1);

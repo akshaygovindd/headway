@@ -133,3 +133,42 @@ describe("the mock fixtures render the miss note", () => {
     expect(within(box).getAllByRole("link").length).toBe(3);
   });
 });
+
+describe("the pipeline page, visual pass", () => {
+  it("opens with summary cards, merges the window into the objective, and shows a status pill per row", async () => {
+    await open("/pipeline");
+    expect(within(screen.getByTestId("pipeline-summary")).getAllByText(/./, { selector: ".label-caps" })).toHaveLength(4);
+    const table = screen.getByRole("table", { name: "Service level objectives" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Objective", "Target", "Actual", "Based on", "Status"]);
+    const rows = within(table).getAllByRole("row").slice(1);
+    for (const r of rows) {
+      expect(within(r).getByTestId("slo-window").textContent!.length).toBeGreaterThan(3); // the window is under the name
+      expect(["Met", "Not met", "Too few days"]).toContain(within(r).getByTestId("status-pill").textContent!.replace(/^[✓✕…]/, ""));
+    }
+  });
+
+  it("puts the quarantine breakdown in an expandable row, closed by default", async () => {
+    await open("/pipeline");
+    const rows = screen.getAllByTestId("quarantine-reasons");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const d of rows) {
+      expect(d.tagName).toBe("DETAILS");
+      expect(d).not.toHaveAttribute("open");
+      expect(d.querySelectorAll("li").length).toBeGreaterThan(0);
+    }
+  });
+
+  it("has a history strip for each daily check with one bar per day of data (not a fixed number)", async () => {
+    await open("/pipeline");
+    const checks = screen.getAllByTestId("day-check");
+    expect(checks).toHaveLength(4);
+    const tableDays = within(screen.getByRole("table", { name: "Pipeline runs per day" })).getAllByRole("row").length - 1;
+    for (const c of checks) {
+      const strip = within(c).getByTestId("day-strip");
+      expect(Number(strip.getAttribute("data-days"))).toBe(tableDays);
+      expect(strip.querySelectorAll("ol > li")).toHaveLength(tableDays);
+    }
+    expect(tableDays).toBeLessThan(30);
+  });
+});
+
