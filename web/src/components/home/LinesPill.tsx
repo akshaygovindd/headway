@@ -32,10 +32,10 @@ export function LinesPill({ count, total, left }: { count: number; total: number
         }
       }}
     >
-      <summary className="tap mt-0.5 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-accent">
-        <span className="num text-xl font-semibold text-fg">{count} of {total}</span>
-        <span>shown</span>
-        <span className="text-xs font-normal text-muted">{left.length ? "Why not all?" : "All shown"}</span>
+      <summary className="tap mt-0.5 inline-flex cursor-pointer flex-wrap items-baseline gap-x-1.5 whitespace-nowrap text-sm font-medium text-accent">
+        <span className="num text-lg font-semibold text-fg">{count} of {total}</span>{" "}
+        <span>lines shown</span>
+        {left.length ? <>{" "}<span className="text-xs font-normal text-muted">Why not all?</span></> : null}{" "}
         <span aria-hidden="true" className="text-muted">▾</span>
       </summary>
       <div className="absolute z-10 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg bg-card p-4 text-sm shadow-lg ring-1 ring-black/10 sm:right-0" data-testid="measured-detail">

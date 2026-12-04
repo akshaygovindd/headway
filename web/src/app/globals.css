@@ -445,21 +445,32 @@ dialog.metric-sheet::backdrop {
   color: var(--muted);
 }
 
-/* Home verdict strip: 88 px tall from sm, stacked on a phone. */
+/* Home verdict strip: 88 px tall from sm, compact rows on a phone. Each cell is a small label over its rows. */
 .verdict-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.1fr);
   min-height: 88px;
   border-radius: 0.75rem;
   background: var(--card);
   box-shadow: 0 0 0 1px var(--hairline);
 }
 .verdict-cell {
-  padding: 0.75rem 1rem;
+  padding: 0.5rem 1rem;
   min-width: 0;
 }
 .verdict-cell + .verdict-cell {
   border-left: 1px solid var(--hairline);
+}
+.verdict-rows {
+  margin-top: 0.125rem;
+}
+.verdict-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+  line-height: 24px;
+  white-space: nowrap;
 }
 @media (min-width: 641px) {
   .verdict-strip {
@@ -467,104 +478,22 @@ dialog.metric-sheet::backdrop {
   }
 }
 @media (max-width: 640px) {
-  /* stacked, each cell one compact row: the label on the left, the figure and its note on the right */
+  /* stacked; each cell is its label over its rows, so a row has the whole width for a name, a figure and its coverage */
   .verdict-strip {
     grid-template-columns: minmax(0, 1fr);
   }
   .verdict-cell {
-    display: grid;
-    grid-template-columns: 5.5rem minmax(0, 1fr);
-    align-items: center;
-    column-gap: 0.75rem;
-    padding: 0.5rem 1rem;
+    padding: 0.375rem 1rem;
   }
-  .verdict-cell > .label-caps {
-    grid-row: span 2;
-  }
-  .verdict-cell > p:not(.label-caps) {
-    margin-top: 0;
+  .verdict-row {
+    line-height: 20px;
   }
   .verdict-cell + .verdict-cell {
     border-left: 0;
     border-top: 1px solid var(--hairline);
   }
-}
-
-/* Line cards: a 4 px bar in the line colour on top (the only colour on the card), a coverage track
-   under the figure, and a disruption pill that is one line until opened. */
-.line-card-bar {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 4px;
-  border-radius: 0.75rem 0.75rem 0 0;
-}
-.cov-track {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 4px;
-  border-radius: 2px;
-  background: #d5d9e0;
-}
-.cov-track > span {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--fg);
-}
-.cov-track::after {
-  /* the 50% display threshold */
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -2px;
-  bottom: -2px;
-  width: 1px;
-  background: var(--muted);
-}
-.disrupt-pill {
-  position: relative;
-  z-index: 1;
-  display: block;
-  border-radius: 0.875rem;
-  padding: 0;
-}
-.disrupt-pill > summary {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 28px;
-  padding: 0.125rem 0.625rem;
-  cursor: pointer;
-  list-style: none;
-}
-.disrupt-pill > summary::-webkit-details-marker {
-  display: none;
-}
-.disrupt-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.disrupt-pill[open] .disrupt-text {
-  white-space: normal;
-  overflow: visible;
-}
-.disrupt-pill[open] > summary {
-  align-items: flex-start;
-  padding-block: 0.375rem;
-}
-.disrupt-chev {
-  margin-left: auto;
-  flex: none;
-}
-.disrupt-pill[open] .disrupt-chev {
-  transform: rotate(180deg);
-}
-@media (max-width: 640px) {
-  .disrupt-pill > summary {
-    min-height: 44px;
+  .verdict-cell .tap {
+    min-height: 36px;
   }
 }
 

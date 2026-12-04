@@ -1,40 +1,57 @@
 import Link from "next/link";
-import { LineBadge } from "@/components/LineBadge";
 import { lineName } from "@/lib/lines";
 import { formatValue } from "@/lib/map";
-import type { Verdict, VerdictFigure } from "@/lib/verdict";
+import type { RailVerdict, Verdict, VerdictFigure } from "@/lib/verdict";
 
-function Figure({ title, f, testid }: { title: string; f: VerdictFigure; testid: string }) {
+function Row({ word, f, testid }: { word: string; f: VerdictFigure; testid: string }) {
+  return (
+    <p className="verdict-row" data-testid={testid}>
+      <span className="caps w-12 shrink-0 text-muted">{word}</span>
+      <Link href={`/lines/${f.line}`} className="min-w-0 truncate font-semibold text-fg no-underline hover:underline">{lineName(f.line)}</Link>
+      <span className="num shrink-0 font-semibold" data-testid="verdict-value">{formatValue(f.value, "pct0")}</span>
+      <span className="shrink-0 text-xs text-muted">{formatValue(f.coverage, "pct0")} observed</span>
+    </p>
+  );
+}
+
+/** One kind of line: its own best and lowest, in its own measure. Never mixed with the other kind. */
+function Rail({ title, measure, v, testid }: { title: string; measure: string; v: RailVerdict | null; testid: string }) {
   return (
     <div className="verdict-cell" data-testid={testid}>
-      <p className="label-caps">{title}</p>
-      <p className="mt-1 flex items-baseline gap-2">
-        <LineBadge line={f.line} size={20} />
-        <Link href={`/lines/${f.line}`} className="font-semibold text-fg no-underline hover:underline">{lineName(f.line)}</Link>
-        <span className="num text-xl font-semibold" data-testid="verdict-value">{formatValue(f.value, "pct0")}</span>
-      </p>
-      <p className="mt-0.5 text-xs text-muted">{f.label.toLowerCase()} · {formatValue(f.coverage, "pct0")} observed</p>
+      <p className="label-caps">{title} <span className="font-normal normal-case tracking-normal">· {measure}</span></p>
+      <div className="verdict-rows">
+        {v ? (
+          <>
+            <Row word="Best" f={v.best} testid={`${testid}-best`} />
+            {v.worst ? <Row word="Lowest" f={v.worst} testid={`${testid}-worst`} /> : <p className="text-xs text-muted" data-testid={`${testid}-only`}>Only this line has a shown figure.</p>}
+          </>
+        ) : (
+          <p className="text-xs text-muted" data-testid={`${testid}-none`}>No line has a shown figure.</p>
+        )}
+      </div>
     </div>
   );
 }
 
 /**
- * The verdict strip under the subhead: best line, worst line, median coverage, and how many lines
- * are shown. 88 px tall from `sm`, one cell per row on a phone. Built from published figures only.
+ * The verdict strip under the subhead: heavy rail (best and lowest evenly spaced), light rail (best
+ * and lowest on time), the median share of planned trips observed, and how many lines are shown.
+ * 88 px tall from `sm`, compact rows on a phone. Built from published figures only.
  */
 export function VerdictStrip({ verdict, children }: { verdict: Verdict; children: React.ReactNode }) {
   return (
     <section aria-label="Today at a glance" data-testid="verdict-strip" className="verdict-strip mt-4">
-      <Figure title="Best line" f={verdict.best} testid="verdict-best" />
-      <Figure title="Lowest line" f={verdict.worst} testid="verdict-worst" />
+      <Rail title="Heavy rail" measure="evenly spaced" v={verdict.heavy} testid="verdict-heavy" />
+      <Rail title="Light rail" measure="on time" v={verdict.light} testid="verdict-light" />
       <div className="verdict-cell" data-testid="verdict-coverage">
-        <p className="label-caps">Median coverage</p>
-        <p className="num mt-1 text-xl font-semibold">{formatValue(verdict.medianCoverage, "pct0")}</p>
-        <p className="mt-0.5 text-xs text-muted">of planned trips, shown lines</p>
+        <p className="label-caps">Median share of planned trips observed</p>
+        <div className="verdict-rows">
+          <p className="num text-xl font-semibold">{formatValue(verdict.medianCoverage, "pct0")}</p>
+        </div>
       </div>
       <div className="verdict-cell" data-testid="verdict-shown">
-        <p className="label-caps">Lines shown</p>
-        {children}
+        <p className="label-caps">Lines</p>
+        <div className="verdict-rows">{children}</div>
       </div>
     </section>
   );

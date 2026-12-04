@@ -67,6 +67,12 @@ describe("small things from the audit", () => {
     expect(note.querySelector("a")).toHaveAttribute("href", "/pipeline");
   });
 
+  it("the lines pill says 'N of M lines shown' and, with nothing left out, no extra words", () => {
+    render(<LinesPill count={8} total={8} left={[]} />);
+    expect(screen.getByTestId("measured-pill").querySelector("summary")!.textContent!.replace(/\s+/g, " ").trim()).toBe("8 of 8 lines shown ▾");
+    expect(screen.getByTestId("measured-pill").querySelector("summary")).not.toHaveTextContent(/All shown|Why not all/);
+  });
+
   it("the lines pill closes on a click elsewhere", () => {
     render(<div><LinesPill count={7} total={8} left={["Red Line: spacing figure withheld, 43% coverage, below 50%"]} /><p data-testid="elsewhere">x</p></div>);
     const d = screen.getByTestId("measured-pill") as HTMLDetailsElement;

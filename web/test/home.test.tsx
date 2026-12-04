@@ -31,15 +31,31 @@ describe("home page", () => {
     expect(screen.getByRole("link", { name: "How we measure →" })).toHaveAttribute("href", "/how-we-measure");
   });
 
-  it("has a verdict strip under the subhead: best, lowest, median coverage and lines shown", async () => {
+  it("has a verdict strip under the subhead: heavy and light rail apart, median share observed, lines shown", async () => {
     await home();
     const strip = screen.getByTestId("verdict-strip");
     expect(screen.getByTestId("subhead").compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(screen.getByTestId("verdict-best")).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/lines\//));
-    expect(within(screen.getByTestId("verdict-worst")).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/lines\//));
-    expect(screen.getByTestId("verdict-coverage")).toHaveTextContent(/Median coverage\d+%/);
-    expect(screen.getByTestId("verdict-shown")).toHaveTextContent("7 of 8");
+    // heavy rail is judged on spacing, light rail on on-time: separate cells, each with its own best and lowest
+    const heavy = screen.getByTestId("verdict-heavy");
+    const light = screen.getByTestId("verdict-light");
+    expect(heavy).toHaveTextContent("Heavy rail · evenly spaced");
+    expect(light).toHaveTextContent("Light rail · on time");
+    for (const id of ["verdict-heavy-best", "verdict-heavy-worst", "verdict-light-best", "verdict-light-worst"]) {
+      expect(within(strip).getByTestId(id).querySelector("a")).toHaveAttribute("href", expect.stringMatching(/^\/lines\//));
+    }
+    const heavyLines = ["Red Line", "Orange Line", "Blue Line"];
+    for (const id of ["verdict-heavy-best", "verdict-heavy-worst"]) expect(heavyLines).toContain(within(heavy).getByTestId(id).querySelector("a")!.textContent);
+    for (const id of ["verdict-light-best", "verdict-light-worst"]) expect(heavyLines).not.toContain(within(light).getByTestId(id).querySelector("a")!.textContent);
+    expect(screen.getByTestId("verdict-coverage")).toHaveTextContent(/Median share of planned trips observed\d+%/);
+    expect(screen.getByTestId("verdict-shown")).toHaveTextContent("7 of 8 lines shown");
     expect(within(strip).getByTestId("measured-pill")).toBeTruthy();
+  });
+
+  it("the lines pill reads 'N of M lines shown' with no second 'All shown'", async () => {
+    await home();
+    const summary = screen.getByTestId("measured-pill").querySelector("summary")!;
+    expect(summary.textContent!.replace(/\s+/g, " ").trim()).toBe("7 of 8 lines shown Why not all? ▾");
+    expect(screen.queryByText("All shown")).toBeNull();
   });
 
   it("shows a small builder line, after the hero and before the explanation, and GitHub only once, in the header", async () => {
