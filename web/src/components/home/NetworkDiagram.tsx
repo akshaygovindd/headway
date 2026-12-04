@@ -6,7 +6,7 @@ import { lineName } from "@/lib/lines";
 import { cleanHeader, disruptedStretches, stateCounts, type Seg, type Stretch } from "@/lib/network";
 import { covText } from "@/lib/coverage";
 import { pendingStatus } from "@/lib/map";
-import type { BannerGroup } from "@/lib/netview";
+import { joinNames, type BannerGroup } from "@/lib/netview";
 
 export function segmentFill(state: SegmentState): string | undefined {
   return state === "withheld" ? undefined : HEALTH_RAMP[state];
@@ -71,19 +71,37 @@ export function RampLegend({ className = "mt-4" }: { className?: string }) {
   );
 }
 
-/** A disruption said once, above the strips: the alert text and every line it covers. The affected stretches are outlined in the strips below. */
+/**
+ * A disruption said once, above the strips, as one sentence at body size: which lines and how many
+ * stretches are outlined below. The alert's own text, and exactly which stretches are outlined on
+ * each line (end station to end station), are under "Details".
+ */
 export function DisruptionBanner({ groups }: { groups: BannerGroup[] }) {
   if (!groups.length) return null;
   return (
     <div className="mb-3 grid gap-2" data-testid="disruption-banner" role="note" aria-label="Service disruptions">
       {groups.map((g) => (
-        <p key={g.text} className="band-disruption flex items-start gap-2 rounded-lg px-3 py-2 text-sm font-medium" data-testid="stretch-label">
-          <span className="mt-0.5 shrink-0"><BusIcon /></span>
-          <span className="min-w-0">
-            {g.text}
-            <span className="block text-xs font-normal max-sm:hidden">Affected stretches are outlined below: {g.lines.join(", ")}.</span>
-          </span>
-        </p>
+        <div key={g.text} className="band-disruption rounded-lg px-3 py-2 text-base" data-testid="stretch-label">
+          <p className="flex items-start gap-2 font-medium">
+            <span className="mt-1 shrink-0"><BusIcon /></span>
+            <span data-testid="banner-sentence">
+              Service disruption on {joinNames(g.lines.map((l) => l.name))}: {g.count} {g.count === 1 ? "stretch is" : "stretches are"} outlined below.
+            </span>
+          </p>
+          <details className="mt-1 pl-6 text-sm" data-testid="banner-details">
+            <summary className="cursor-pointer font-semibold underline">Details</summary>
+            <p className="mt-1">{g.text}</p>
+            <ul className="mt-2 grid gap-0.5" aria-label="What is outlined">
+              {g.lines.map((l) => (
+                <li key={l.name}>
+                  <strong className="font-semibold">{l.name}:</strong>{" "}
+                  {l.ranges.map((r) => (r.from && r.to ? `${r.from} to ${r.to} (${r.count})` : `${r.count} ${r.count === 1 ? "stretch" : "stretches"}`)).join("; ")}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs">Outlined stretches are the ones the alert names, taken from the alert&rsquo;s own list of affected stations; a stretch the data also marked disrupted is outlined too.</p>
+          </details>
+        </div>
       ))}
     </div>
   );

@@ -24,7 +24,7 @@ import { WindowHash } from "@/components/line/WindowHash";
 import { towardName } from "@/lib/direction";
 import { lineName, LINE_STYLE } from "@/lib/lines";
 import { isHeavyRail, isLine, LINES, shown, trend, type Cell, type Trend } from "@/lib/map";
-import { branchSegments, disruptionLabel, lineDisruptionHeader, termini } from "@/lib/network";
+import { branchSegments, disruptionLabel, lineDisruptionHeader, markDisrupted, orderedSegments, termini } from "@/lib/network";
 import { branchPaths, coveredStops, rowsForBranch } from "@/lib/marey";
 import { bandLabel, countdownRowsFor, hourState, orderHours, sortBuckets } from "@/lib/linedata";
 import { openIncidentsByLine, segmentsOf, thresholds } from "@/lib/site-data";
@@ -347,6 +347,12 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
   };
 
   // One-line summaries for the closed sections, counted from what was loaded for them.
+  // The 24-hour strip outlines every stretch an active alert covers (its own list of affected stations), not only the flagged ones.
+  const alertRows = disruptions.ok ? disruptions.body.data.rows : null;
+  const seg24Marked = (() => {
+    const all = markDisrupted(seg24.all, alertRows);
+    return { ...seg24, all, segs: orderedSegments(all, 0) };
+  })();
   const nSeg = seg24.segs.length;
   const nEven = seg24.segs.filter((x) => x.state === "even").length;
   const nWithheldSeg = seg24.segs.filter((x) => x.state === "withheld").length;
@@ -449,7 +455,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
 
       <div className="grid gap-4" data-testid="more-detail">
         <Disclosure id="strip" title="Station by station" summary={stripSummary}>
-          <div className="win-24">{strips("last 24 hours", seg24)}<SourceLine source={`Headway API /v1/lines/${line}/segments`} window={sourceWindow("last_24h", asOfIso)} /></div>
+          <div className="win-24">{strips("last 24 hours", seg24Marked)}<SourceLine source={`Headway API /v1/lines/${line}/segments`} window={sourceWindow("last_24h", asOfIso)} /></div>
           <div className="win-7">{strips("last 7 days", seg7)}<SourceLine source={`Headway API /v1/lines/${line}/segments`} window={sourceWindow("last_7d", asOfIso)} /></div>
           <RampLegend />
         </Disclosure>

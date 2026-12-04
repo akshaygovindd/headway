@@ -57,18 +57,32 @@ describe("keyboard movement", () => {
 });
 
 describe("bannerGroups", () => {
-  const ln = (line: string, label: string | null): import("@/lib/netview").NetLine => ({
-    line, name: line, segs: [], termini: null, stretches: label ? [{ start: 0, end: 1, label }] : [],
+  const ln = (line: string, label: string | null, ranges: [number, number, string, string][] = [[0, 1, "A", "B"]]): import("@/lib/netview").NetLine => ({
+    line, name: line, segs: [], termini: null, stretches: label ? ranges.map(([start, end, from, to]) => ({ start, end, label, from, to })) : [],
   });
-  it("says one alert once and names every line it covers, in line order", async () => {
+  it("says one alert once, naming every line and what is outlined on each, in line order", async () => {
     const { bannerGroups } = await import("@/lib/netview");
-    expect(bannerGroups([ln("Red", "Shuttle"), ln("Green-B", "No trains"), ln("Green-C", "No trains"), ln("Orange", null)])).toEqual([
-      { text: "Shuttle", lines: ["Red"] },
-      { text: "No trains", lines: ["Green-B", "Green-C"] },
+    expect(bannerGroups([ln("Red", "Shuttle"), ln("Green-B", "No trains", [[0, 11, "Government Center", "Babcock Street"]]), ln("Green-D", "No trains", [[2, 3, "X", "Y"], [5, 6, "Y", "Z"]]), ln("Orange", null)])).toEqual([
+      { text: "Shuttle", count: 2, lines: [{ name: "Red", count: 2, ranges: [{ from: "A", to: "B", count: 2 }] }] },
+      { text: "No trains", count: 16, lines: [
+        { name: "Green-B", count: 12, ranges: [{ from: "Government Center", to: "Babcock Street", count: 12 }] },
+        { name: "Green-D", count: 4, ranges: [{ from: "X", to: "Y", count: 2 }, { from: "Y", to: "Z", count: 2 }] },
+      ] },
     ]);
   });
   it("is empty without a disruption", async () => {
     const { bannerGroups } = await import("@/lib/netview");
     expect(bannerGroups([ln("Red", null)])).toEqual([]);
+  });
+});
+
+describe("joinNames", () => {
+  it("says a shared prefix once", async () => {
+    const { joinNames } = await import("@/lib/netview");
+    expect(joinNames(["Green Line B", "Green Line C", "Green Line D", "Green Line E"])).toBe("Green Line B, C, D and E");
+    expect(joinNames(["Green Line B", "Green Line C"])).toBe("Green Line B and C");
+    expect(joinNames(["Red Line", "Orange Line"])).toBe("Red Line and Orange Line");
+    expect(joinNames(["Red Line"])).toBe("Red Line");
+    expect(joinNames([])).toBe("");
   });
 });

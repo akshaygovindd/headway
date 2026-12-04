@@ -46,6 +46,22 @@ export function branchSegments(rows: SegmentRow[], direction = 0): BranchSegs[] 
   }));
 }
 
+/**
+ * Segment rows with `disrupted` also set for every stretch an active alert covers. The API publishes
+ * the alert's affected stretches (its informed stations, both directions) in `/disruptions`; the
+ * `disrupted` flag on `/segments` can mark fewer (on 4 Dec it flagged one stretch per Green branch
+ * while the alert covered 12 on B). Union, never subtraction: a flagged stretch stays flagged.
+ */
+export function markDisrupted(rows: SegmentRow[], alerts: DisruptionRow[] | null | undefined): SegmentRow[] {
+  const covered = new Set<string>();
+  for (const a of alerts ?? []) {
+    if (!a.is_active) continue;
+    for (const g of a.segments ?? []) covered.add(`${g.direction_id}:${g.from_stop_id}:${g.to_stop_id}`);
+  }
+  if (!covered.size) return rows;
+  return rows.map((r) => (!r.disrupted && covered.has(`${r.direction_id}:${r.from_stop_id}:${r.to_stop_id}`) ? { ...r, disrupted: true } : r));
+}
+
 export type Stretch = { from: string; to: string; start: number; end: number };
 
 /** Runs of consecutive disrupted segments, as index ranges into the ordered list. */
