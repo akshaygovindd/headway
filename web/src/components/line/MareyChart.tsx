@@ -141,10 +141,10 @@ export function MareyChart({ rows, hourStart, toward, path, covered, scored = tr
   return (
     <figure data-testid="marey">
       <p className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted" data-testid="marey-legend">
-        <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" /></svg> Solid: train seen at the station</span>
-        <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" strokeDasharray="6 4" /></svg> Dashed: position estimated between two stations where it was seen</span>
-        <span><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#A8B0BC" strokeDasharray="2 4" /></svg> Dotted: where the timetable says it should be</span>
-        {annotations.length ? <span><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" className="inline"><circle cx="11" cy="11" r="8" fill="#fff" stroke={BUNCHED_STROKE} strokeWidth="2.5" /></svg> Solid ring: bunching &middot; <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" className="inline"><circle cx="11" cy="11" r="8" fill="#fff" stroke={BUNCHED_STROKE} strokeWidth="2" strokeDasharray="3 2" /></svg> dashed ring: long wait</span> : null}
+        <span className="inline-flex items-center gap-1.5"><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" /></svg> Solid: train seen at the station</span>
+        <span className="inline-flex items-center gap-1.5"><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#10141A" strokeWidth="2" strokeDasharray="6 4" /></svg> Dashed: position estimated between two stations where it was seen</span>
+        <span className="inline-flex items-center gap-1.5"><svg width="26" height="8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke="#A8B0BC" strokeDasharray="2 4" /></svg> Dotted: where the timetable says it should be</span>
+        {annotations.length ? <span className="inline-flex flex-wrap items-center gap-1.5"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" className="inline"><circle cx="11" cy="11" r="8" fill="#fff" stroke={BUNCHED_STROKE} strokeWidth="2.5" /></svg> Solid ring: bunching &middot; <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" className="inline"><circle cx="11" cy="11" r="8" fill="#fff" stroke={BUNCHED_STROKE} strokeWidth="2" strokeDasharray="3 2" /></svg> dashed ring: long wait</span> : null}
       </p>
       <div id={`marey-full-${uid}`} className="marey-desktop overflow-x-auto" tabIndex={0} role="region" aria-label={`Marey chart toward ${toward}, last hour, scrollable`} data-testid="marey-desktop">
         <Svg uid={uid} rows={rows} hourStart={t0} orientation="across" minutes={60} label={label} annotations={annotations} path={path} covered={covered} />

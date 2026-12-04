@@ -277,6 +277,13 @@ describe("line page, visual pass", () => {
     expect(within(block.querySelector('[data-testid="other-coverage"]') as HTMLElement).getAllByTestId("coverage-badge").length).toBe(2);
   });
 
+  it("a withheld line says why once: the small tiles carry only the badge", async () => {
+    await open("/lines/Red (withheld, shuttle)");
+    const tiles = [...screen.getAllByTestId("key-numbers")[0]!.querySelectorAll(":scope > div")];
+    expect(tiles[0]).toHaveTextContent("35% of gaps observed");
+    for (const t of tiles.slice(1)) expect(t.querySelector('[data-testid="withheld"]')!.textContent).toBe("Not enough data");
+  });
+
   it("opens 'How much time should I budget?' by default and gives every section a one-line summary", async () => {
     await open("/lines/Orange");
     expect(screen.getByTestId("detail-budget")).toHaveAttribute("open");

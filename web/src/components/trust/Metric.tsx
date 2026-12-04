@@ -55,7 +55,7 @@ export function Metric({
   if (s.kind !== "value") {
     return (
       <span className={block ? "flex min-w-0 flex-1 sm:block" : "inline-flex"} data-testid="metric">
-        <Withheld coverage={s.coverage} reason={s.reason} block={block} short={short} kind={kind} />
+        <Withheld coverage={s.coverage} reason={s.reason} block={block} short={short} kind={kind} badge={bare} />
       </span>
     );
   }
