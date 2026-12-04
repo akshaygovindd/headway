@@ -8,6 +8,7 @@ export function Withheld({
   block = false,
   short = false,
   kind = "trips",
+  badge = false,
 }: {
   coverage: number | null | undefined;
   reason?: string | null;
@@ -17,7 +18,16 @@ export function Withheld({
   short?: boolean;
   /** What the coverage counts (gaps, arrivals, trips, service hours). */
   kind?: CoverageKind;
+  /** Just the badge "Not enough data": the coverage is shown by its own track beside it (line cards). */
+  badge?: boolean;
 }) {
+  if (badge) {
+    return (
+      <span data-testid="withheld" className="hatch-withheld inline-block rounded px-2 py-0.5 text-xs font-semibold text-[#3A4350]" title={reason ?? undefined}>
+        Not enough data
+      </span>
+    );
+  }
   return (
     <span
       data-testid="withheld"

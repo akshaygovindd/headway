@@ -67,10 +67,15 @@ describe("home page", () => {
     expect(cards.map((c) => within(c).getByRole("heading").textContent)).toEqual([
       "Red Line", "Orange Line", "Blue Line", "Green Line B", "Green Line C", "Green Line D", "Green Line E", "Mattapan Trolley",
     ]);
-    expect(within(cards[0]!).getByTestId("withheld")).toHaveTextContent("Not enough data · 35% of gaps observed");
+    // withheld: an em dash and the badge, with the coverage on its own track; no digits of the value
+    expect(within(cards[0]!).getByTestId("withheld")).toHaveTextContent(/^Not enough data$/);
+    expect(within(cards[0]!).getByTestId("metric")).toHaveTextContent(/^—Not enough data35% of gaps observed$/);
+    expect(within(cards[0]!).getByTestId("coverage-badge")).toHaveAttribute("data-state", "withheld");
+    // the disruption is one expandable line; the whole alert text is in it (cut by CSS, not by script)
     const chip = within(cards[0]!).getByTestId("disruption");
+    expect(chip.tagName).toBe("DETAILS");
     expect(chip).toHaveTextContent("Service disruption: Shuttle buses replace Red Line trains between Broadway and North Quincy");
-    expect(chip).toHaveAttribute("title", chip.textContent ?? "");
+    expect(chip.querySelector("summary")).not.toBeNull();
     // Alert text is available, so nothing is inferred from incidents.
     expect(within(cards[0]!).queryByTestId("skipped")).toBeNull();
     // Every other line is the real snapshot: its badge says what its own coverage says.
@@ -82,6 +87,19 @@ describe("home page", () => {
     }
     const blue = headwayRow("Blue");
     expect(within(cards[2]!).getByTestId("figure")).toHaveTextContent(`${Math.round(blue.pct_within_band)}%`);
+  });
+
+  it("never colours the number by performance, and shows the secondary row only for a published figure", async () => {
+    await home();
+    for (const card of screen.getAllByTestId("line-card")) {
+      const fig = within(card).queryByTestId("figure");
+      if (fig) expect(fig.getAttribute("style") ?? "").not.toMatch(/color/);
+      expect(card.querySelector(".line-card-bar")).not.toBeNull();
+      const sec = within(card).queryByTestId("card-secondary");
+      if (sec) expect(sec).toHaveTextContent(/Countdown error, 10–20 min\s*\d+ s|~20 s/);
+    }
+    // Red's accuracy is withheld, so it has no secondary row at all (no empty row)
+    expect(within(screen.getAllByTestId("line-card")[0]!).queryByTestId("card-secondary")).toBeNull();
   });
 
   it("makes each card one link with the measured button outside it (nothing nested)", async () => {

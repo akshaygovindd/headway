@@ -44,3 +44,19 @@ export function BusIcon() {
     </svg>
   );
 }
+
+/**
+ * A disruption on a card: one line with the start of the alert, a chevron, and the whole text when
+ * opened (a native <details>, so it works without script). Plain text, never HTML.
+ */
+export function DisruptionPill({ label }: { label: string }) {
+  return (
+    <details data-testid="disruption" className="disrupt-pill chip-disruption max-w-full">
+      <summary>
+        <BusIcon />
+        <span className="disrupt-text">{label}</span>
+        <span aria-hidden="true" className="disrupt-chev">▾</span>
+      </summary>
+    </details>
+  );
+}

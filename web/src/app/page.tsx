@@ -56,7 +56,6 @@ export default async function Home() {
       skipped: header == null && inc.some((i) => thresholds(i).includes("skipped")),
     };
   };
-  const cards = d.perLine.map((p) => ({ stat: p.stat, chips: chips(p) }));
   // Lines with a reportable figure: the site's own rule for showing a figure (the line cards use it too).
   const reportable = reportableLines(d.perLine.map((p) => ({ line: p.line, kind: p.stat.kind, cell: p.stat.cell })));
   const verdict = verdictOf(d.perLine.map((p) => ({ line: p.line, kind: p.stat.kind, cell: p.stat.cell, label: p.stat.label })));
@@ -81,6 +80,11 @@ export default async function Home() {
     };
     return { line, near: cell("0-5"), far: cell("10-20"), n: rows.find((x) => x.horizon_bucket === "0-5")?.n_observations ?? null };
   });
+  const cards = d.perLine.map((p, i) => ({
+    stat: p.stat,
+    chips: chips(p),
+    secondary: { label: "Countdown error, 10\u201320 min", cell: accuracy[i]!.far },
+  }));
   const counts = d.perLine.reduce<Record<SegmentState, number>>(
     (acc, p) => {
       const c = stateCounts(p.seg.segs);
