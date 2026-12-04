@@ -15,7 +15,11 @@ const using = (needle: RegExp) => [...text].filter(([, t]) => needle.test(t)).ma
 
 describe("type tokens", () => {
   it("Overpass is for H1 and H2 only: no component asks for the display font, and h3 is Inter", () => {
+    // layout.tsx: the font setup and the "Headway" wordmark in the nav, the one allowed exception (brand)
     expect(using(/font-display|font-overpass/)).toEqual(["app/globals.css", "app/layout.tsx"]);
+    const layout = text.get(`${process.cwd()}/src/app/layout.tsx`)!;
+    expect(layout.match(/font-display/g)).toHaveLength(1);
+    expect(/font-display[^>]*>\s*Headway\s*</.test(layout)).toBe(true);
     const css = text.get(`${process.cwd()}/src/app/globals.css`)!;
     expect(/h1,\s*h2\s*{[^}]*var\(--font-display\)/.test(css)).toBe(true);
     expect(/h3\s*{[^}]*var\(--font-sans\)/.test(css)).toBe(true);
