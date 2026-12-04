@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SourceLine } from "@/components/SourceLine";
 import { SlowEmptyState } from "@/components/slow/SlowEmptyState";
 import { SlowZoneLine } from "@/components/slow/SlowZoneLine";
 import { ComparisonTable, ObservedTable, STATUS_TEXT } from "@/components/slow/SlowTables";
@@ -8,6 +9,7 @@ import { lineName } from "@/lib/lines";
 import { LINES } from "@/lib/map";
 import { pageMeta } from "@/lib/site";
 import { segmentsOf } from "@/lib/site-data";
+import { sourceWindow } from "@/lib/windows";
 import type { SlowZoneStatus, SlowZonesData, SloData } from "@/lib/types";
 import { BASELINE_DAYS, slowZonesState } from "@/lib/slow-zones-state";
 
@@ -26,6 +28,9 @@ export default async function SlowZonesPage() {
   const captured = d?.official.status === "captured";
   // The days of history the rollups hold: the longest window's days of events, the same figure the pipeline page shows.
   const historyDays = slo.ok ? Math.max(0, ...slo.body.data.slos.filter((s) => s.window === "last_30d").map((s) => s.days_covered)) : null;
+  const asOfIso = r.ok ? r.body.freshness.metrics_as_of : null;
+  const win = sourceWindow("last_7d", asOfIso, historyDays);
+  const source = <SourceLine source="Headway API /v1/slow-zones" window={win} />;
   const state = d ? slowZonesState(d.segments, historyDays) : null;
   const flaggedLines = d ? LINES.filter((l) => d.segments.some((s) => s.line === l)) : [];
   const diagrams = await Promise.all(flaggedLines.map(async (l) => ({ line: l, seg: await segmentsOf(l, "last_24h") })));
@@ -68,6 +73,7 @@ export default async function SlowZonesPage() {
               detail={state.detail}
               official={{ captured, snapshotDate: d.official.snapshot_date }}
               withheld={d.segments.filter((x) => x.withheld_reason)}
+              source={source}
             />
           ) : null}
 
@@ -78,6 +84,7 @@ export default async function SlowZonesPage() {
               why={`No stretch was consistently slower than its own ${BASELINE_DAYS}-day normal in the last 7 days${historyDays != null ? ` (${historyDays} days of data)` : ""}, or there was not enough data to say.`}
               official={{ captured, snapshotDate: d.official.snapshot_date }}
               withheld={[]}
+              source={source}
             />
           ) : null}
 
@@ -105,6 +112,7 @@ export default async function SlowZonesPage() {
                     <SlowZoneLine line={line} segments={seg.all} slow={d.segments.filter((s) => s.line === line)} />
                   </div>
                 ))}
+                {source}
                 <p className="text-sm text-muted">Taller dark bars are slow segments (taller is slower); hatched means flagged but too little data to show a number; thin pale bars are the rest of the line. Each line is drawn in one direction, from the station at its left to the one at its right; the table lists both directions.</p>
               </div>
             ) : null}
@@ -114,6 +122,7 @@ export default async function SlowZonesPage() {
             <h2 id="observed-h" className="mb-2 text-xl">Slow in the data</h2>
             <div className="rounded-lg border border-line bg-card p-4">
               <ObservedTable rows={d.segments} window={d.window} />
+              {source}
               <p className="mt-2 text-sm text-muted">A segment is flagged when its typical time is at least 20% and 30 seconds over its own 7-day normal, on at least 15 trips, most of them slow. It can be a speed restriction, a recurring signal problem or a reconstruction error: it is a signal, not a cause.</p>
             </div>
           </section>
@@ -129,7 +138,10 @@ export default async function SlowZonesPage() {
                   No comparison yet: the MBTA&apos;s official list has not been captured, so none of the stretches above can be called listed or unlisted.
                 </p>
               ) : d.comparison.length ? (
-                <ComparisonTable rows={d.comparison} />
+                <>
+                  <ComparisonTable rows={d.comparison} />
+                  <SourceLine source="Headway API /v1/slow-zones, and the MBTA's speed-restriction page" window={`${win} · official list snapshot ${d.official.snapshot_date}`} />
+                </>
               ) : (
                 <p className="text-sm text-muted" data-testid="no-comparison">
                   Nothing is slow in the data or on the list.

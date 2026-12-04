@@ -3,6 +3,7 @@ import { HOME_TITLE, pageMeta } from "@/lib/site";
 import { AccuracyPlot, type AccuracyRowData } from "@/components/home/AccuracyPlot";
 import { LineCards, type CardChips } from "@/components/home/LineCards";
 import { ClockKey } from "@/components/ClockKey";
+import { SourceLine } from "@/components/SourceLine";
 import { LinesPill } from "@/components/home/LinesPill";
 import { LiveSignals } from "@/components/home/LiveSignals";
 import { NetworkInteractive } from "@/components/home/NetworkInteractive";
@@ -19,6 +20,7 @@ import { LINES } from "@/lib/map";
 import type { SegmentState } from "@/lib/health";
 import { homeData, openIncidentsByLine, segmentsOf, thresholds } from "@/lib/site-data";
 import { hhmmET } from "@/lib/time";
+import { sourceWindow } from "@/lib/windows";
 import { reportableLines } from "@/lib/reportable";
 import { verdictOf } from "@/lib/verdict";
 
@@ -125,6 +127,7 @@ export default async function Home() {
           <RampLegend className="mb-4" />
           <DisruptionBanner groups={bannerGroups(netLines)} />
           <NetworkInteractive lines={netLines} dataTime={time} />
+          <SourceLine source="Headway API /v1/lines/{line}/segments" window={sourceWindow("last_24h", asOf)} />
         </div>
         <p className="mt-3 max-w-[45rem] text-sm text-muted" data-testid="line-vs-stretch">
           A line&rsquo;s card figure is the share of all its gaps between trains that were evenly spaced (within 0.5 to 1.5 times the scheduled gap). Each stretch is coloured by its own share: 80% or more is evenly spaced, 60 to 79% some bunching, under 60% bunched or gaps. So a line can be partly evenly spaced, with only some of its gaps within the band, while most of its stretches read as some bunching.
@@ -152,12 +155,13 @@ export default async function Home() {
         checks={checksSummary(d.checks)}
         heartbeat={d.heartbeat.ok ? d.heartbeat.body.data.rows : null}
         counts={counts}
+        asOf={asOf}
       />
 
       <section id="accuracy" aria-labelledby="accuracy-h">
         <h2 id="accuracy-h" className="text-xl">How accurate are the MBTA&rsquo;s predictions?</h2>
         <p className="mb-5 mt-1 text-sm text-muted">Median gap between the countdown and the train that arrived, last 24 hours.</p>
-        <div className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]"><AccuracyPlot rows={accuracy} /></div>
+        <div className="rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]"><AccuracyPlot rows={accuracy} /><SourceLine source="Headway API /v1/lines/{line}/accuracy" window={sourceWindow("last_24h", asOf)} /></div>
       </section>
 
       <section aria-labelledby="more-h">

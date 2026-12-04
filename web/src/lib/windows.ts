@@ -53,3 +53,36 @@ export function windowPhrase(window: string, daysCovered: number | null | undefi
   const span = dateSpan(asOf, daysCovered);
   return `${span ?? "the data so far"} (${daysCovered} ${daysCovered === 1 ? "day" : "days"} of data, not yet ${n})`;
 }
+
+const stamp = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/**
+ * The real period a chart or table covers, for its source line: "Dec 3, 22:00 to Dec 4, 22:00 ET" for
+ * a 24-hour window, "Nov 28\u2013Dec 4 ET" for 7 days, always ending at the export's own as-of time. When the
+ * history is shorter than the window (`daysCovered`), the span is the days that exist. Without an as-of
+ * time it says the window's name and that the dates are unknown, never a made-up date.
+ */
+export function sourceWindow(window: string, asOf: string | null | undefined, daysCovered?: number | null): string {
+  const end = asOf ? new Date(asOf) : null;
+  const ok = end != null && !Number.isNaN(end.getTime());
+  const hours = /^last_(\d+)h$/.exec(window);
+  if (hours || window === "last_24h") {
+    const n = hours ? Number(hours[1]) : 24;
+    if (!ok) return `last ${n} hours (dates unknown)`;
+    const start = new Date(end.getTime() - n * 3600000);
+    return `${stamp.format(start)} to ${stamp.format(end)} ET`;
+  }
+  const d = /^last_(\d+)d$/.exec(window);
+  if (d) {
+    const n = daysCovered != null && daysCovered < Number(d[1]) ? Math.max(1, daysCovered) : Number(d[1]);
+    const span = ok ? dateSpan(asOf, n) : null;
+    return span ? `${span} ET${n < Number(d[1]) ? ` (${n} ${n === 1 ? "day" : "days"} of data, not yet ${d[1]})` : ""}` : `last ${d[1]} days (dates unknown)`;
+  }
+  return window.replace("last_", "last ");
+}
+
+/** A span of dates already known (first and last day of a table), "Nov 22\u2013Dec 3 ET". */
+export function daysSpanText(first: string | null | undefined, last: string | null | undefined): string | null {
+  if (!first || !last) return null;
+  return first === last ? `${short(first)} ET` : `${short(first)}\u2013${short(last)} ET`;
+}

@@ -19,6 +19,7 @@ export function SlowEmptyState({
   official,
   withheld,
   testid,
+  source,
 }: {
   heading: string;
   why: string;
@@ -26,6 +27,8 @@ export function SlowEmptyState({
   official: { captured: boolean; snapshotDate: string | null };
   withheld: SlowSegmentRow[];
   testid: string;
+  /** The source line of the page: where these figures come from and the period they cover. */
+  source?: React.ReactNode;
 }) {
   return (
     <section aria-labelledby="empty-h" data-testid={testid}>
@@ -71,6 +74,7 @@ export function SlowEmptyState({
             </Table>
           </div>
         ) : null}
+        {source}
       </div>
     </section>
   );

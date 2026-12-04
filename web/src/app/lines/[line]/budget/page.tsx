@@ -65,7 +65,7 @@ export default async function BudgetPage({
       ) : pair ? (
         pair.ok ? (
           <>
-            <BudgetResult line={line} data={pair.body.data} now={new Date()} />
+            <BudgetResult line={line} data={pair.body.data} now={new Date()} asOf={pair.body.freshness.metrics_as_of} />
             <CovKey className="mt-4" />
           </>
         ) : pair.kind === "invalid" ? (

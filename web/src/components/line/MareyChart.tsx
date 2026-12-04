@@ -1,5 +1,6 @@
 import { BUNCHED_STROKE } from "@/lib/health";
 import { annotateMarey, layoutMarey, placeMarkers, type MareyLayout, type PathStop } from "@/lib/marey";
+import { SourceLine } from "@/components/SourceLine";
 import { hhmmET } from "@/lib/time";
 import type { MareyRow } from "@/lib/types";
 
@@ -121,7 +122,7 @@ const mins = (s: number) => (s < 30 ? "under 1 min" : `${Math.round(s / 60)} min
  * observed solid, estimated dashed, the timetable faint. On a phone: the last 30 minutes with
  * time running down, and a link that opens the full chart. Server-rendered SVG, no script.
  */
-export function MareyChart({ rows, hourStart, toward, path, covered, scored = true }: {
+export function MareyChart({ rows, hourStart, toward, path, covered, scored = true, source }: {
   rows: MareyRow[];
   hourStart: string;
   toward: string;
@@ -130,6 +131,8 @@ export function MareyChart({ rows, hourStart, toward, path, covered, scored = tr
   covered?: Set<string>;
   /** False for a withheld line: the chart is shown as observations only, with no notes. */
   scored?: boolean;
+  /** The line and the real hour the chart covers, for its source line. */
+  source?: { line: string; window: string };
 }) {
   const uid = toward.replace(/[^A-Za-z0-9]+/g, "-").toLowerCase();
   const t0 = Date.parse(hourStart);
@@ -167,6 +170,7 @@ export function MareyChart({ rows, hourStart, toward, path, covered, scored = tr
           <span>No bunching or long waits stood out in this hour.</span>
         )}
       </figcaption>
+      {source ? <SourceLine source={`Headway API /v1/lines/${source.line}/marey`} window={source.window} /> : null}
       <details className="mt-3 text-sm" data-testid="marey-table">
         <summary className="tap cursor-pointer font-medium">Show these arrivals as a table</summary>
         <div className="mt-2 max-h-96 overflow-auto" tabIndex={0} role="region" aria-label={`Arrivals toward ${toward}, last hour, scrollable`}>
@@ -181,7 +185,7 @@ export function MareyChart({ rows, hourStart, toward, path, covered, scored = tr
                 .map((r) => (
                   <tr key={`${r.trip_id}-${r.stop_id}`} className="border-t border-hairline">
                     <td className="py-1 pr-4">{r.stop_name}</td>
-                    <td className="mono py-1 pr-4 text-xs">{r.trip_id}</td>
+                    <td className="num py-1 pr-4 text-xs">{r.trip_id}</td>
                     <td className="mono py-1 pr-4 text-xs">{hhmmET(r.arrival_ts)}</td>
                     <td className="py-1">{r.method === "observed" ? "Observed" : "Estimated between observed stops"}</td>
                   </tr>

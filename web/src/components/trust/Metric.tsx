@@ -118,7 +118,7 @@ export function MetricFigure({ cell, unit, block = false, k }: { cell: Cell; uni
   if (s.kind !== "value") return <span className="flex min-w-0 flex-1 sm:block" data-testid="metric"><Withheld coverage={s.coverage} reason={s.reason} block={block} kind={kind} /></span>;
   return (
     <span className="inline-flex flex-col items-start gap-1" data-testid="metric">
-      <span className="font-display text-[2.25rem] font-bold leading-10 tabular-nums sm:text-5xl sm:leading-[3.25rem]" data-testid="figure">{formatValue(s.value, unit)}</span>
+      <span className="num text-[2.25rem] font-bold leading-10 sm:text-5xl sm:leading-[3.25rem]" data-testid="figure">{formatValue(s.value, unit)}</span>
       <CoverageBadge coverage={s.coverage} kind={kind} />
     </span>
   );

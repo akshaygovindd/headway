@@ -1,6 +1,7 @@
 import { docUrl } from "@/lib/definitions";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
+import { SourceLine } from "@/components/SourceLine";
 import { Card, ErrorState, PageHeader, Table, Td } from "@/components/ui";
 import { getApi } from "@/lib/api";
 import { sloTitle } from "@/lib/definitions";
@@ -13,7 +14,7 @@ import { checksSummary } from "@/lib/checks";
 import { capturePct } from "@/lib/heartbeat";
 import { DAY_CHECKS, quarantineReasons } from "@/lib/health-days";
 import { sloStatus, statusCounts } from "@/lib/slo-status";
-import { windowLabel, windowPhrase } from "@/lib/windows";
+import { daysSpanText, sourceWindow, windowLabel, windowPhrase } from "@/lib/windows";
 import type { ChecksData, HealthData, HeartbeatData, SloData } from "@/lib/types";
 
 /** The GitHub anchor of the heading "Arrival coverage against the 80 % target, 22 Nov to 1 Dec 2026 (measured 2 Dec)" in docs/MEASUREMENTS.md (test/pipeline-links.test.ts holds it against the file). */
@@ -48,6 +49,8 @@ export default async function PipelinePage() {
   const judged = counts ? counts.met + counts.not_met : 0;
   const checkSum = checksSummary(checks);
   const days = health.ok ? health.body.data.daily : [];
+  const dayWindow = daysSpanText(days[0]?.date, days[days.length - 1]?.date) ?? "last 7 days";
+  const sloDays = slo.ok ? Math.max(0, ...slo.body.data.slos.filter((s) => s.window === "last_30d").map((s) => s.days_covered)) : null;
   const quarantined = days.reduce((n, d) => n + d.quarantined_records, 0);
   return (
     <>
@@ -98,6 +101,7 @@ export default async function PipelinePage() {
               ))}
             </Table>
           )}
+          {slo.ok ? <SourceLine source="Headway API /v1/slo" window={sourceWindow("last_30d", asOf, sloDays)} /> : null}
           <div className="mt-3 grid gap-1 text-sm text-muted" data-testid="slo-notes">
             <p>
               &ldquo;Not met&rdquo; means the measured share is below the objective&rsquo;s target. &ldquo;Too few days to count&rdquo; means the window does not yet hold enough days to judge the objective.
@@ -122,6 +126,7 @@ export default async function PipelinePage() {
               ))}
             </ul>
           )}
+          {health.ok ? <SourceLine source="Headway API /v1/pipeline/health" window={dayWindow} /> : null}
         </Card>
         <Card title="Daily pipeline runs" definition="4-freshness">
           {!health.ok ? (
@@ -152,6 +157,7 @@ export default async function PipelinePage() {
               })}
             </Table>
           )}
+          {health.ok ? <SourceLine source="Headway API /v1/pipeline/health" window={dayWindow} /> : null}
           <p className="mt-2 text-sm text-muted" data-testid="pipeline-notes">
             Quarantined records failed validation and are kept aside with the reason, never dropped silently. Rejecting is the pipeline working: on 30 November, 1,366 of the 1,557 were shuttle-bus positions reported in New York and Newark, far outside the Boston area, and the rest were Green Line B predictions more than six hours old. &quot;Vehicle polls failed&quot; counts polls, not runs, so its denominator follows how often vehicles were polled (once a minute at first, about three times a minute since 30 November).
           </p>

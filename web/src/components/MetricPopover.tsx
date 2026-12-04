@@ -112,7 +112,7 @@ export function MetricPopover({ provenance }: { provenance?: MetaProvenance }) {
     >
       {info ? (
         <div className="p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">How this was measured</p>
+          <p className="label-caps">How this was measured</p>
           <h2 id="metric-sheet-title" className="mt-1 text-xl">
             {info.label ?? def.label}
             {info.value ? <span className="ml-2 tabular-nums">{info.value}</span> : null}

@@ -46,7 +46,7 @@ export function DataPill({ exportedAt }: { exportedAt: string | null | undefined
       <time dateTime={exportedAt ?? undefined} suppressHydrationWarning>
         {now == null ? (at ? `Exported ${at} ET` : "Update time unknown") : dataAgeText(age)}
       </time>
-      <span className="text-xs font-semibold uppercase tracking-wide" data-testid="data-pill-word">
+      <span className="caps" data-testid="data-pill-word">
         {status == null ? "checking" : status === "unavailable" ? "unknown" : status}
       </span>
     </p>

@@ -1,6 +1,8 @@
+import { SourceLine } from "@/components/SourceLine";
 import { Metric, Withheld } from "@/components/trust";
 import { Table, Td } from "@/components/ui";
 import { bandLabel, headlineBand, WINDOW_LABEL } from "@/lib/linedata";
+import { sourceWindow } from "@/lib/windows";
 import type { BudgetData, BudgetRow } from "@/lib/types";
 
 const excluded = (r: BudgetRow) =>
@@ -17,7 +19,7 @@ const excluded = (r: BudgetRow) =>
  * it, the coverage and window, and every number a popover button. A pair with no measured band (all
  * withheld) says so with the hatch instead of a number; the table below lists every band.
  */
-export function BudgetResult({ line, data, now }: { line: string; data: BudgetData; now: Date }) {
+export function BudgetResult({ line, data, now, asOf }: { line: string; data: BudgetData; now: Date; asOf?: string | null }) {
   const from = data.from_station?.name ?? "";
   const to = data.to_station?.name ?? "";
   const win = WINDOW_LABEL[data.window] ?? data.window;
@@ -80,6 +82,7 @@ export function BudgetResult({ line, data, now }: { line: string; data: BudgetDa
           </tr>
         ))}
       </Table>
+      <SourceLine source={`Headway API /v1/lines/${line}/trip-time-budget`} window={sourceWindow(data.window, asOf ?? null)} className="-mt-3" />
       <p className="text-sm text-muted">
         Buffer is how much longer the slowest 1 in 20 trips took than the usual one. Trips are real trips of the {line.replace("-", " ")} line observed at both stations; times of day are by the scheduled start. Nothing here is a promise.
       </p>

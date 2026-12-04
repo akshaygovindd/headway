@@ -16,7 +16,7 @@ type Sel = { line: number; seg: number };
 function Facts({ w, heading }: { w: SegWindow; heading?: string }) {
   return (
     <div>
-      {heading ? <p className="text-xs font-semibold uppercase tracking-wide text-muted">{heading}</p> : null}
+      {heading ? <p className="label-caps">{heading}</p> : null}
       <p className="font-medium">
         {w.stateWord[0]!.toUpperCase() + w.stateWord.slice(1)}
         {w.disrupted ? " · service disruption" : ""}

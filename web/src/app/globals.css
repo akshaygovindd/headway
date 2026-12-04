@@ -41,15 +41,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Overpass is for the page title and the section titles (H1, H2) only; everything else is Inter. */
 h1,
-h2,
-h3 {
+h2 {
   font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: -0.01em;
 }
+h3 {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: 0;
+}
 
-/* Technical views only: SQL, ids, timestamps. */
+/* Timestamps only (and nothing else): every other number is Inter, tabular. */
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -428,12 +433,15 @@ dialog.metric-sheet::backdrop {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
+.caps,
 .label-caps {
   font-size: 11px;
   line-height: 16px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+.label-caps {
   color: var(--muted);
 }
 

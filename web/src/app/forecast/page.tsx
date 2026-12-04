@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 import { CovKey, Metric } from "@/components/trust";
+import { SourceLine } from "@/components/SourceLine";
 import { Card, ErrorState, ExperimentalNote, PageHeader, Table, Td } from "@/components/ui";
 import { getApi } from "@/lib/api";
+import { dateTimeET } from "@/lib/time";
 import { towardText } from "@/lib/direction";
 import { forecastStatusText, gateProgress, LINES } from "@/lib/map";
 import type { ForecastData } from "@/lib/types";
@@ -109,6 +111,7 @@ export default async function ForecastPage() {
                             </tr>
                           ))}
                         </Table>
+                        <SourceLine source={`Headway API /v1/forecast/${line}`} window={`forecast for the hour after ${dateTimeET(r.body.freshness.metrics_as_of) || "an unknown time"} ET`} />
                       </>
                     );
                   })()}

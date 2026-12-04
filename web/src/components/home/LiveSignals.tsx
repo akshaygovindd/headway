@@ -4,7 +4,9 @@ import { STATE_PATTERN } from "@/components/home/NetworkDiagram";
 import type { ChecksSummary } from "@/lib/checks";
 import { heartbeatBars, longestGapText, type HeartbeatBar } from "@/lib/heartbeat";
 import { HEALTH_RAMP, STATE_LABEL, type SegmentState } from "@/lib/health";
+import { SourceLine } from "@/components/SourceLine";
 import { hourLabel, hourET } from "@/lib/time";
+import { sourceWindow } from "@/lib/windows";
 
 function Bars({ bars }: { bars: HeartbeatBar[] }) {
   return (
@@ -29,7 +31,7 @@ const ORDER: SegmentState[] = ["even", "some_bunching", "bunched_gaps", "withhel
  * the denominator in words. The classes are the API's (`segmentState` of each segment row); this
  * only counts them.
  */
-function SegmentMix({ counts }: { counts: Record<SegmentState, number> }) {
+function SegmentMix({ counts, asOf }: { counts: Record<SegmentState, number>; asOf?: string | null }) {
   const total = ORDER.reduce((n, k) => n + counts[k], 0);
   if (!total) return null;
   return (
@@ -43,6 +45,7 @@ function SegmentMix({ counts }: { counts: Record<SegmentState, number> }) {
       <p className="mt-1 text-sm text-muted">
         {ORDER.map((k) => `${counts[k]} ${STATE_LABEL[k].toLowerCase()}`).join(" · ")} · of {total} stretches
       </p>
+      <SourceLine source="Headway API /v1/lines/{line}/segments" window={sourceWindow("last_24h", asOf)} />
     </div>
   );
 }
@@ -53,11 +56,14 @@ export function LiveSignals({
   checks,
   heartbeat,
   counts,
+  asOf,
 }: {
   capture: number | null;
   checks: ChecksSummary | null;
   heartbeat: Parameters<typeof heartbeatBars>[0] | null;
   counts: Record<SegmentState, number>;
+  /** The export's metrics_as_of: the end of the 24 hours the charts cover. */
+  asOf?: string | null;
 }) {
   return (
     <section className="rounded-xl bg-tint p-6" aria-labelledby="trust-h">
@@ -73,6 +79,7 @@ export function LiveSignals({
                 <span className="flex items-center gap-1"><span aria-hidden="true" className="hatch-outage inline-block h-2.5 w-4" /> Hatched: our data gap, not evaluated</span>
               </p>
               {longestGapText(heartbeat) ? <p className="mt-0.5 text-xs text-muted" data-testid="longest-gap">{longestGapText(heartbeat)}</p> : null}
+              <SourceLine source="Headway API /v1/pipeline/heartbeat" window={sourceWindow("last_24h", asOf)} />
             </>
           ) : (
             <p className="text-sm text-muted">Capture heartbeat not published.</p>
@@ -107,7 +114,7 @@ export function LiveSignals({
             </ul>
           ) : null}
         </div>
-        <SegmentMix counts={counts} />
+        <SegmentMix counts={counts} asOf={asOf} />
       </div>
       <p className="mt-4 text-sm"><Link href="/pipeline" className="tap">Pipeline health and checks</Link></p>
     </section>

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { CovKey } from "@/components/trust";
 import { AccessibilityList, ageText } from "@/components/AccessibilityList";
+import { SourceLine } from "@/components/SourceLine";
 import { Card, ErrorState, PageHeader } from "@/components/ui";
 import { getApi } from "@/lib/api";
 import { pageMeta } from "@/lib/site";
+import { sourceWindow } from "@/lib/windows";
 import type { AccessibilityData } from "@/lib/types";
 
 export const revalidate = 300;
@@ -65,6 +67,7 @@ export default async function AccessibilityPage() {
                 <p className="text-sm text-muted" data-testid="none-announced">No elevator or escalator outage is announced at any station. That is what was announced, not a check of the equipment.</p>
               )}
               <CovKey />
+              <SourceLine source="Headway API /v1/accessibility, from the MBTA service alerts feed" window={`${sourceWindow("last_24h", r.body.freshness.metrics_as_of)} · "Right now" is the latest alerts capture`} />
               <p className="mt-2 text-sm text-muted">Outage hours are the hours of the last 24 an announced outage covered the station, overlapping announcements counted once; hours when our own capture had a gap are left out. An announcement with no end time that is still showing is open; its age counts from when the MBTA says it started.</p>
             </Card>
           </section>

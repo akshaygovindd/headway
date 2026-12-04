@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ClockKey } from "@/components/ClockKey";
 import { CsvButton } from "@/components/CsvButton";
+import { SourceLine } from "@/components/SourceLine";
 import { LineBadge } from "@/components/LineBadge";
 import { HourStrip } from "@/components/line/HourStrip";
 import { BudgetForm } from "@/components/line/BudgetForm";
@@ -28,6 +29,7 @@ import { branchPaths, coveredStops, rowsForBranch } from "@/lib/marey";
 import { bandLabel, countdownRowsFor, hourState, orderHours, sortBuckets } from "@/lib/linedata";
 import { openIncidentsByLine, segmentsOf, thresholds } from "@/lib/site-data";
 import { hhmmET, hourLabel } from "@/lib/time";
+import { sourceWindow } from "@/lib/windows";
 import notes from "@/data/metric-notes.json";
 import type {
   AccuracyData,
@@ -167,7 +169,8 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
   const fresh = [h24, rel24, acc].find((r) => r.ok);
   const style = LINE_STYLE[line];
   const ends = termini(seg24.segs);
-  const asOf = meta.ok ? hhmmET(meta.body.freshness.metrics_as_of) : null;
+  const asOfIso = meta.ok ? meta.body.freshness.metrics_as_of : null;
+  const asOf = hhmmET(asOfIso);
   const daysAvailable = health.ok ? health.body.data.daily.length : null;
   const open = openIncidentsByLine(incidents)?.get(line) ?? [];
   const header = lineDisruptionHeader(disruptions.ok ? disruptions.body.data.rows : null, seg24.all);
@@ -226,6 +229,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
           </Table>
         )}
       </Missing>
+      <SourceLine source={`Headway API /v1/lines/${line}/accuracy`} window={sourceWindow("last_24h", asOfIso)} />
     </Card>
   );
 
@@ -245,6 +249,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
           </Table>
         )}
       </Missing>
+      <SourceLine source={`Headway API /v1/lines/${line}/countdown`} window={sourceWindow("last_24h", asOfIso)} />
     </Card>
   );
 
@@ -326,6 +331,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
   const viewsOut = mareyViews(0);
   const viewsBack = mareyViews(1);
   const hourStart = marey.ok ? marey.body.data.hour_start : null;
+  const marey_source = hourStart ? { line, window: sourceWindow("last_1h", new Date(Date.parse(hourStart) + 3600000).toISOString()) } : undefined;
   const hourText = hourStart ? `${hhmmET(hourStart)}\u2013${hhmmET(new Date(Date.parse(hourStart) + 3600000).toISOString())} ET` : "";
 
   // One strip per branch (a plain line has one): a branch's strip holds only the stretches between
@@ -413,7 +419,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
                     {v.label ? <strong className="text-fg">{v.label} branch. </strong> : null}
                     Trains toward {v.toward}, {hourText}.
                   </p>
-                  <MareyChart rows={v.rows} hourStart={hourStart} toward={v.toward} path={v.path} covered={covered} scored={scored} />
+                  <MareyChart rows={v.rows} hourStart={hourStart} toward={v.toward} path={v.path} covered={covered} scored={scored} source={marey_source} />
                 </div>
               ))}
               {mareyBack.length ? (
@@ -426,7 +432,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
                           {v.label ? <strong className="text-fg">{v.label} branch. </strong> : null}
                           Trains toward {v.toward}, {hourText}.
                         </p>
-                        <MareyChart rows={v.rows} hourStart={hourStart} toward={v.toward} path={v.path} covered={coveredBack} scored={scored} />
+                        <MareyChart rows={v.rows} hourStart={hourStart} toward={v.toward} path={v.path} covered={coveredBack} scored={scored} source={marey_source} />
                       </div>
                     ))}
                   </div>
@@ -443,8 +449,8 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
 
       <div className="grid gap-4" data-testid="more-detail">
         <Disclosure id="strip" title="Station by station" summary={stripSummary}>
-          <div className="win-24">{strips("last 24 hours", seg24)}</div>
-          <div className="win-7">{strips("last 7 days", seg7)}</div>
+          <div className="win-24">{strips("last 24 hours", seg24)}<SourceLine source={`Headway API /v1/lines/${line}/segments`} window={sourceWindow("last_24h", asOfIso)} /></div>
+          <div className="win-7">{strips("last 7 days", seg7)}<SourceLine source={`Headway API /v1/lines/${line}/segments`} window={sourceWindow("last_7d", asOfIso)} /></div>
           <RampLegend />
         </Disclosure>
 
@@ -454,6 +460,7 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
               <>
                 <p className="mb-3 text-sm text-muted">Service day {spacing.body.data.service_date}, 05:00 to 01:00 Eastern, both directions combined.</p>
                 <HourStrip hours={spacing.body.data.hours} date={spacing.body.data.service_date ?? undefined} asOf={meta.ok ? meta.body.freshness.metrics_as_of : null} />
+                <SourceLine source={`Headway API /v1/lines/${line}/spacing-by-hour`} window={`service day ${spacing.body.data.service_date ?? "unknown"}, 05:00 to 01:00 ET`} />
               </>
             ) : (
               <p className="text-sm text-muted">No hourly spacing rows for this service day.</p>
@@ -473,7 +480,10 @@ export default async function LinePage({ params }: { params: Promise<{ line: str
               <div key={win as string} className={cls as string}>
                 {res.ok ? (
                   res.body.data.rows.length ? (
-                    <TripTimeTable line={line} rows={res.body.data.rows} window={win as string} towards={[ends?.[0] ?? "the start of the line", ends?.[1] ?? "the end of the line"]} caption={`Trip time against the timetable, ${lineName(line)}, ${label as string}`} />
+                    <>
+                      <TripTimeTable line={line} rows={res.body.data.rows} window={win as string} towards={[ends?.[0] ?? "the start of the line", ends?.[1] ?? "the end of the line"]} caption={`Trip time against the timetable, ${lineName(line)}, ${label as string}`} />
+                      <SourceLine source={`Headway API /v1/lines/${line}/trip-time`} window={sourceWindow(win as string, asOfIso)} />
+                    </>
                   ) : (
                     <p className="text-sm text-muted">No scheduled trips in this window.</p>
                   )
