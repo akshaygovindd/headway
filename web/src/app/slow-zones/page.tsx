@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SlowEmptyState } from "@/components/slow/SlowEmptyState";
 import { SlowZoneLine } from "@/components/slow/SlowZoneLine";
 import { ComparisonTable, ObservedTable, STATUS_TEXT } from "@/components/slow/SlowTables";
 import { Card, ErrorState, PageHeader } from "@/components/ui";
@@ -8,7 +9,7 @@ import { LINES } from "@/lib/map";
 import { pageMeta } from "@/lib/site";
 import { segmentsOf } from "@/lib/site-data";
 import type { SlowZoneStatus, SlowZonesData, SloData } from "@/lib/types";
-import { slowZonesState } from "@/lib/slow-zones-state";
+import { BASELINE_DAYS, slowZonesState } from "@/lib/slow-zones-state";
 
 export const revalidate = 300;
 export const metadata: Metadata = pageMeta(
@@ -60,16 +61,27 @@ export default async function SlowZonesPage() {
           </Card>
 
           {state && !state.enough ? (
-            <section aria-labelledby="notenough-h" data-testid="slow-not-enough">
-              <h2 id="notenough-h" className="mb-2 text-xl">Not enough history to flag stretches yet</h2>
-              <div className="rounded-lg border border-line bg-card p-4">
-                <p>{state.headline}</p>
-                <p className="mt-2 text-sm text-muted">{state.detail}</p>
-              </div>
-            </section>
+            <SlowEmptyState
+              testid="slow-not-enough"
+              heading={d.segments.length ? "No stretch can be flagged yet" : "Not enough history to flag stretches yet"}
+              why={state.headline}
+              detail={state.detail}
+              official={{ captured, snapshotDate: d.official.snapshot_date }}
+              withheld={d.segments.filter((x) => x.withheld_reason)}
+            />
           ) : null}
 
-          {state?.enough ? (
+          {state?.enough && d.segments.length === 0 ? (
+            <SlowEmptyState
+              testid="no-slow"
+              heading="No stretch is slower than usual"
+              why={`No stretch was consistently slower than its own ${BASELINE_DAYS}-day normal in the last 7 days${historyDays != null ? ` (${historyDays} days of data)` : ""}, or there was not enough data to say.`}
+              official={{ captured, snapshotDate: d.official.snapshot_date }}
+              withheld={[]}
+            />
+          ) : null}
+
+          {state?.enough && d.segments.length > 0 ? (
           <>
           <section aria-labelledby="summary-h">
             <h2 id="summary-h" className="mb-2 text-xl">{captured ? "Seen in the data and on the official list" : "Slow in our data"}</h2>
@@ -95,19 +107,13 @@ export default async function SlowZonesPage() {
                 ))}
                 <p className="text-sm text-muted">Taller dark bars are slow segments (taller is slower); hatched means flagged but too little data to show a number; thin pale bars are the rest of the line. Each line is drawn in one direction, from the station at its left to the one at its right; the table lists both directions.</p>
               </div>
-            ) : (
-              <p className="rounded-lg border border-line bg-card p-4 text-sm text-muted" data-testid="no-slow">No segment is consistently slower than usual in the last 7 days, or not enough data to say.</p>
-            )}
+            ) : null}
           </section>
 
           <section aria-labelledby="observed-h">
             <h2 id="observed-h" className="mb-2 text-xl">Slow in the data</h2>
             <div className="rounded-lg border border-line bg-card p-4">
-              {d.segments.length ? (
-                <ObservedTable rows={d.segments} window={d.window} />
-              ) : (
-                <p className="text-sm text-muted">Nothing flagged.</p>
-              )}
+              <ObservedTable rows={d.segments} window={d.window} />
               <p className="mt-2 text-sm text-muted">A segment is flagged when its typical time is at least 20% and 30 seconds over its own 7-day normal, on at least 15 trips, most of them slow. It can be a speed restriction, a recurring signal problem or a reconstruction error: it is a signal, not a cause.</p>
             </div>
           </section>

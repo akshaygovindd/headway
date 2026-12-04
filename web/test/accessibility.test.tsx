@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ageText } from "@/components/AccessibilityTable";
+import { ageText } from "@/components/AccessibilityList";
 import { respond } from "../scripts/mock-api.mjs";
 import { shell, stubFixtureApi } from "./helpers";
 
@@ -28,6 +28,16 @@ describe("/accessibility", () => {
     await page();
     expect(screen.getByTestId("out-now-summary").textContent).toMatch(/3 of 125 stations/);
     expect(screen.getByText(/announcements, not the equipment's own status/)).toBeInTheDocument();
+  });
+
+  it("opens with three summary cards and lists the stations as rows, not a table", async () => {
+    await page();
+    const cards = screen.getByTestId("elevator-summary");
+    expect(within(cards).getByTestId("out-now-summary")).toBeInTheDocument();
+    expect(within(cards).getByTestId("listed-summary")).toHaveTextContent(/^Stations listed\d+/);
+    expect(within(cards).getByTestId("longest-summary")).toHaveTextContent(/4\.7 years/);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(within(screen.getByTestId("station-list")).getAllByRole("listitem").filter((li) => li.getAttribute("data-testid") === "station-row")).toHaveLength(5);
   });
 
   it("marks out-now stations in words, with the public alert text, and sorts them first", async () => {

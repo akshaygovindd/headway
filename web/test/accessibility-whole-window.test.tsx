@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { AccessibilityTable, coversWindow } from "@/components/AccessibilityTable";
+import { AccessibilityList, coversWindow } from "@/components/AccessibilityList";
 import type { AccessibilityStation } from "@/lib/types";
 
 const station = (over: Partial<AccessibilityStation>): AccessibilityStation => ({
@@ -31,7 +31,7 @@ describe("a whole-window outage", () => {
   });
 
   it("is written as 'all N service hours', not as a capped number of hours alone", () => {
-    render(<AccessibilityTable window="last_24h" rows={[station({}), station({ station_id: "place-b", station_name: "Beta", outage_hours: 6, current_outage_text: [] , currently_out: false })]} />);
+    render(<AccessibilityList window="last_24h" rows={[station({}), station({ station_id: "place-b", station_name: "Beta", outage_hours: 6, current_outage_text: [] , currently_out: false })]} />);
     const notes = screen.getAllByTestId("whole-window");
     expect(notes).toHaveLength(1);
     expect(notes[0]).toHaveTextContent("all 22 service hours");

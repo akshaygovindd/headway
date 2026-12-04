@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CovKey } from "@/components/trust";
-import { AccessibilityTable } from "@/components/AccessibilityTable";
+import { AccessibilityList, ageText } from "@/components/AccessibilityList";
 import { Card, ErrorState, PageHeader } from "@/components/ui";
 import { getApi } from "@/lib/api";
 import { pageMeta } from "@/lib/site";
@@ -17,6 +17,8 @@ export default async function AccessibilityPage() {
   const r = await getApi<AccessibilityData>("/accessibility?window=last_24h");
   const d = r.ok ? r.body.data : null;
   const first = d?.stations[0];
+  // The station whose open outage is oldest, as published (a pick, not a computed figure).
+  const longest = d?.stations.reduce<(typeof d.stations)[number] | null>((m, st) => (st.longest_open_outage_h != null && (m == null || st.longest_open_outage_h > (m.longest_open_outage_h ?? 0)) ? st : m), null) ?? null;
   return (
     <>
       <PageHeader
@@ -27,18 +29,38 @@ export default async function AccessibilityPage() {
         <ErrorState failure={r.ok ? { ok: false, kind: "unavailable", status: null, message: "" } : r} what="Accessibility" />
       ) : (
         <div className="grid gap-6">
-          <section aria-labelledby="now-h">
-            <h2 id="now-h" className="mb-2 text-xl">Right now</h2>
-            <p className="rounded-lg border border-line bg-card p-4" data-testid="out-now-summary">
-              <strong className="text-2xl tabular-nums">{d.n_stations_out_now}</strong> of {d.n_stations_in_network} stations have an elevator or escalator announced out of service in the latest alerts.
-              {first?.withheld_reason ? <span className="block text-sm text-muted">The hours below cover the last 24 hours: some are withheld because there is too little capture coverage.</span> : null}
-            </p>
+          <section aria-label="Summary" className="grid gap-3 sm:grid-cols-3" data-testid="elevator-summary">
+            <div className="rounded-xl bg-card p-4 shadow-[0_0_0_1px_var(--hairline)]" data-testid="out-now-summary">
+              <p className="label-caps">Right now</p>
+              <p className="num mt-1 text-3xl font-bold leading-9">{d.n_stations_out_now} <span className="text-base font-semibold">of {d.n_stations_in_network} stations</span></p>
+              <p className="mt-1 text-sm text-muted">have an elevator or escalator announced out of service in the latest alerts.</p>
+              {first?.withheld_reason ? <p className="mt-1 text-sm text-muted">The hours below cover the last 24 hours: some are withheld because there is too little capture coverage.</p> : null}
+            </div>
+            <div className="rounded-xl bg-card p-4 shadow-[0_0_0_1px_var(--hairline)]" data-testid="listed-summary">
+              <p className="label-caps">Stations listed</p>
+              <p className="num mt-1 text-3xl font-bold leading-9">{d.stations.length}</p>
+              <p className="mt-1 text-sm text-muted">had an announced outage in the last 24 hours, or have one now.</p>
+            </div>
+            <div className="rounded-xl bg-card p-4 shadow-[0_0_0_1px_var(--hairline)]" data-testid="longest-summary">
+              <p className="label-caps">Longest open outage</p>
+              {longest ? (
+                <>
+                  <p className="num mt-1 text-3xl font-bold leading-9">{ageText(longest.longest_open_outage_h as number)}</p>
+                  <p className="mt-1 text-sm text-muted">at {longest.station_name}, counted from when the MBTA says it started.</p>
+                </>
+              ) : (
+                <>
+                  <p className="num mt-1 text-3xl font-bold leading-9">None</p>
+                  <p className="mt-1 text-sm text-muted">No announced outage is open right now.</p>
+                </>
+              )}
+            </div>
           </section>
           <section aria-labelledby="table-h">
             <h2 id="table-h" className="mb-2 text-xl">By station, last 24 hours</h2>
             <Card title="Stations with an announced outage" definition="elevator-and-escalator-outages-agg_accessibility_outages">
               {d.stations.length ? (
-                <AccessibilityTable rows={d.stations} window={d.window} />
+                <AccessibilityList rows={d.stations} window={d.window} />
               ) : (
                 <p className="text-sm text-muted" data-testid="none-announced">No elevator or escalator outage is announced at any station. That is what was announced, not a check of the equipment.</p>
               )}

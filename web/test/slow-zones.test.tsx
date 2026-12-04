@@ -151,7 +151,11 @@ describe("/slow-zones when nothing is slow", () => {
       body.data.counts = { matched: 0, observed_only: 0, listed_only: 0, listed_unmapped: 0 };
     });
     await page();
-    expect(screen.getByTestId("no-slow")).toBeInTheDocument();
+    const box = screen.getByTestId("no-slow");
+    expect(within(box).getByTestId("flagged-count")).toHaveTextContent("0stretches flagged");
+    expect(box).toHaveTextContent("What will appear here");
+    expect(within(box).getByTestId("empty-official")).toHaveTextContent("not loaded yet");
+    expect(within(box).queryByTestId("withheld-rows")).toBeNull();
     expect(screen.getByTestId("no-comparison").textContent).toMatch(/No comparison yet/);
     expect(screen.queryAllByTestId("slow-line")).toHaveLength(0);
   });
@@ -184,5 +188,21 @@ describe("/slow-zones when it cannot yet flag anything", () => {
     expect(box).toHaveTextContent("12 days of data");
     expect(screen.queryByTestId("count-observed_only")).toBeNull();
     expect(document.querySelector('[data-testid="withheld"]')).toBeNull();
+  });
+  it("shows the withheld stretch as one table row with the reason in words, under a designed empty state", async () => {
+    stubSlowZones(withheldRow, 12);
+    await page();
+    const box = screen.getByTestId("slow-not-enough");
+    expect(within(box).getByTestId("flagged-count")).toHaveTextContent("0stretches flagged");
+    expect(box).toHaveTextContent("What will appear here");
+    const rows = within(within(box).getByTestId("withheld-rows")).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent(/Not enough data: 43% of trips observed, \d+ trips \(needs 15\)/);
+    expect(rows[0]!.textContent).not.toMatch(/\d+ s\b/);
+  });
+  it("says in the empty state that the official list is not loaded", async () => {
+    stubSlowZones((body) => { withheldRow(body); }, 12);
+    await page();
+    expect(within(screen.getByTestId("slow-not-enough")).getByTestId("empty-official")).toHaveTextContent("not loaded yet");
   });
 });
