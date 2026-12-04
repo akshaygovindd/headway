@@ -250,4 +250,19 @@ describe("accuracy plot labels", () => {
     expect(legend).toHaveTextContent("Ring: median absolute error, 10–20 min ahead");
     expect(section).toHaveTextContent(/not a confidence interval/);
   });
+
+  it("is a fixed two-column grid, 10–20 min then 0–5 min, with the timing limit named once under the near column", async () => {
+    await home();
+    const section = document.getElementById("accuracy")!;
+    expect(within(section).getByTestId("timing-limit")).toHaveTextContent("~20 s — our timing limit");
+    const rows = within(section).getByRole("list", { name: "Prediction accuracy by line" }).querySelectorAll(":scope > li");
+    expect(rows).toHaveLength(8);
+    for (const r of rows) {
+      expect(r.className).toContain("sm:grid-cols-[11rem_15rem_minmax(9rem,1fr)_minmax(9rem,1fr)]");
+      const far = r.querySelector('[data-testid="accuracy-far"]')!;
+      const near = r.querySelector('[data-testid="accuracy-near"]')!;
+      expect(far.compareDocumentPosition(near) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(within(section).getByTestId("accuracy-axis").className).toContain("sm:grid-cols-[11rem_15rem_minmax(9rem,1fr)_minmax(9rem,1fr)]");
+  });
 });

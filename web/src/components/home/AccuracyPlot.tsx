@@ -25,20 +25,25 @@ export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
       <p className="mb-3 text-sm text-muted" data-testid="floor-first-use">
         &ldquo;~{TIMING_FLOOR_S} s&rdquo; means {TIMING_FLOOR_S} seconds or better: Headway&rsquo;s own timing cannot resolve smaller errors.
       </p>
-      <div className="mb-1 grid gap-x-4 sm:grid-cols-[11rem_15rem_1fr]" data-testid="accuracy-axis">
+      <div className="mb-1 grid gap-x-4 sm:grid-cols-[11rem_15rem_minmax(9rem,1fr)_minmax(9rem,1fr)]" data-testid="accuracy-axis">
         <span aria-hidden="true" className="hidden sm:block" />
         <span className="text-xs font-semibold text-muted">
           <span className="flex justify-between"><span>0 s</span><span>{max} s</span></span>
           <span className="block text-center">Median absolute error (s)</span>
         </span>
+        <span className="label-caps hidden sm:block">10&ndash;20 min ahead</span>
+        <span className="hidden sm:block">
+          <span className="label-caps block">0&ndash;5 min ahead</span>
+          <span className="block text-xs font-medium normal-case text-muted" data-testid="timing-limit">~{TIMING_FLOOR_S} s &mdash; our timing limit</span>
+        </span>
       </div>
-      <ul className="grid gap-2" aria-label="Prediction accuracy by line">
+      <ul className="grid gap-3 sm:gap-2" aria-label="Prediction accuracy by line">
         {rows.map((r) => {
           const a = shown(r.near);
           const b = shown(r.far);
           const none = a.kind !== "value" && b.kind !== "value";
           return (
-            <li key={r.line} className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[11rem_15rem_1fr]">
+            <li key={r.line} className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[11rem_15rem_minmax(9rem,1fr)_minmax(9rem,1fr)]">
               <span className="flex items-center gap-2 font-semibold">
                 <LineBadge line={r.line} size={24} />
                 {lineName(r.line)}
@@ -53,9 +58,13 @@ export function AccuracyPlot({ rows }: { rows: AccuracyRowData[] }) {
                   {b.kind === "value" ? <circle cx={x(b.value)} cy={12} r={6} fill="#fff" stroke={HEALTH_RAMP.even} strokeWidth={3} /> : null}
                 </svg>
               )}
-              <span className="flex flex-wrap items-center gap-x-4 text-sm">
-                <span className="flex items-center gap-1">10&ndash;20 min <Metric long cell={r.far} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 10-20 min ahead` }} /></span>
-                <span className="flex items-center gap-1">0&ndash;5 min <Metric long cell={r.near} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 0-5 min ahead` }} /></span>
+              <span className="flex items-start gap-2 text-sm max-sm:justify-between" data-testid="accuracy-far">
+                <span className="num text-xs text-muted sm:hidden">10&ndash;20 min</span>
+                <Metric long cell={r.far} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 10-20 min ahead` }} />
+              </span>
+              <span className="flex items-start gap-2 text-sm max-sm:justify-between" data-testid="accuracy-near">
+                <span className="num text-xs text-muted sm:hidden">0&ndash;5 min</span>
+                <Metric long cell={r.near} unit="s20" info={{ k: "accuracy", line: r.line, n: r.n, window: "last_24h", label: `${lineName(r.line)}: median error, 0-5 min ahead` }} />
               </span>
             </li>
           );
