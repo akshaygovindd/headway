@@ -6,15 +6,15 @@ import { ClockKey } from "@/components/ClockKey";
 import { LinesPill } from "@/components/home/LinesPill";
 import { LiveSignals } from "@/components/home/LiveSignals";
 import { NetworkInteractive } from "@/components/home/NetworkInteractive";
-import { RampLegend, stretchLabel } from "@/components/home/NetworkDiagram";
+import { DisruptionBanner, RampLegend, stretchLabel } from "@/components/home/NetworkDiagram";
 import { VerdictStrip } from "@/components/home/VerdictStrip";
 import { StateKey } from "@/components/home/StateKey";
 import { ErrorState } from "@/components/ui";
 import { checksSummary } from "@/lib/checks";
 import { capturePct } from "@/lib/heartbeat";
-import { disruptedStretches, lineDisruptionHeader, stateCounts } from "@/lib/network";
+import { disruptedStretches, lineDisruptionHeader, stateCounts, termini } from "@/lib/network";
 import { lineName } from "@/lib/lines";
-import { netSegs, type NetLine } from "@/lib/netview";
+import { bannerGroups, netSegs, type NetLine } from "@/lib/netview";
 import { LINES } from "@/lib/map";
 import type { SegmentState } from "@/lib/health";
 import { homeData, openIncidentsByLine, segmentsOf, thresholds } from "@/lib/site-data";
@@ -67,6 +67,7 @@ export default async function Home() {
       line: p.line,
       name: lineName(p.line),
       segs: netSegs(p.seg.segs, w?.result.ok ? w.segs : null),
+      termini: termini(p.seg.segs),
       stretches: disruptedStretches(p.seg.segs).map((st) => ({ start: st.start, end: st.end, label: stretchLabel(st, p.seg.segs, headerOf(p)) })),
     };
   });
@@ -114,10 +115,11 @@ export default async function Home() {
       <section aria-labelledby="network-h">
         <h2 id="network-h" className="text-xl">Spacing along every line</h2>
         <p className="mt-1 text-sm text-muted" data-testid="network-plain">
-          Evenly spaced means trains arrive about when the timetable says, with similar gaps between them. Each bar is the stretch between two stations, over the last 24 hours.
+          Evenly spaced means trains arrive about when the timetable says, with similar gaps between them. Last 24 hours. Each bar is one stretch between two stations, in route order. Bars are equal width — not distance or time.
         </p>
         <div className="mt-4 rounded-xl bg-card p-6 shadow-[0_0_0_1px_var(--hairline)]">
-          <RampLegend className="mb-5" />
+          <RampLegend className="mb-4" />
+          <DisruptionBanner groups={bannerGroups(netLines)} />
           <NetworkInteractive lines={netLines} dataTime={time} />
         </div>
         <p className="mt-3 max-w-[45rem] text-sm text-muted" data-testid="line-vs-stretch">

@@ -35,7 +35,27 @@ export type NetLine = {
   segs: NetSeg[];
   /** Index ranges of disrupted runs, with the alert text (or the stops) to print under the row. */
   stretches: { start: number; end: number; label: string }[];
+  /** First and last station of the drawn path, printed under the row. */
+  termini: [string, string] | null;
 };
+
+export type BannerGroup = { text: string; lines: string[] };
+
+/**
+ * One banner entry per distinct alert text, naming every line it covers: the same alert on four
+ * Green branches is said once. Order follows the lines' fixed order.
+ */
+export function bannerGroups(lines: NetLine[]): BannerGroup[] {
+  const out: BannerGroup[] = [];
+  for (const ln of lines) {
+    for (const st of ln.stretches) {
+      const g = out.find((x) => x.text === st.label);
+      if (!g) out.push({ text: st.label, lines: [ln.name] });
+      else if (!g.lines.includes(ln.name)) g.lines.push(ln.name);
+    }
+  }
+  return out;
+}
 
 export function windowOf(s: Seg): SegWindow {
   const r = s.row;

@@ -106,7 +106,13 @@ describe("home page", () => {
     expect(stretches).toHaveLength(1);
     const label = screen.getByTestId("stretch-label");
     expect(label).toHaveTextContent("Service disruption: Shuttle buses replace Red Line trains between Broadway and North Quincy");
-    expect(label).toHaveAttribute("title", label.textContent ?? "");
+    // said once, as a banner above the strips, naming the lines it covers; nothing repeats under the row
+    const banner = screen.getByTestId("disruption-banner");
+    expect(banner).toContainElement(label);
+    expect(banner).toHaveTextContent("Red Line");
+    expect(banner.compareDocumentPosition(screen.getAllByTestId("network-row")[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByTestId("network-row")[0]!.closest("li")!.textContent).not.toContain("Shuttle buses");
+    expect(screen.getAllByTestId("row-termini")).toHaveLength(8);
     expect(document.querySelectorAll('[data-testid="network-row"] [data-state="withheld"]').length).toBeGreaterThan(10);
     expect(document.querySelectorAll('[data-testid="network-row"] [data-state="even"]').length).toBeGreaterThan(10);
   });

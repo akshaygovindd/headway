@@ -59,7 +59,7 @@ const PAIRS: Pair[] = [
   { use: "popover dialog text", fg: "var(--fg)", bg: ["#ffffff"] },
   { use: "metric button hover", fg: "var(--fg)", bg: ["#e8ebf0"] },
   { use: "partial coverage word (CoverageBadge)", fg: "#92400e", bg: ["var(--card)", "var(--bg)"] },
-  { use: "withheld hatch text (Withheld)", fg: "#3a4350", bg: ["#dde1e7", "#f4f5f7"] },
+  { use: "withheld hatch text (Withheld)", fg: "#3a4350", bg: ["#e7eaef", "#f8f9fb"] },
   { use: "outage hatch text (OutageLabel)", fg: "#1f2630", bg: ["#9aa3af", "#cdd2da"] },
   { use: "Marey axis labels", fg: "#566070", bg: ["var(--card)"] },
   { use: "trust strip text", fg: "#f4f5f7", bg: ["var(--dark)"] },
@@ -126,7 +126,7 @@ describe("site colour pairs", () => {
   it("classifies every token in :root, so a new colour cannot skip the check", () => {
     const textTokens = new Set(PAIRS.flatMap((p) => [p.fg, ...p.bg]).flatMap((v) => (/^var\((--[a-z-]+)\)$/.exec(v) ? [/--[a-z-]+/.exec(v)![0]] : [])));
     // Fills, borders and chart colours that never carry text; the ramp is checked as a graphic below.
-    const nonText = new Set(["--border", "--hairline", "--even", "--some", "--bunched"]);
+    const nonText = new Set(["--border", "--hairline", "--even", "--some", "--bunched", "--bunched-stroke"]);
     const unclassified = Object.keys(TOKENS).filter((t) => !textTokens.has(t) && !nonText.has(t));
     expect(unclassified, `tokens with no contrast pair: ${unclassified.join(", ")}`).toEqual([]);
   });

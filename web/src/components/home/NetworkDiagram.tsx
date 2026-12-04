@@ -6,6 +6,7 @@ import { lineName } from "@/lib/lines";
 import { cleanHeader, disruptedStretches, stateCounts, type Seg, type Stretch } from "@/lib/network";
 import { covText } from "@/lib/coverage";
 import { pendingStatus } from "@/lib/map";
+import type { BannerGroup } from "@/lib/netview";
 
 export function segmentFill(state: SegmentState): string | undefined {
   return state === "withheld" ? undefined : HEALTH_RAMP[state];
@@ -20,7 +21,7 @@ export function segmentTitle(s: Seg): string {
 
 /** One bar for a segment. Withheld segments are hatched, never filled with a health colour. */
 /** Status is never colour alone: solid is even, sparse chevrons some bunching, dense chevrons bunched or gaps, hatch withheld. */
-export const STATE_PATTERN: Record<SegmentState, string> = { even: "", some_bunching: "chev-some", bunched_gaps: "chev-bunched", withheld: "hatch-withheld" };
+export const STATE_PATTERN: Record<SegmentState, string> = { even: "", some_bunching: "zig-fine", bunched_gaps: "zig-dense", withheld: "hatch-withheld" };
 
 export function SegmentBar({ s, tall = false }: { s: Seg; tall?: boolean }) {
   return (
@@ -66,6 +67,24 @@ export function RampLegend({ className = "mt-4" }: { className?: string }) {
     <p className="mt-2 text-xs text-muted" data-testid="legend-terms">
       Bunched: trains arrive together · Gap: a long wait. Each state has its own pattern as well as its colour.
     </p>
+    </div>
+  );
+}
+
+/** A disruption said once, above the strips: the alert text and every line it covers. The affected stretches are outlined in the strips below. */
+export function DisruptionBanner({ groups }: { groups: BannerGroup[] }) {
+  if (!groups.length) return null;
+  return (
+    <div className="mb-4 grid gap-2" data-testid="disruption-banner" role="note" aria-label="Service disruptions">
+      {groups.map((g) => (
+        <p key={g.text} className="band-disruption flex items-start gap-2 rounded-lg px-3 py-2 text-sm font-medium" data-testid="stretch-label">
+          <span className="mt-0.5 shrink-0"><BusIcon /></span>
+          <span className="min-w-0">
+            {g.text}
+            <span className="block text-xs font-normal">Affected stretches are outlined below: {g.lines.join(", ")}.</span>
+          </span>
+        </p>
+      ))}
     </div>
   );
 }

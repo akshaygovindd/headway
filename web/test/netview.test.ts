@@ -55,3 +55,20 @@ describe("keyboard movement", () => {
     expect(sameFraction(10, 21, 11)).toBe(5);
   });
 });
+
+describe("bannerGroups", () => {
+  const ln = (line: string, label: string | null): import("@/lib/netview").NetLine => ({
+    line, name: line, segs: [], termini: null, stretches: label ? [{ start: 0, end: 1, label }] : [],
+  });
+  it("says one alert once and names every line it covers, in line order", async () => {
+    const { bannerGroups } = await import("@/lib/netview");
+    expect(bannerGroups([ln("Red", "Shuttle"), ln("Green-B", "No trains"), ln("Green-C", "No trains"), ln("Orange", null)])).toEqual([
+      { text: "Shuttle", lines: ["Red"] },
+      { text: "No trains", lines: ["Green-B", "Green-C"] },
+    ]);
+  });
+  it("is empty without a disruption", async () => {
+    const { bannerGroups } = await import("@/lib/netview");
+    expect(bannerGroups([ln("Red", null)])).toEqual([]);
+  });
+});

@@ -8,7 +8,7 @@ import { HEALTH_RAMP, type Health, type SegmentState } from "@/lib/health";
 import { pendingStatus } from "@/lib/map";
 import { moveWithin, neighbourLine, sameFraction, type NetLine, type NetSeg, type SegWindow } from "@/lib/netview";
 
-const PATTERN: Record<SegmentState, string> = { even: "", some_bunching: "chev-some", bunched_gaps: "chev-bunched", withheld: "hatch-withheld" };
+const PATTERN: Record<SegmentState, string> = { even: "", some_bunching: "zig-fine", bunched_gaps: "zig-dense", withheld: "hatch-withheld" };
 const fill = (s: SegmentState) => (s === "withheld" ? undefined : HEALTH_RAMP[s as Health]);
 
 type Sel = { line: number; seg: number };
@@ -139,7 +139,7 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
         }
       }}
     >
-      <ul className="grid gap-5" aria-label="Spacing along each line">
+      <ul className="grid gap-y-2 sm:gap-y-0" aria-label="Spacing along each line">
         {lines.map((ln, l) => {
           let i = 0;
           const items: React.ReactNode[] = [];
@@ -149,7 +149,7 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
                 aria-hidden="true"
                 data-state={sg.state}
                 data-disrupted={sg.disrupted}
-                className={`block h-8 rounded-[2px] ${PATTERN[sg.state]}`}
+                className={`block h-6 rounded-[2px] ${PATTERN[sg.state]}`}
                 style={{ backgroundColor: fill(sg.state) }}
               />
               <button
@@ -165,7 +165,7 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
                 aria-haspopup="dialog"
                 aria-expanded={open?.line === l && open.seg === s}
                 className="seg-btn absolute inset-0 min-h-11 cursor-pointer rounded-[2px] bg-transparent"
-                style={{ top: "-0.5rem", bottom: "-0.5rem" }}
+                style={{ top: "-10px", bottom: "-10px" }}
                 onFocus={() => {
                   setActive((a) => a.map((v, k) => (k === l ? s : v)));
                   showTip(l, s, 0);
@@ -182,7 +182,7 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
             const st = ln.stretches.find((x) => x.start === i);
             if (st) {
               items.push(
-                <span key={`d${i}`} data-testid="stretch" className="band-disruption flex min-w-0 rounded p-0.5" style={{ flex: st.end - st.start + 1 }}>
+                <span key={`d${i}`} data-testid="stretch" className="band-disruption flex min-w-0 rounded-[3px] p-px" style={{ flex: st.end - st.start + 1 }}>
                   <span className="flex min-w-0 flex-1 gap-0.5">{ln.segs.slice(st.start, st.end + 1).map((sg, k) => button(sg, st.start + k))}</span>
                 </span>,
               );
@@ -193,23 +193,23 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
             }
           }
           return (
-            <li key={ln.line} className="grid items-center gap-x-6 gap-y-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
-              <Link href={`/lines/${ln.line}`} className="flex min-h-11 items-center gap-2 font-semibold text-fg no-underline">
+            <li key={ln.line} className="net-row grid items-start gap-x-6 sm:h-11 sm:grid-cols-[11rem_minmax(0,1fr)]">
+              <Link href={`/lines/${ln.line}`} className="flex min-h-11 items-center gap-2 font-semibold text-fg no-underline sm:-mt-1">
                 <LineBadge line={ln.line} size={26} />
                 {ln.name}
               </Link>
               <div className="relative min-w-0">
                 {ln.segs.length ? (
-                  <div role="group" aria-label={`${ln.name}, stretch by stretch, in route order`} className="flex gap-0.5 py-0.5" data-testid="network-row">{items}</div>
+                  <div role="group" aria-label={`${ln.name}, stretch by stretch, in route order`} className="flex gap-0.5" data-testid="network-row">{items}</div>
                 ) : (
                   <p className="text-sm text-muted">{pendingStatus("Segment health")}.</p>
                 )}
-                {ln.stretches.map((st) => (
-                  <p key={st.start} className="mt-1 flex min-w-0 items-center gap-1 text-xs font-medium text-[#7A2E00]" data-testid="stretch-label" title={st.label}>
-                    <BusIcon />
-                    <span className="truncate">{st.label}</span>
+                {ln.termini ? (
+                  <p className="mt-0.5 flex justify-between gap-3 font-mono text-[11px] leading-[14px] text-muted" data-testid="row-termini">
+                    <span className="truncate">{ln.termini[0]}</span>
+                    <span className="truncate text-right">{ln.termini[1]}</span>
                   </p>
-                ))}
+                ) : null}
                 {ln.segs.length ? <details className="phone-only mt-1 text-sm" data-testid="segment-list">
                   <summary className="tap cursor-pointer text-accent">Stretches of the {ln.name}</summary>
                   <ol className="mt-1 grid gap-1">
@@ -228,16 +228,16 @@ export function NetworkInteractive({ lines, dataTime }: { lines: NetLine[]; data
                     id={`${uid}-tip`}
                     role="tooltip"
                     data-testid="segment-tooltip"
-                    className="seg-tip absolute z-20 w-64 rounded-lg bg-fg p-3 text-sm text-white shadow-lg"
-                    style={{ top: "calc(100% - 0.25rem)", left: `clamp(0px, ${tip.x - 128}px, calc(100% - 16rem))` }}
+                    className="seg-tip absolute z-20 w-64 rounded-lg bg-card p-3 text-sm text-fg shadow-[0_8px_24px_rgb(16_20_26/0.18),0_0_0_1px_var(--border)]"
+                    style={{ top: "calc(100% + 4px)", left: `clamp(0px, ${tip.x - 128}px, calc(100% - 16rem))` }}
                     onPointerEnter={clearTimer}
                     onPointerLeave={() => hideTip(150)}
                   >
                     <p className="font-semibold">{tipSel.seg.name}</p>
-                    <div className="mt-1 [&_.text-muted]:text-[#c4cad4]">
+                    <div className="mt-1">
                       <Facts w={tipSel.seg.w24} heading={`Last 24 hours${dataTime ? ` · data to ${dataTime} ET` : ""}`} />
                       {tipSel.seg.w7 ? (
-                        <div className="mt-2 border-t border-white/20 pt-2">
+                        <div className="mt-2 border-t border-hairline pt-2">
                           <Facts w={tipSel.seg.w7} heading="Last 7 days" />
                         </div>
                       ) : null}
