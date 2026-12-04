@@ -6,10 +6,10 @@ import type { RailVerdict, Verdict, VerdictFigure } from "@/lib/verdict";
 function Row({ word, f, testid }: { word: string; f: VerdictFigure; testid: string }) {
   return (
     <p className="verdict-row" data-testid={testid}>
-      <span className="caps w-12 shrink-0 text-muted">{word}</span>
-      <Link href={`/lines/${f.line}`} className="min-w-0 truncate font-semibold text-fg no-underline hover:underline">{lineName(f.line)}</Link>
-      <span className="num shrink-0 font-semibold" data-testid="verdict-value">{formatValue(f.value, "pct0")}</span>
-      <span className="shrink-0 text-xs text-muted">{formatValue(f.coverage, "pct0")} observed</span>
+      <span className="caps w-12 text-muted">{word}</span>
+      <Link href={`/lines/${f.line}`} className="font-semibold text-fg no-underline hover:underline">{lineName(f.line)}</Link>
+      <span className="num font-semibold" data-testid="verdict-value">{formatValue(f.value, "pct0")}</span>
+      <span className="text-xs text-muted">{formatValue(f.coverage, "pct0")} observed</span>
     </p>
   );
 }

@@ -274,11 +274,11 @@ describe("accuracy plot labels", () => {
     const rows = within(section).getByRole("list", { name: "Prediction accuracy by line" }).querySelectorAll(":scope > li");
     expect(rows).toHaveLength(8);
     for (const r of rows) {
-      expect(r.className).toContain("sm:grid-cols-[11rem_15rem_minmax(9rem,1fr)_minmax(9rem,1fr)]");
+      expect(r.className).toContain("lg:grid-cols-[11rem_15rem_minmax(9rem,1fr)_minmax(9rem,1fr)]");
       const far = r.querySelector('[data-testid="accuracy-far"]')!;
       const near = r.querySelector('[data-testid="accuracy-near"]')!;
       expect(far.compareDocumentPosition(near) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-    expect(within(section).getByTestId("accuracy-axis").className).toContain("sm:grid-cols-[11rem_15rem_minmax(9rem,1fr)_minmax(9rem,1fr)]");
+    expect(within(section).getByTestId("accuracy-axis").className).toContain("lg:grid-cols-[11rem_15rem_minmax(9rem,1fr)_minmax(9rem,1fr)]");
   });
 });

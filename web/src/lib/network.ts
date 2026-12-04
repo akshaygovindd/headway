@@ -64,6 +64,36 @@ export function markDisrupted(rows: SegmentRow[], alerts: DisruptionRow[] | null
 
 export type Stretch = { from: string; to: string; start: number; end: number };
 
+/** One piece of a stretch that lies on one branch (or on the trunk shared by every branch), station to station. */
+export type StretchPart = { where: string | null; from: string; to: string; count: number };
+
+/**
+ * A stretch split by where it lies. A plain line gives one part. On a forked line (Red at JFK/UMass) the
+ * stations every branch shares are the "trunk" and the others belong to the branch ("Ashmont branch"), so
+ * the run JFK/UMass to Ashmont is listed apart from Andrew to JFK/UMass, instead of one run from the first
+ * station to the last of the row. Consecutive segments in the same place are one part, in the row's order.
+ */
+export function stretchParts(rows: SegmentRow[], segs: Seg[], st: Stretch, direction = 0): StretchPart[] {
+  const pair = (r: SegmentRow) => `${r.from_stop_name}>${r.to_stop_name}`;
+  const paths = branchSegments(rows, direction);
+  const where = new Map<string, string>();
+  if (paths.length > 1) {
+    const inPaths = new Map<string, Set<number>>();
+    paths.forEach((p, i) => p.segs.forEach((sg) => inPaths.set(pair(sg.row), (inPaths.get(pair(sg.row)) ?? new Set<number>()).add(i))));
+    for (const [k, set] of inPaths) where.set(k, set.size === paths.length ? "trunk" : `${paths[[...set][0]!]!.label ?? "branch"} branch`);
+  }
+  const out: StretchPart[] = [];
+  for (const sg of segs.slice(st.start, st.end + 1)) {
+    const w = where.get(pair(sg.row)) ?? null;
+    const last = out[out.length - 1];
+    if (last && last.where === w) {
+      last.to = sg.row.to_stop_name;
+      last.count += 1;
+    } else out.push({ where: w, from: sg.row.from_stop_name, to: sg.row.to_stop_name, count: 1 });
+  }
+  return out;
+}
+
 /** Runs of consecutive disrupted segments, as index ranges into the ordered list. */
 export function disruptedStretches(segs: Seg[]): Stretch[] {
   const out: Stretch[] = [];

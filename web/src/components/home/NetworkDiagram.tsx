@@ -92,12 +92,14 @@ export function DisruptionBanner({ groups }: { groups: BannerGroup[] }) {
             <summary className="cursor-pointer font-semibold underline">Details</summary>
             <p className="mt-1">{g.text}</p>
             <ul className="mt-2 grid gap-0.5" aria-label="What is outlined">
-              {g.lines.map((l) => (
-                <li key={l.name}>
-                  <strong className="font-semibold">{l.name}:</strong>{" "}
-                  {l.ranges.map((r) => (r.from && r.to ? `${r.from} to ${r.to} (${r.count})` : `${r.count} ${r.count === 1 ? "stretch" : "stretches"}`)).join("; ")}
-                </li>
-              ))}
+              {g.lines.flatMap((l) =>
+                l.ranges.map((r, i) => (
+                  <li key={`${l.name}-${i}`}>
+                    <strong className="font-semibold">{l.name}{r.where ? `, ${r.where}` : ""}:</strong>{" "}
+                    {r.from && r.to ? `${r.from} to ${r.to} (${r.count})` : `${r.count} ${r.count === 1 ? "stretch" : "stretches"}`}
+                  </li>
+                )),
+              )}
             </ul>
             <p className="mt-2 text-xs">Outlined stretches are the ones the alert names, taken from the alert&rsquo;s own list of affected stations; a stretch the data also marked disrupted is outlined too.</p>
           </details>

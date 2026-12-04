@@ -4,7 +4,7 @@
 
 import { covText } from "./coverage";
 import { STATE_LABEL, type SegmentState } from "./health";
-import type { Seg } from "./network";
+import type { Seg, StretchPart } from "./network";
 
 export type SegWindow = {
   state: SegmentState;
@@ -34,13 +34,13 @@ export type NetLine = {
   name: string;
   segs: NetSeg[];
   /** Index ranges of disrupted runs, with the alert text, and the stations at the two ends of the run. */
-  stretches: { start: number; end: number; label: string; from?: string; to?: string }[];
+  stretches: { start: number; end: number; label: string; from?: string; to?: string; parts?: StretchPart[] }[];
   /** First and last station of the drawn path, printed under the row. */
   termini: [string, string] | null;
 };
 
 /** What one alert outlines on one line: each run of stretches, from station to station. */
-export type BannerLine = { name: string; ranges: { from: string | null; to: string | null; count: number }[]; count: number };
+export type BannerLine = { name: string; ranges: { where: string | null; from: string | null; to: string | null; count: number }[]; count: number };
 export type BannerGroup = { text: string; lines: BannerLine[]; count: number };
 
 /**
@@ -57,7 +57,8 @@ export function bannerGroups(lines: NetLine[]): BannerGroup[] {
       let bl = g.lines.find((x) => x.name === ln.name);
       if (!bl) g.lines.push((bl = { name: ln.name, ranges: [], count: 0 }));
       const n = st.end - st.start + 1;
-      bl.ranges.push({ from: st.from ?? null, to: st.to ?? null, count: n });
+      // each part (a branch's run, the trunk's) is its own entry; a stretch with no parts is one run
+      for (const pt of st.parts?.length ? st.parts : [{ where: null, from: st.from ?? null, to: st.to ?? null, count: n }]) bl.ranges.push(pt);
       bl.count += n;
       g.count += n;
     }

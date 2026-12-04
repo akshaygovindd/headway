@@ -445,11 +445,12 @@ dialog.metric-sheet::backdrop {
   color: var(--muted);
 }
 
-/* Home verdict strip: 88 px tall from sm, compact rows on a phone. Each cell is a small label over its rows. */
+/* Home verdict strip. A line's name is never cut: the two rail cells are at least as wide as their longest row
+   ("Mattapan Trolley 44% 81% observed") and, where a row still does not fit, it wraps instead of truncating.
+   From 1100 px four cells in a row, 88 px tall; from 641 px two by two; below that one cell per row. */
 .verdict-strip {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.1fr);
-  min-height: 88px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   border-radius: 0.75rem;
   background: var(--card);
   box-shadow: 0 0 0 1px var(--hairline);
@@ -458,23 +459,39 @@ dialog.metric-sheet::backdrop {
   padding: 0.5rem 1rem;
   min-width: 0;
 }
-.verdict-cell + .verdict-cell {
+.verdict-cell:nth-child(even) {
   border-left: 1px solid var(--hairline);
+}
+.verdict-cell:nth-child(n + 3) {
+  border-top: 1px solid var(--hairline);
 }
 .verdict-rows {
   margin-top: 0.125rem;
 }
 .verdict-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
   min-width: 0;
   line-height: 24px;
-  white-space: nowrap;
 }
-@media (min-width: 641px) {
+.verdict-row > * {
+  flex: none;
+}
+@media (min-width: 1100px) {
   .verdict-strip {
+    grid-template-columns: minmax(max-content, 1.5fr) minmax(max-content, 1.5fr) minmax(0, 1fr) minmax(0, 1.1fr);
     height: 88px;
+  }
+  .verdict-cell:nth-child(even) {
+    border-left: 0;
+  }
+  .verdict-cell:nth-child(n + 3) {
+    border-top: 0;
+  }
+  .verdict-cell + .verdict-cell {
+    border-left: 1px solid var(--hairline);
   }
 }
 @media (max-width: 640px) {
@@ -488,8 +505,11 @@ dialog.metric-sheet::backdrop {
   .verdict-row {
     line-height: 20px;
   }
+  .verdict-cell:nth-child(even),
   .verdict-cell + .verdict-cell {
     border-left: 0;
+  }
+  .verdict-cell + .verdict-cell {
     border-top: 1px solid var(--hairline);
   }
   .verdict-cell .tap {

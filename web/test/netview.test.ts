@@ -63,12 +63,19 @@ describe("bannerGroups", () => {
   it("says one alert once, naming every line and what is outlined on each, in line order", async () => {
     const { bannerGroups } = await import("@/lib/netview");
     expect(bannerGroups([ln("Red", "Shuttle"), ln("Green-B", "No trains", [[0, 11, "Government Center", "Babcock Street"]]), ln("Green-D", "No trains", [[2, 3, "X", "Y"], [5, 6, "Y", "Z"]]), ln("Orange", null)])).toEqual([
-      { text: "Shuttle", count: 2, lines: [{ name: "Red", count: 2, ranges: [{ from: "A", to: "B", count: 2 }] }] },
+      { text: "Shuttle", count: 2, lines: [{ name: "Red", count: 2, ranges: [{ where: null, from: "A", to: "B", count: 2 }] }] },
       { text: "No trains", count: 16, lines: [
-        { name: "Green-B", count: 12, ranges: [{ from: "Government Center", to: "Babcock Street", count: 12 }] },
-        { name: "Green-D", count: 4, ranges: [{ from: "X", to: "Y", count: 2 }, { from: "Y", to: "Z", count: 2 }] },
+        { name: "Green-B", count: 12, ranges: [{ where: null, from: "Government Center", to: "Babcock Street", count: 12 }] },
+        { name: "Green-D", count: 4, ranges: [{ where: null, from: "X", to: "Y", count: 2 }, { where: null, from: "Y", to: "Z", count: 2 }] },
       ] },
     ]);
+  });
+  it("a stretch with parts lists each part on its own, and the count stays the stretch's", async () => {
+    const { bannerGroups } = await import("@/lib/netview");
+    const red = { line: "Red", name: "Red", segs: [], termini: null, stretches: [{ start: 1, end: 6, label: "Shuttle", from: "Andrew", to: "North Quincy", parts: [{ where: "trunk", from: "Andrew", to: "JFK/UMass", count: 1 }, { where: "Ashmont branch", from: "JFK/UMass", to: "Ashmont", count: 4 }, { where: "Braintree branch", from: "JFK/UMass", to: "North Quincy", count: 1 }] }] } as import("@/lib/netview").NetLine;
+    const [g] = bannerGroups([red]);
+    expect(g!.count).toBe(6);
+    expect(g!.lines[0]!.ranges.map((r) => `${r.where}: ${r.from} to ${r.to} (${r.count})`)).toEqual(["trunk: Andrew to JFK/UMass (1)", "Ashmont branch: JFK/UMass to Ashmont (4)", "Braintree branch: JFK/UMass to North Quincy (1)"]);
   });
   it("is empty without a disruption", async () => {
     const { bannerGroups } = await import("@/lib/netview");

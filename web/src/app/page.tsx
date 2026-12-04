@@ -13,7 +13,7 @@ import { StateKey } from "@/components/home/StateKey";
 import { ErrorState } from "@/components/ui";
 import { checksSummary } from "@/lib/checks";
 import { capturePct } from "@/lib/heartbeat";
-import { disruptedStretches, lineDisruptionHeader, markDisrupted, orderedSegments, stateCounts, termini } from "@/lib/network";
+import { disruptedStretches, lineDisruptionHeader, markDisrupted, orderedSegments, stateCounts, stretchParts, termini } from "@/lib/network";
 import { lineName } from "@/lib/lines";
 import { bannerGroups, netSegs, type NetLine } from "@/lib/netview";
 import { LINES } from "@/lib/map";
@@ -66,13 +66,14 @@ export default async function Home() {
     const w = week[LINES.indexOf(p.line as (typeof LINES)[number])];
     // Every stretch an active alert covers is outlined, from the alert's own list of affected stations
     // (`/disruptions`), not only the stretches the segment rows flag as disrupted.
-    const segs = orderedSegments(markDisrupted(p.seg.all, p.disruptions.ok ? p.disruptions.body.data.rows : null), 0);
+    const marked = markDisrupted(p.seg.all, p.disruptions.ok ? p.disruptions.body.data.rows : null);
+    const segs = orderedSegments(marked, 0);
     return {
       line: p.line,
       name: lineName(p.line),
       segs: netSegs(segs, w?.result.ok ? w.segs : null),
       termini: termini(segs),
-      stretches: disruptedStretches(segs).map((st) => ({ start: st.start, end: st.end, label: stretchLabel(st, segs, headerOf(p)), from: st.from, to: st.to })),
+      stretches: disruptedStretches(segs).map((st) => ({ start: st.start, end: st.end, label: stretchLabel(st, segs, headerOf(p)), from: st.from, to: st.to, parts: stretchParts(marked, segs, st) })),
     };
   });
   const accuracy: AccuracyRowData[] = d.perLine.map(({ line, acc }) => {
