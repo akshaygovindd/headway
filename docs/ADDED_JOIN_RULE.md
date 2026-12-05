@@ -1,4 +1,4 @@
-# The strict ADDED join: rule v1 and its blind validation (frozen 5 Dec 2026)
+# The strict ADDED join: rule v1 and its blind validation (frozen 4 Dec 2026, evening ET)
 
 **Status: frozen.** This page, `scripts/added_join_validation.py` and its tests were committed **before any LAMP
 file for 4 Dec or later was downloaded** (the local LAMP directory, `.local/validation/lamp`, holds service dates

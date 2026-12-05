@@ -640,3 +640,25 @@ cancellation, no replacement). The analysis is in
   positions nor a cancellation and remain unexplained. The proposed fix (the `ADDED` join with the cancellation guard) is
   in MEASUREMENTS and is not built.
 - **Detection:** the alarm worked as designed.
+
+## Release gate flagged route_shapes after a new GTFS feed (4 Dec)
+
+**Status: explained; report mode published it; the gate's rule is to be made feed-aware (6 Dec batch).**
+
+- **Symptom:** the release exported by the 4 Dec 09:28Z run (`966a1166`, the first transform run after 04:00 ET)
+  had `release_would_block` true: `row_count:route_shapes: 20705 rows vs 16737 in the previous release
+  (allowed 0.9-1.1x)`. Report mode, so it published as usual; nothing was blocked. The next run (10:26Z) was
+  clean. It is the only would-block among the 31 scheduled runs from the first run of `617d83b`/`f88ea53`
+  (3 Dec 18:28Z) to 5 Dec 00:25Z; that first run and the overnight no-service runs of 4 Dec (04:28Z to
+  08:26Z) were clean, so the 3 Dec empty-forecast failure did not recur.
+- **Root cause:** a new GTFS feed version, `Winter_2027_2026-12-03T14_41_27_00_00_version_D`, was loaded at 04:00 ET
+  on 4 Dec (its `feed_info` object is stamped 04:00:39). The winter timetable has 24 % more route shapes (20,705 against 16,737). The gate
+  holds `dim_route`, `dim_stop` and `route_shapes` to 0.9 to 1.1 times the previous release and knows nothing of
+  feed versions, so the first release built on a new feed is outside the band by construction. Earlier feed
+  changes (24, 26 and 28 Nov, 2 Dec) stayed inside it.
+- **Fix (planned, not deployed):** `feed_version` in the manifest; the band stays at plus or minus 10 % while it is unchanged;
+  when it changes the gate runs content checks instead and records a passing `feed_version_changed` check
+  ([PLAN_SUNDAY_BATCH_2026-12-06](PLAN_SUNDAY_BATCH_2026-12-06.md#d-the-feed-version-aware-release-gate), ADR-028 with the change).
+- **Detection:** `ReleaseWouldBlock` (CloudWatch, hour 04:00 ET of 4 Dec) and the run summary's `release_gate_failed`.
+- **Guard:** none yet; the planned test replays this case (20,705 against 16,737 passes with a changed feed and fails
+  with an unchanged one).
