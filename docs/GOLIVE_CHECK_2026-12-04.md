@@ -165,3 +165,35 @@ new layout test did not catch it because it checked the names, not the label.
 Not new and not blocking: the API lists **two active Red alerts** (1049079 "Update: a shuttle train will operate…" and 1049073
 "Shuttle buses are replacing service…") with the same 14 segments; the banner quotes one of them (the first), which is fine
 while they cover the same stretches.
+
+---
+
+## Re-check of 30d4053 (the label fix), home page only, 4 to 5 Dec: GO
+
+**Verdict on 30d4053: GO.** R1 is fixed: "BEST", "LOWEST" and the strip headings are one line at all six widths, no
+line name is cut, the page does not scroll sideways, and the console and axe are clean.
+
+Checked: the preview `https://headway-boston-git-redesign-akshaygovindds-projects.vercel.app` (`origin/redesign` = HEAD =
+30d4053; its HTML carries `data-testid="verdict-label"`), home page only, Chromium at **320, 375, 768, 1024, 1440 and 1920 px**,
+axe-core in a real browser (wcag2a/aa, wcag21a/aa, best-practice), against the live API. Read-only; nothing deployed or pushed.
+Raw results and screenshots: `.local/golive5/final.json`, `f-*.png` (git-ignored).
+
+| Check | Result (same at every width unless stated) |
+|---|---|
+| Labels on one line | The 6 labels and headings ("HEAVY RAIL · evenly spaced", "BEST", "LOWEST", "LIGHT RAIL · on time", "BEST", "LINES"): **one line each** (16 px tall, measured by their text rectangles), none wider than its box, none outside the strip, at 320, 375, 768, 1024, 1440 and 1920. R1 was 32 px (two lines) on every Lowest label |
+| Names | "Orange Line", "Red Line", "Mattapan Trolley" whole: no ellipsis, no row or cell overflow, content inside the strip. Layout as designed: 88 px with four cells at 1440 and 1920, 2 x 2 (163 px) at 768 and 1024, stacked at 375 (281 px) and 320 (329 px, where "81% observed" wraps under the name in the stacked rows) |
+| Horizontal scroll | **0** at all six widths |
+| Console and hydration | **0 errors or warnings, no hydration message** at all six widths |
+| axe | **Clean** at all six widths (0 violations) |
+| Page | One h1, no "Data unavailable" text |
+| Numbers against the API | **80 of 80 match** (cards and coverage at 1440 and 375, accuracy cells, the verdict strip's best and lowest with value, observed share and link, the median 72% = middle of 57.9, 65.7, 77.9, 80.8, the pill "4 of 8 lines shown" and its four withheld lines). Examples: Orange 83% / 81%, Red 64% / 58%, Mattapan 37% / 78% |
+
+The data moved since the last check (a new export, "Updated 1 min ago"): only four lines clear 50% now (Green Line E fell to 48%),
+so the light-rail cell shows Mattapan alone with "Only this line has a shown figure." and no LOWEST row. The LOWEST label is
+therefore seen live in the heavy-rail cell (Red Line 64%); the light-rail one is covered by the layout test, which puts the
+longest names and both labels in every cell at 11 widths and fails on the cc49f7d styling (and, with the test ids but the old
+`w-12` label, at all 11).
+
+Not blocking, not new: at **320 px** the five header links touch each other (0 px between "Lines", "Pipeline", "Accuracy",
+"Methodology" and "GitHub"; each link is at least 44 px wide). The live site is identical at 320, and 375 is the narrowest width
+the earlier checks used.
